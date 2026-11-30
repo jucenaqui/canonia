@@ -13,6 +13,11 @@
 
 import { INCOME_ZONE } from './zone-income.js';
 import { WORLD_1_LAYOUT } from './layout.js';
+import { NICHE_ZONE } from './zone-niche.js';
+import { AUDIENCE_ZONE } from './zone-audience.js';
+import { TIME_ZONE } from './zone-time.js';
+import { GOAL_ZONE } from './zone-goal.js';
+import { PIX_LINES } from './pix-lines.js';
 
 export const WORLD_1_ID = 'world-1';
 
@@ -90,13 +95,43 @@ export function toZoneContent(zone, { layout = WORLD_1_LAYOUT, questionId = RECO
   };
 }
 
+/** Zonas con juego propio (zoneKind 'played', 007): 2 a 5, en orden. */
+export const WORLD_1_PLAYED_ZONES = Object.freeze([NICHE_ZONE, AUDIENCE_ZONE, TIME_ZONE, GOAL_ZONE]);
+
+/**
+ * Convierte una zona con juego propio a ZoneContent (forma de la aplicación, contracts/zonas-jugables.md): no lleva
+ * opciones, criterios ni fichas. `rulesData` son los datos fijos que usan las reglas (la aplicación no importa `content/`);
+ * `screen` son los textos y datos de pantalla del juego, que la aplicación no usa.
+ * @param {typeof NICHE_ZONE} zone
+ */
+export function toPlayedContent(zone) {
+  let rulesData = zone.rulesData;
+  if (zone.zoneId === GOAL_ZONE.zoneId) rulesData = { ...rulesData, incomeSources: INCOME_ZONE.options.map((o) => ({ id: o.id, name: o.name })) };
+  // Las señales oficiales (D71): ids válidos para collectSignal y nombres para las peticiones de la IA.
+  if (zone.zoneId === NICHE_ZONE.zoneId) rulesData = { ...rulesData, niches: rulesData.signals.map(({ id, name }) => ({ id, name })) };
+  return {
+    zoneId: zone.zoneId,
+    zoneKind: zone.zoneKind,
+    rules: zone.rules,
+    proposalKind: zone.proposalKind,
+    question: zone.question,
+    instruction: zone.instruction ?? zone.question,
+    nextZoneId: zone.nextZoneId,
+    introTextId: `${zone.zoneId}.intro`,
+    ...(zone.proposalPieces ? { proposalPieces: [...zone.proposalPieces] } : {}),
+    rulesData: structuredClone(rulesData),
+    screen: zone.screen,
+  };
+}
+
 /** Contenido de pantalla de cada zona del Mundo 1 que ya existe, por id. */
 export const WORLD_1_ZONE_SCREENS = Object.freeze({ [INCOME_ZONE.zoneId]: INCOME_ZONE });
 
 /** Contenido de cada zona del Mundo 1 en la forma de la aplicación, por id. */
-export const WORLD_1_ZONE_CONTENT = Object.freeze(Object.fromEntries(
-  Object.values(WORLD_1_ZONE_SCREENS).map((zone) => [zone.zoneId, toZoneContent(zone)]),
-));
+export const WORLD_1_ZONE_CONTENT = Object.freeze({
+  ...Object.fromEntries(Object.values(WORLD_1_ZONE_SCREENS).map((zone) => [zone.zoneId, toZoneContent(zone)])),
+  ...Object.fromEntries(WORLD_1_PLAYED_ZONES.map((zone) => [zone.zoneId, toPlayedContent(zone)])),
+});
 
 /**
  * Textos que la aplicación pide decir a PIX con `say { textId }`. Ids con la forma `zona.clave`.
@@ -105,7 +140,7 @@ export const WORLD_1_ZONE_CONTENT = Object.freeze(Object.fromEntries(
 export function zoneText(textId) {
   const [zoneId, key] = String(textId).split('.');
   const zone = WORLD_1_ZONE_SCREENS[zoneId];
-  if (!zone) return null;
+  if (!zone) return PIX_LINES[String(textId)] ?? null; // zonas con juego propio (007): sus frases fijas viven en pix-lines.js
   if (key === 'intro') return zone.intro ?? null;
   return zone.pix?.[key] ?? null;
 }

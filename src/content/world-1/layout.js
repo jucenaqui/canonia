@@ -85,6 +85,43 @@ export const WORLD_1_LAYOUT = Object.freeze({
       { id: 'other', kind: 'other', model: 'terminal', x: -7.4, z: -19, height: 1.5, solid: 0.5 },
       { id: 'recommend', kind: 'recommend', model: 'maquina-recomendar', x: 7.4, z: -19, height: 1.8, solid: 0.8 },
     ],
+    // --- Zonas con juego propio (007): objetos fijos. Las propuestas de la IA (caminos, personas, metas) las coloca el juego. ---
+    // Las zonas se cruzan por los pasillos de sus puentes (4 m de ancho hasta el centro), que quedan libres; los objetos van a los lados.
+    // `optional: true`: su modelo aún no existe (o puede faltar) y no retiene la pantalla de carga; mientras tanto se ve una forma simple.
+    niche: [
+      { id: 'signal-tech', kind: 'signal', signalId: 'tech', shape: 'orb', color: 0x19c6e6, name: 'Inteligencia artificial y tecnología', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 18.4, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'signal-lifestyle', kind: 'signal', signalId: 'lifestyle', shape: 'orb', color: 0x19c6e6, name: 'Lifestyle', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 20.8, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'signal-fashionBeauty', kind: 'signal', signalId: 'fashionBeauty', shape: 'orb', color: 0x19c6e6, name: 'Moda y belleza', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 23.2, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'signal-fitnessWellness', kind: 'signal', signalId: 'fitnessWellness', shape: 'orb', color: 0x19c6e6, name: 'Fitness y wellness', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 25.6, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'signal-travel', kind: 'signal', signalId: 'travel', shape: 'orb', color: 0x19c6e6, name: 'Viajes', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 28, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'signal-gaming', kind: 'signal', signalId: 'gaming', shape: 'orb', color: 0x19c6e6, name: 'Gaming', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 30.4, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'signal-financeBusiness', kind: 'signal', signalId: 'financeBusiness', shape: 'orb', color: 0x19c6e6, name: 'Finanzas y negocios', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 32.8, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'signal-entertainment', kind: 'signal', signalId: 'entertainment', shape: 'orb', color: 0x19c6e6, name: 'Entretenimiento', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 20, z: -28.2, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'signal-artPhoto', kind: 'signal', signalId: 'artPhoto', shape: 'orb', color: 0x19c6e6, name: 'Arte, fotografía y estética visual', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 32, z: -28.2, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'radar', kind: 'radar', model: 'radar', optional: true, shape: 'cylinder', color: 0x19c6e6, name: 'Radar', short: 'Lanza aquí las señales para ver el interés y la competencia de cada tema.', action: 'Usar el radar', x: 32.5, z: -24.6, height: 2.2, solid: 1.0 },
+      { id: 'anvil', kind: 'anvil', shape: 'box', color: 0x9aa3c2, name: 'Yunque', short: 'Aquí bajas de tema amplio a un rincón concreto.', action: 'Usar el yunque', x: 31.5, z: -17.6, height: 1.2, solid: 0.9 },
+      { id: 'other', kind: 'other', model: 'terminal', name: 'Otro nicho', short: 'Escribe tu propio nicho.', action: 'Escribir mi nicho', x: 19.2, z: -16.8, height: 1.5, solid: 0.5 },
+      { id: 'recommend', kind: 'recommend', model: 'maquina-recomendar', name: 'No sé, recomiéndame', short: 'Te ayudo a elegir entre las señales que recogiste.', action: 'Pedir recomendación', x: 22.4, z: -16.4, height: 1.8, solid: 0.8 },
+    ],
+    audience: [
+      { id: 'capsule', kind: 'capsule', model: 'capsula', name: 'Tu cápsula', short: 'Lleva aquí a la persona principal y, si quieres, a una secundaria.', action: 'Abrir la cápsula', x: 33, z: 1, height: 2.6, solid: 1.0 },
+      { id: 'other', kind: 'other', model: 'terminal', name: 'Otra persona', short: 'Describe a otra persona con tus palabras.', action: 'Crear otra persona', x: 19.2, z: 7.6, height: 1.5, solid: 0.5 },
+    ],
+    timeAvailable: [
+      { id: 'balance', kind: 'balance', shape: 'cylinder', color: 0xd9b25a, name: 'Balanza', short: 'Reparte tu semana y mira cuántas horas libres te quedan.', action: 'Usar la balanza', x: 20.5, z: 19.5, height: 1.4, solid: 0.9 },
+      { id: 'tower', kind: 'tower', model: 'torre', optional: true, shape: 'box', color: 0x7b5cff, name: 'Torre de tiempo', short: 'Sube al piso de horas que puedes sostener.', action: 'Ver los pisos', x: 31.6, z: 31.2, height: 4, solid: 1.0 },
+      { id: 'other', kind: 'other', model: 'terminal', name: 'Otra cantidad', short: 'Escribe tus horas a la semana.', action: 'Escribir mis horas', x: 32.5, z: 19.5, height: 1.5, solid: 0.5 },
+    ],
+    goal90Days: [
+      { id: 'detector', kind: 'detector', model: 'detector', optional: true, shape: 'cylinder', color: 0x19c6e6, name: 'Detector', short: 'Pasa una meta por el detector y mira si aguanta.', action: 'Usar el detector', x: -6.5, z: 20.2, height: 2.4, solid: 1.2 },
+      { id: 'own', kind: 'other', model: 'terminal', name: 'Mi meta', short: 'Escribe tu propia meta.', action: 'Escribir mi meta', x: -7.6, z: 28.6, height: 1.5, solid: 0.5 },
+      { id: 'trap-viral', kind: 'goal', trapId: 'trap-viral', shape: 'orb', color: 0xd9b25a, name: 'Hacerme viral', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: -8, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'trap-famous', kind: 'goal', trapId: 'trap-famous', shape: 'orb', color: 0xd9b25a, name: 'Ser famoso', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: -5.2, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'trap-everyone', kind: 'goal', trapId: 'trap-everyone', shape: 'orb', color: 0xd9b25a, name: 'Gustarle a todo el mundo', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: -2.4, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'trap-someday', kind: 'goal', trapId: 'trap-someday', shape: 'orb', color: 0xd9b25a, name: 'Lograr cien ventas algún día', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: 0.4, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'trap-threeaday', kind: 'goal', trapId: 'trap-threeaday', shape: 'orb', color: 0xd9b25a, name: 'Publicar tres veces al día durante 90 días', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: 3.2, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'trap-postsonly', kind: 'goal', trapId: 'trap-postsonly', shape: 'orb', color: 0xd9b25a, name: 'Publicar 24 veces en 90 días, dos por semana', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: 6, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
+    ],
   },
   /**
    * Chispas repartidas por el mundo (T038, D48). `y` es la altura absoluta del centro: las de 0,9 m sobre el suelo

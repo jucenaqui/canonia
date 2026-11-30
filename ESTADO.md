@@ -1,6 +1,6 @@
 # Canonia — Estado del proyecto
 
-**Última actualización:** 2026-11-27
+**Última actualización:** 2026-11-30
 **Regla:** este archivo se lee antes de cualquier cambio y se actualiza al cerrar cada bloque de trabajo. Ver `CLAUDE.md`.
 
 Sirve para retomar el proyecto desde cualquier sesión o IA sin depender del historial de un chat.
@@ -17,11 +17,11 @@ Sirve para retomar el proyecto desde cualquier sesión o IA sin depender del his
 
 **Especificación del motor 3D (2026-11-25):** `specs/006-motor-3d/spec.md`, rama `006-motor-3d`, **aprobada (D50)**. Reemplaza a la feature 1. Chispas en D48, enemigos en D49, y three.js, qué se conserva y el arte 3D en D50. Sigue el plan técnico del motor 3D, con el sí del dueño.
 
-**Siguiente acción:** el dueño prueba el tramo de prueba (`python -m http.server 8000` en la raíz y abrir `http://localhost:8000`, en el ordenador o en el teléfono de la misma red): moverse, saltar, llegar a las dos puertas, decidir y aprobar; y mide cuánto tarda (T033). Con su visto bueno y su sí, commit de las fases 3 y 4. Después, las fases 5 y 6: fallos, enemigos y ayuda; inventario, reabrir, espera y errores.
+**Siguiente acción:** el dueño revisa la zona 2 rediseñada (escalada, D77 a D79) en `specs/007-mundo-1-zonas/`: spec (US1, FR-012 a FR-020d), plan, contrato, `contenido.md` sección 2 y la Fase 2b de `tasks.md` (T053 a T072), y responde las preguntas Z2-1 a Z2-6 de la spec. Con su sí, Sonnet implementa la Fase 2b (pruebas primero) y se retira el juego viejo de señales y radar. El barrio de audiencia se valida al llegar a la zona 3.
 
 **Página de prueba técnica (T001, T002):** publicada en privado dentro de Claude: https://claude.ai/artifact/AH1p3NJ4JsPEqhUePo2boB. Solo la ve el dueño hasta que la comparta desde el menú Compartir de la página. Archivos: `spike/index.html`, `spike/main.js`, `spike/extra.js`. `spike/preview-local.html` es solo para verla en local y no se publica.
 
-**Rama de trabajo actual:** `005-version-jugable-minima`. La prueba técnica y sus resultados están en `main` y en GitHub.
+**Rama de trabajo actual:** `007-mundo-1-zonas`, creada desde `main` el 2026-11-28. La base 3D (spec 006) está en `main` y publicada.
 
 **Numeración:** las carpetas de `specs/` siguen el orden en que se especifica, no el número del mapa de features. `004-mundo-1-nicho` es la feature 5 del mapa.
 
@@ -82,10 +82,10 @@ El registro completo, con número y fecha, está en la sección 14 de la especif
 |---|---|---|
 | 1. Brief del producto | `docs-entrada/00-brief.md` | Aprobado (2026-11-16) |
 | 2. Constitución | `.specify/memory/constitution.md` | Aprobada v1.0.0 (2026-11-16) |
-| 3. Features y no-objetivos | `docs-entrada/02-features.md` y `specs/NNN-feature/spec.md` | Mapa aprobado (8 features). Specs 001 a 004 aprobadas y en `main` (versión jugable mínima). Spec 006 (motor 3D, reemplaza a la 001) aprobada el 2026-11-25 (D50); falta enmendar 002 y 004 para D47. Faltan: mapa y progreso, Mundo 2, Mundo 3, guardado y exportación |
+| 3. Features y no-objetivos | `docs-entrada/02-features.md` y `specs/NNN-feature/spec.md` | Mapa aprobado (8 features). Specs 001 a 004 aprobadas y en `main` (versión jugable mínima). Spec 006 (motor 3D, reemplaza a la 001) aprobada el 2026-11-25 (D50); falta enmendar 002 y 004 para D47. Spec 007 (zonas 2 a 5 del Mundo 1) aprobada el 2026-11-28 (D73, con D68 a D72); spec 004 enmendada (puertas 2 a 5, tiempo e intereses). Faltan: mapa y progreso, Mundo 2, Mundo 3, guardado y exportación |
 | 4. Aclaración | spec actualizada | Pendiente |
-| 5. Plan técnico | `specs/005-version-jugable-minima/plan.md` y anexos | Aprobado (2026-11-16). Plan de la base 3D en `specs/006-motor-3d/plan.md`, aprobado el 2026-11-25 (D54) |
-| 6. Tareas | `specs/005-version-jugable-minima/tasks.md` | Aprobado (82 tareas, 2026-11-16); ajustado tras la prueba técnica a 95 tareas (D40, 2026-11-17); tareas de la base 3D en `specs/006-motor-3d/tasks.md` (47, aprobada el 2026-11-25, D55) |
+| 5. Plan técnico | `specs/005-version-jugable-minima/plan.md` y anexos | Aprobado (2026-11-16). Plan de la base 3D en `specs/006-motor-3d/plan.md`, aprobado el 2026-11-25 (D54). Plan de las zonas 2 a 5 en `specs/007-mundo-1-zonas/plan.md`, en borrador (2026-11-28) |
+| 6. Tareas | `specs/005-version-jugable-minima/tasks.md` | Aprobado (82 tareas, 2026-11-16); ajustado tras la prueba técnica a 95 tareas (D40, 2026-11-17); tareas de la base 3D en `specs/006-motor-3d/tasks.md` (47, aprobada el 2026-11-25, D55); tareas de las zonas 2 a 5 en `specs/007-mundo-1-zonas/tasks.md` (52 en 7 fases, borrador del 2026-11-28) |
 | 7. Análisis | reporte de consistencia | Hecho (2026-11-16): sin conflictos con la constitución; diez hallazgos corregidos |
 | 8. Implementación | código | En curso: Fase 0 cerrada (D40); sigue la Fase 1 |
 
@@ -263,3 +263,20 @@ Cada fase termina con un resumen y la aprobación explícita del dueño. No se e
 | 2026-11-27 | El dueño probó el juego en su celular y confirma que todo está bien (T045). README actualizado a la base 3D (T046). Sin commit. Pendiente: T047 publicar dentro de Claude (requiere el sí del dueño) y M4 opcional (integridad de three.js). |
 | 2026-11-27 | README y estado subidos y unidos a `main`; el juego se publica dentro de Claude (T047) por pedido del dueño. |
 | 2026-11-27 | Juego publicado en privado dentro de Claude como "Canonia": https://claude.ai/artifact/K2f5fJyWLFMfbkzJhTE4XY (el dueño decide con quién compartirlo). Base 3D (spec 006) cerrada. Siguiente: zonas 2 a 5 del Mundo 1 como contenido (D53). |
+| 2026-11-28 | D67: diseño de las zonas 2 a 5 aprobado (un juego por zona, señales, persona principal + secundaria, pisos 2/5/10 h, metas trampa). Rama `007-mundo-1-zonas` creada desde main. Siguiente: especificación 007 para aprobar. |
+| 2026-11-28 | Especificación 007 en borrador (`specs/007-mundo-1-zonas/spec.md` y `checklists/requirements.md`): zonas 2 a 5 del Mundo 1 sobre la base 3D, 6 historias, 56 requisitos, 11 criterios de éxito y 5 preguntas para el dueño. Solo documentos; sin plan ni tareas; sin commit. |
+| 2026-11-28 | El dueño aprueba la spec 007 con las cinco recomendaciones del PM: reutilizar cápsula, terminal y visitantes y generar solo radar, torre y detector (D68); grabar con Norah las frases nuevas de PIX (D69); el jefe del Mundo 1 en su propia spec, justo después (D70); las señales de la zona 2 reemplazan los intereses de la spec 004 (D71); la meta propia rota se puede aprobar con aviso y las trampas nunca (D72); aprobación de la spec (D73). Spec 007 sin marcas por aclarar; nota de enmienda en la spec 004. Plan técnico (`plan.md`, `contracts/zonas-jugables.md`) y tareas (`tasks.md`, 52 en 7 fases) en borrador. Solo documentos; sin commit. |
+| 2026-11-28 | D74: plan y tareas de 007 aprobados. Base común hecha (Sonnet y PM/arquitecto en Opus): T001 contenido.md (40 frases de PIX, 4.886 caracteres), T002 contrato revisado, T003–T008 sesión, IA (proposeZoneItems con filtro de promesas por campos), zone-flow 'played' y zone-proposals, T009–T011 vista y tarjeta con estructura, T012–T013 registro de las zonas 2–5 y pruebas. 528 pruebas. Sin commit. Esperando: confirmación del dueño de 4 puntos de contenido y de grabar las 40 frases (978 créditos). Siguiente: zona 2. |
+| 2026-11-29 | D75: aprobados los 4 puntos del contenido y la grabación. Zona 2 completa (radar, yunque, caminos, modo guía; 556 pruebas). 40 frases nuevas de PIX grabadas con Norah (978 créditos), comprimidas y empaquetadas. Zonas 3 y 4 en construcción (se cortaron por el límite semanal y se retomaron). Sin commit. |
+| 2026-11-30 | Zonas 3 (audiencia) y 4 (tiempo) hechas y revisadas en navegador por sus autores (T020–T031 salvo la revisión de QA); vista previa actualizada con las voces nuevas. 597 pruebas. D76: diseño 3D propio de las zonas; 5 imágenes generadas, esperando el visto bueno del dueño. Sin commit. |
+| 2026-11-30 | Corregido el modo guía: se rechazaban respuestas válidas (micro nicho > 80 letras); ahora micro nicho 120, recorte en vez de descarte, recomendada por defecto, lectura tolerante y mensaje del motivo. Vista previa publicada con permiso de IA (capability sample). Sin commit. |
+| 2026-11-30 | Zona 5 (meta a 90 días) hecha (T032–T036): detector, trampas, tres metas, meta propia, puente a la plaza y anuncio del jefe. Las zonas 2–5 ya están en la vista previa. 643 pruebas. Pendiente: arte 3D (espera visto bueno de las 5 imágenes), 'Confirmar' una pieza por revisar sin acceso desde los juegos, texto libre de la meta propia sin filtro de promesas (revisión de seguridad), revisión QA en teléfono (T019, T025, T031, T037), arquitecto, seguridad. Sin commit. |
+| 2026-11-30 | El dueño rechaza la experiencia de la zona 2 (micro nicho de ejemplo repetido, bolas y cajas sin sentido, el panel se cierra al pedir IA y los caminos no se ven). Se le propone rediseño: una sola máquina y un panel guiado de tres pasos (maqueta publicada); aplicar el mismo patrón a las zonas 3 a 5. Esperando aprobación antes de construir. |
+| 2026-11-30 | D77: el dueño elige la escalada para el nicho y los vecinos para audiencia; se construye maqueta jugable antes de tocar el juego. |
+| 2026-11-30 | Maqueta jugable (D77) de la escalada del nicho y el barrio de audiencia en docs/arte/3d/maquetas/, publicada en privado para que el dueño la pruebe. Sin cambios en el juego. |
+| 2026-11-30 | D78: la maqueta de la escalada permite ver otras opciones, volver a las anteriores y escribir la propia; republicada. |
+| 2026-11-30 | D79 llevado a los documentos (PM, sin código): spec 007 (US1 y FR-012 a FR-020d de la escalada), plan, contrato (`nicheBatch` en tandas de 3 con exclusión, elección `climb`, sesión), `contenido.md` (9 puestos + Otro + Recomiéndame en la zona, torre, respaldo sin IA, 14 frases nuevas de PIX y 9 notas de puestos; 7 frases quedan sin uso) y Fase 2b de tareas (20 tareas, T053 a T072). Seis preguntas para el dueño (Z2-1 a Z2-6). Sin commit. |
+| 2026-11-30 | D80: aprobadas las recomendaciones de la escalada; empieza la fase 2b (T054 en adelante). |
+| 2026-11-30 | Traspaso a un hilo nuevo ("continuar la escalada del nicho") para gastar menos: al terminar T054 (revisión del arquitecto), seguir con T055–T058 (backend) y T059–T063 (frontend); antes de grabar confirmar 500 créditos (23 frases, 2.492 caracteres, precio simulado). Rama 007-mundo-1-zonas, todo sin commit. Vista previa: https://claude.ai/artifact/H9zc9esXawrZDS2Zsn9fEt ; maqueta aprobada: https://claude.ai/artifact/8hYPcgaTuY8JcEZKwvfLYL |
+| 2026-11-30 | T054 hecha (arquitecto, ajustes E1–E14, T073 nueva; 73 tareas). Backend (T055–T058) y frontend (T059–T061, T073) pueden empezar en paralelo; T062 espera. Pendiente del dueño (E11): en la torre el salto alto pide mantener pulsado (en la maqueta un toque bastaba). Pendiente PM: marcar Decidido (D80) las Z2-x en spec.md y contenido.md. Siguiente hilo: "continuar la escalada del nicho". |
+| 2026-11-30 | Commit local en 007-mundo-1-zonas con todo el trabajo de las zonas 2 a 5, las maquetas y los documentos de la escalada ("guardar cambios"). Sin push. |

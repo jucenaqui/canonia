@@ -27,7 +27,7 @@ test('una respuesta pegada válida entrega la ficha; una mala se rechaza sin avi
   const sheets = [];
   const bridge = await setup((sheet) => sheets.push(sheet));
   const bad = await bridge.submitGuideAnswer('other', 'no es json');
-  assert.deepEqual(bad, { ok: false, reason: 'badAnswer' });
+  assert.deepEqual(bad, { ok: false, reason: 'badAnswer', detail: 'noJson' });
   assert.equal(sheets.length, 0);
   const good = await bridge.submitGuideAnswer('other', '```json\n{"fields":{"what":"Clases en línea.","money":"Pagan por hora."},"examples":["Inglés."]}\n```');
   assert.equal(good.ok, true);

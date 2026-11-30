@@ -43,7 +43,8 @@ export function createGuidePanel({ guideFlow, gateId, texts, showWhy, focusPaste
     error.hidden = true;
     const result = await guideFlow.submitGuideAnswer(gateId, answer.value);
     if (!result.ok) {
-      error.textContent = texts.aiErrors.badAnswer; // el texto pegado se conserva (005/FR-009)
+      // El texto pegado se conserva (005/FR-009).
+      error.textContent = texts.guideAnswerErrors?.[result.detail] ?? texts.aiErrors.badAnswer;
       error.hidden = false;
       return;
     }

@@ -6,6 +6,11 @@
 
 **Status**: Approved (2026-11-16). Ambientación enmendada por D41, D43 y D44 (2026-11-17): el mundo pasa de la pestaña Explorar a PIX Central, "encender la fábrica", y el Generalista se rehace como un holograma inestable. Las cinco puertas, sus piezas, sus dependencias y los criterios del validador no cambian.
 
+**Enmienda (2026-11-28, D67, D71 y D73)**: la spec `specs/007-mundo-1-zonas/spec.md`, aprobada, reemplaza en esta spec:
+- **Forma de las puertas 2 a 5** (FR-017 a FR-029: mini lección y tres tarjetas): pasan a ser zonas jugables en 3D, un juego por zona (radar y yunque, plaza de conversaciones, balanza y torre, detector de metas). El contenido de cada pieza, sus dependencias (FR-030 a FR-033) y el tono (FR-038 a FR-040) siguen vigentes.
+- **Opciones de tiempo** (supuesto de menos de 3, 3 a 7, 7 a 15 y más de 15 horas; FR-025 y FR-026): pasan a tres pisos fijos de 2, 5 y 10 horas a la semana, más la cantidad que escriba el jugador (D67; 007/FR-032, FR-033).
+- **Intereses** (historia 1, escenarios 2 a 5, y FR-010 a FR-013): no hay elección de 3 a 5 intereses antes de la primera puerta; las señales que el jugador recoge en la zona 2 cumplen ese papel de contexto para la IA (D71; 007/FR-013, FR-020).
+
 **Numeración**: es la feature 5 del mapa aprobado (`docs-entrada/02-features.md`) y la cuarta especificación escrita, por eso su carpeta es `004`.
 
 **Input**: "Un mundo jugable con sus cinco puertas y su jefe. Introduce al jugador en los controles y en cómo funcionan las puertas." Las cinco puertas son las cinco preguntas mínimas de la fase F01 de la factoría: fuente de ingreso, nicho, audiencia, tiempo disponible y objetivo a 90 días. Respuestas del dueño: ~~el mundo es la pestaña Explorar~~ el mundo es PIX Central, el núcleo apagado de The Influence Foundry, que el jugador enciende (D44); el jefe es el Generalista; antes de la primera puerta el jugador elige sus intereses con toques.
@@ -138,10 +143,10 @@ Entre puerta y puerta, el jugador recorre tramos cortos por los anillos y pasare
 
 **Intereses del jugador**
 
-- **FR-010**: Antes de la primera puerta, el jugador DEBE elegir entre 3 y 5 temas de interés de una lista, tocándolos.
-- **FR-011**: El jugador DEBE poder añadir un interés escrito por él.
-- **FR-012**: Los intereses DEBEN usarse como contexto para las propuestas de la IA, y NO DEBEN contar como pieza del influencer.
-- **FR-013**: El jugador DEBE poder cambiar sus intereses más tarde; cambiarlos NO DEBE modificar ninguna pieza aprobada.
+- **FR-010**: Antes de la primera puerta, el jugador DEBE elegir entre 3 y 5 temas de interés de una lista, tocándolos. *Reemplazado por las señales de la zona 2 (D71, spec 007).*
+- **FR-011**: El jugador DEBE poder añadir un interés escrito por él. *Reemplazado por las señales de la zona 2 (D71, spec 007).*
+- **FR-012**: Los intereses DEBEN usarse como contexto para las propuestas de la IA, y NO DEBEN contar como pieza del influencer. *Reemplazado por las señales de la zona 2 (D71, spec 007).*
+- **FR-013**: El jugador DEBE poder cambiar sus intereses más tarde; cambiarlos NO DEBE modificar ninguna pieza aprobada. *Reemplazado por las señales de la zona 2 (D71, spec 007).*
 
 **Puerta 1 — Fuente de ingreso inicial**
 
@@ -165,8 +170,8 @@ Entre puerta y puerta, el jugador recorre tramos cortos por los anillos y pasare
 **Puerta 4 — Tiempo disponible**
 
 - **FR-024**: La mini lección DEBE explicar por qué el tiempo disponible condiciona lo que se puede sostener.
-- **FR-025**: El jugador DEBE elegir su tiempo semanal entre opciones simples, o indicar el suyo.
-- **FR-026**: Cada opción de tiempo DEBE explicar qué es realista con esa dedicación. Las opciones y sus explicaciones son fijas y vienen del contenido del mundo, no de la IA.
+- **FR-025**: El jugador DEBE elegir su tiempo semanal entre opciones simples, o indicar el suyo. *Opciones de tiempo enmendadas por D67: pisos de 2, 5 y 10 horas (spec 007).*
+- **FR-026**: Cada opción de tiempo DEBE explicar qué es realista con esa dedicación. Las opciones y sus explicaciones son fijas y vienen del contenido del mundo, no de la IA. *Opciones de tiempo enmendadas por D67: pisos de 2, 5 y 10 horas (spec 007).*
 
 **Puerta 5 — Objetivo a 90 días**
 

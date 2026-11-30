@@ -58,7 +58,7 @@ test('una respuesta pegada válida muestra opciones y no aprueba nada (005/FR-00
 test('una respuesta pegada inválida devuelve badAnswer y no cambia nada (005/FR-009)', async () => {
   const { guideFlow, session } = guideSetup();
   const result = await guideFlow.submitGuideAnswer('niche', 'No entendí la pregunta');
-  assert.deepEqual(result, { ok: false, reason: 'badAnswer' });
+  assert.deepEqual(result, { ok: false, reason: 'badAnswer', detail: 'noJson' });
   assert.equal(session.gates.get('niche').shownOptions.length, 0);
 });
 

@@ -14,7 +14,11 @@ test('los imprescindibles son el protagonista, PIX, la sala y las máquinas de l
 
 test('requiredModels puede limitarse a una zona y tolera un layout sin objetos', () => {
   assert.deepEqual(requiredModels({}), [...ESSENTIAL_MODELS]);
-  assert.deepEqual(requiredModels(WORLD_1_LAYOUT, { zoneIds: ['niche'] }), [...ESSENTIAL_MODELS]);
+  assert.deepEqual(requiredModels(WORLD_1_LAYOUT, { zoneIds: ['plaza'] }), [...ESSENTIAL_MODELS]);
+  // Las zonas 2 a 5 solo exigen modelos que ya existen (terminal, recomendar, cápsula); radar, torre y detector son opcionales.
+  const played = requiredModels(WORLD_1_LAYOUT, { zoneIds: ['niche', 'audience', 'timeAvailable', 'goal90Days'] });
+  assert.deepEqual(played.filter((m) => !ESSENTIAL_MODELS.includes(m)).sort(), ['maquina-recomendar', 'terminal']);
+  for (const model of ['radar', 'torre', 'detector']) assert.ok(!requiredModels(WORLD_1_LAYOUT).includes(model), model);
 });
 
 test('loadProgress cuenta solo los imprescindibles, hayan llegado o fallado', () => {
@@ -66,4 +70,9 @@ test('si se agota el tiempo también espera el toque para entrar', async () => {
   assert.equal(gate.isEntered, false);
   assert.equal(gate.enter(), true);
   assert.equal(await gate.entered, 'timeout');
+});
+
+test('los objetos marcados optional no retienen la pantalla de carga (007)', () => {
+  const layout = { zoneObjects: { niche: [{ model: 'radar', optional: true }, { model: 'torre' }], time: [{ model: 'detector', optional: true }] } };
+  assert.deepEqual(requiredModels(layout), [...ESSENTIAL_MODELS, 'torre']);
 });

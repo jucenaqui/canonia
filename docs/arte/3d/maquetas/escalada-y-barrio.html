@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Canonia: maqueta Escalada y Barrio</title>
+<meta name="description" content="Maqueta jugable desechable (D77): la escalada de la especialidad y el barrio. Datos de ejemplo, sin IA.">
+<!--
+  Maqueta desechable (D77). No es parte del juego.
+  Todas las rutas están escritas como si este HTML estuviera en la raíz del proyecto (así se publica).
+  Si se abre desde su carpeta del repositorio, la etiqueta base las resuelve desde la raíz.
+-->
+<script>
+// Las hojas de estilo se escriben después de la base para que el navegador no las pida antes con otra ruta.
+document.write((location.pathname.indexOf("/docs/arte/3d/maquetas/") !== -1 ? "<base href=\"../../../../\">" : "")
+  + "<link rel=\"stylesheet\" href=\"src/presentation/styles.css\">"
+  + "<link rel=\"stylesheet\" href=\"docs/arte/3d/maquetas/maqueta/maqueta.css\">");
+</script>
+</head>
+<body>
+<div id="loading3d" role="status" aria-live="polite">
+  <p class="loading-name">Maqueta</p>
+  <p class="loading-text">Escalada y Barrio. Prototipo de prueba con datos de ejemplo.</p>
+  <div class="loading-track" id="loadingTrack"><span class="loading-fill" id="loadingBar"></span></div>
+  <p class="loading-text" id="loadingText">Cargando los modelos… 0 %</p>
+  <button type="button" class="loading-enter" id="enterButton" hidden>Jugar la maqueta</button>
+</div>
+<div id="w3d">
+  <canvas id="stage3d" aria-label="Maqueta en 3D"></canvas>
+  <div id="tags"></div>
+  <div id="overlay3d">
+    <header class="mq-top">
+      <div class="mq-row">
+        <div class="mq-modes" role="tablist" aria-label="Modo de la maqueta">
+          <button type="button" role="tab" id="modeClimb" aria-selected="true">Escalada</button>
+          <button type="button" role="tab" id="modeHood" aria-selected="false">Barrio</button>
+        </div>
+        <button type="button" id="voiceButton" class="mq-voice" aria-pressed="false">Voz: no</button>
+      </div>
+      <div class="mq-status">
+        <strong id="statusTitle"></strong>
+        <span id="statusText"></span>
+        <div id="statusOptions" class="mq-options"></div>
+        <div id="statusChips" class="mq-chips"></div>
+      </div>
+    </header>
+    <div class="mq-camera" id="cameraButtons">
+      <button type="button" id="turnLeft" aria-label="Girar la cámara a la izquierda">&#8634;</button>
+      <button type="button" id="turnRight" aria-label="Girar la cámara a la derecha">&#8635;</button>
+      <span>Cámara</span>
+    </div>
+    <div class="hud-pix" id="pixBox" hidden><span class="hud-pix-name">PIX</span><span class="hud-pix-text" id="pixText"></span></div>
+    <div class="mq-flash" id="flash" hidden></div>
+  </div>
+  <div id="card" class="mq-card" role="dialog" aria-modal="false" aria-labelledby="cardTitle" hidden></div>
+</div>
+<noscript><p style="padding:16px">La maqueta necesita JavaScript para funcionar.</p></noscript>
+<!-- Misma versión fija de three.js que el juego. -->
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">import './docs/arte/3d/maquetas/maqueta/main.js';</script>
+</body>
+</html>

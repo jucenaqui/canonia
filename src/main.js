@@ -7,6 +7,8 @@ import { createEventBus } from './application/events.js';
 import { AI_MODES, SAVED_GAME_VERSION, STORE_ERRORS } from './application/ports.js';
 import { GameSession } from './application/game-session.js';
 import { createZoneFlow } from './application/zone-flow.js';
+import { createZoneProposals } from './application/zone-proposals.js';
+import { ZONE_RULES } from './application/zones/index.js';
 import { createDemoAiAdapter } from './adapters/ai/demo-ai-adapter.js';
 import { createClaudeSampleAdapter } from './adapters/ai/claude-sample-adapter.js';
 import { BrowserProgressStore } from './adapters/storage/browser-progress-store.js';
@@ -89,10 +91,11 @@ export async function composeWorld3d({ env = globalThis, getStorage, key } = {})
   const { session } = app;
   const found = await session.loadSavedGame();
   if (found.status === 'found') session.continueSavedGame();
-  const zoneFlow = createZoneFlow({ session, zoneContent: WORLD_1_ZONE_CONTENT, events: app.events, autoBind: true });
+  const zoneFlow = createZoneFlow({ session, zoneContent: WORLD_1_ZONE_CONTENT, events: app.events, autoBind: true, rules: ZONE_RULES });
+  const zoneProposals = createZoneProposals({ session, zoneContent: WORLD_1_ZONE_CONTENT, events: app.events, rules: ZONE_RULES });
   const minigames = createMinigameRegistry();
   for (const [lessonId, start] of Object.entries(MINIGAMES)) minigames.register(lessonId, adaptMinigame(start));
-  return { ...app, zoneFlow, minigames, loaded: found.status };
+  return { ...app, zoneFlow, zoneProposals, minigames, loaded: found.status };
 }
 
 async function boot() {
@@ -133,6 +136,16 @@ async function boot() {
       setTimeout(() => { splash.hidden = true; }, 600);
     }, { once: true });
   });
+  const { createZoneGames } = await import('./presentation/world3d/zone-games.js');
+  const zoneGames = createZoneGames();
+  const { createNicheGame } = await import('./presentation/world3d/games/niche-game.js');
+  zoneGames.register('niche', createNicheGame); // zona 2 (007): nicho
+  const { createAudienceGame } = await import('./presentation/world3d/games/audience-game.js');
+  zoneGames.register('audience', createAudienceGame); // zona 3 (007): audiencia (plaza y cápsula)
+  const { createTimeGame } = await import('./presentation/world3d/games/time-game.js');
+  zoneGames.register('timeAvailable', createTimeGame); // zona 4 (007): tiempo (balanza y torre, sin IA)
+  const { createGoalGame } = await import('./presentation/world3d/games/goal-game.js');
+  zoneGames.register('goal90Days', createGoalGame); // zona 5 (007): meta a 90 días (detector)
   view = startZoneView({
     dom: { canvas: byId('stage3d'), overlay: byId('overlay3d'), screens: byId('screens3d') },
     layout: WORLD_1_LAYOUT,
@@ -146,6 +159,8 @@ async function boot() {
     pieceNames: WORLD_1_PIECE_NAMES,
     worldId: WORLD_1_ID, // para recordar dónde reaparecer al recargar (T041)
     minigames: app.minigames,
+    zoneGames, // registro de juegos de las zonas 2 a 5 (007): cada zona registra el suyo con zoneGames.register(zoneId, factory)
+    zoneProposals: app.zoneProposals ?? null, // casos de uso de propuestas (007); null hasta que la aplicación los ofrezca
     // "Empezar de nuevo" vive en la pausa, con confirmación: borra lo guardado y recarga.
     onRestart: async () => { try { await app.store.clear(); } catch { /* sin almacenamiento: se recarga igual */ } location.reload(); },
     onModelSettled: gate.settle,

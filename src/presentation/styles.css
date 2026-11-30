@@ -462,3 +462,75 @@ button.more-toggle { background: transparent; }
 .switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.15s ease; }
 .switch-row[aria-checked='true'] .switch-track { background: var(--success); }
 .switch-row[aria-checked='true'] .switch-track::after { transform: translateX(22px); }
+
+/* Zona 2, nicho (007): capa pequeña del juego y pantallas del yunque */
+.zg-stack { position: absolute; top: 118px; left: var(--gutter-left); right: var(--gutter-right); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; z-index: 3; }
+.zg-hand, .zg-toast { background: var(--panel); border: 2px solid var(--cyan-bright); border-radius: var(--radius); padding: 6px 10px; color: var(--ink); font-size: 14px; font-weight: 700; box-shadow: var(--shadow); max-width: 100%; overflow-wrap: anywhere; }
+.zg-toast { display: flex; flex-direction: column; gap: 2px; pointer-events: auto; font-weight: 600; }
+.zg-toast[hidden], .zg-hand[hidden], .zg-stack[hidden] { display: none; }
+.zg-note { font-size: 13px; font-weight: 400; color: var(--muted); }
+.niche-signals button, .niche-chips button { flex: 0 1 auto; padding: 8px 12px; min-height: 44px; font-size: 14px; }
+.niche-ladder { display: flex; gap: 8px; align-items: flex-start; }
+.niche-bars { align-items: flex-end; }
+.niche-rung { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: center; overflow-wrap: anywhere; font-size: 14px; }
+.niche-bar { flex: 1 1 0; min-width: 0; height: 110px; display: flex; align-items: flex-end; }
+.niche-bar span { display: block; width: 100%; background: var(--accent); border-radius: 8px 8px 0 0; }
+.niche-rung-text { font-weight: 600; }
+
+/* Zona 4, tiempo (007): balanza, torre y otra cantidad */
+.balance-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--panel-line); }
+.balance-name { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; overflow-wrap: anywhere; }
+.balance-name .hint { margin: 0; font-size: 13px; }
+.balance-stepper { flex: none; display: flex; align-items: center; gap: 6px; }
+.balance-stepper button { width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 22px; line-height: 1; flex: none; }
+.balance-stepper input { width: 58px; min-height: 44px; text-align: center; font-size: 18px; font-weight: 700; padding: 4px; }
+.balance-summary { display: flex; gap: 8px; }
+.balance-summary span { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 8px 4px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--panel-line); }
+.balance-summary small { font-size: 12px; color: var(--muted); }
+.balance-summary strong { font-size: 22px; }
+.balance-summary .is-over strong { color: var(--danger, #c0392b); }
+.balance-summary .is-free strong { color: var(--success); }
+.balance-result { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.balance-result p { margin: 0; }
+.balance-floor { font-size: 20px; font-weight: 800; }
+.time-floor { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--panel-line); text-align: left; overflow-wrap: anywhere; }
+.time-routine { font-size: 14px; }
+.time-floor button { width: 100%; min-height: 44px; }
+
+/* Zona 3, audiencia (007): ficha de la persona, cápsula y "Otra persona" */
+.audience-screen select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px; padding: 10px 12px; width: 100%; min-height: 44px; box-sizing: border-box; }
+.audience-screen .row.actions button { min-height: 44px; }
+.aud-balloon { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--panel); border: 2px solid var(--cyan-bright); overflow-wrap: anywhere; }
+.aud-status { margin: 0; font-weight: 800; }
+.aud-status.is-lit { color: var(--success); }
+.aud-status.is-notLit, .aud-status.is-unevaluated { color: var(--muted); }
+.aud-reason { margin: 0; overflow-wrap: anywhere; }
+.aud-slot { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius); background: #fff; border: 1px solid var(--panel-line); }
+.aud-slot p { margin: 0; }
+.aud-slot .row button { min-height: 44px; }
+.aud-name { font-family: var(--font-display); font-size: 18px; overflow-wrap: anywhere; }
+
+/* Zona 5, meta a 90 días (007): resultado del detector, tres metas y "Mi meta" */
+.goal-screen select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px; padding: 10px 12px; width: 100%; min-height: 44px; box-sizing: border-box; }
+.goal-screen .row.actions button, .goal-card button { min-height: 44px; }
+.goal-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--panel-line); text-align: left; overflow-wrap: anywhere; }
+.goal-card.is-recommended { border: 2px solid var(--cyan-bright); }
+.goal-card p { margin: 0; }
+.goal-badge { font-weight: 800; color: var(--success); }
+.goal-text { font-weight: 700; }
+.goal-note { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); text-align: left; }
+.goal-criteria { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 14px; }
+.goal-criteria .is-ok strong { color: var(--success); }
+.goal-criteria .is-missing strong { color: var(--danger, #c0392b); }
+.goal-broken { color: var(--danger, #c0392b); }
+.goal-lit { color: var(--success); }
+.zg-toast.is-lit { border-color: #d9b25a; box-shadow: 0 0 16px rgba(217, 178, 90, 0.75); }
+.zg-toast.is-broken { border-color: var(--danger, #c0392b); animation: goal-glitch 0.7s steps(2, end) 1; }
+@keyframes goal-glitch {
+  0% { transform: translateX(-8px) skewX(8deg); filter: hue-rotate(90deg); clip-path: inset(0 0 55% 0); }
+  25% { transform: translateX(7px) skewX(-10deg); clip-path: inset(40% 0 20% 0); }
+  50% { transform: translateX(-5px); filter: hue-rotate(-90deg); clip-path: inset(65% 0 0 0); }
+  75% { transform: translateX(3px) skewX(4deg); clip-path: inset(10% 0 35% 0); }
+  100% { transform: none; filter: none; clip-path: inset(0); }
+}
+@media (prefers-reduced-motion: reduce) { .zg-toast.is-broken { animation: none; } }

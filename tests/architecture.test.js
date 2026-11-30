@@ -7,6 +7,8 @@
 // Cada capa puede importar sus propios archivos. Nada de src/ importa paquetes externos, salvo
 // three.js (D50): solo desde presentation/world3d/ (T003, T007).
 // Los minijuegos (presentation/world3d/minigames/) no importan la aplicación: no pueden aprobar (plan 006).
+// Los juegos de zona (presentation/world3d/games/) no importan application/ ni domain/ (007, A3).
+// Las reglas de zona (application/zones/) no importan presentación ni three.js (007).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -72,6 +74,10 @@ export function findViolations(files) {
         violations.push(`${file}: la capa ${from} no puede importar de ${to} (${specifier})`);
       } else if (posixFile.startsWith('presentation/world3d/minigames/') && to === 'application') {
         violations.push(`${file}: un minijuego no puede importar la aplicación (${specifier})`);
+      } else if (posixFile.startsWith('presentation/world3d/games/') && (to === 'application' || to === 'domain')) {
+        violations.push(`${file}: un juego de zona no puede importar ${to} (${specifier})`);
+      } else if (posixFile.startsWith('application/zones/') && to === 'presentation') {
+        violations.push(`${file}: las reglas de zona no pueden importar la presentación (${specifier})`);
       }
     }
   }
@@ -108,6 +114,20 @@ test('el comprobador detecta infracciones (no pasa en vacío)', () => {
     { file: 'presentation/world3d/minigames/ugc.js', source: "import { a } from '../../../application/zone-flow.js';" },
   ]);
   assert.equal(violations.length, 7);
+});
+
+test('los juegos de zona no importan application ni domain, y las reglas de zona no importan presentación ni three', () => {
+  const violations = findViolations([
+    { file: 'presentation/world3d/games/niche-game.js', source: "import { a } from '../../../application/zone-flow.js';" },
+    { file: 'presentation/world3d/games/niche-logic.js', source: "import { b } from '../../../domain/piece.js';" },
+    { file: 'application/zones/niche-rules.js', source: "import { c } from '../../presentation/world3d/zone-math.js';" },
+    { file: 'application/zones/goal-rules.js', source: "import * as T from 'three';" },
+  ]);
+  assert.equal(violations.length, 4);
+  assert.deepEqual(findViolations([
+    { file: 'presentation/world3d/games/niche-game.js', source: "import { a } from './niche-logic.js';\nimport { b } from '../zone-math.js';\nimport { c } from '../../../content/es.js';" },
+    { file: 'application/zones/niche-rules.js', source: "import { d } from '../../domain/piece.js';\nimport { e } from '../ports.js';" },
+  ]), []);
 });
 
 test('el comprobador acepta las importaciones permitidas', () => {

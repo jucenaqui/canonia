@@ -305,7 +305,9 @@ test('las frases son cortas, sin cifras ni promesas, y no hay claves sin usar', 
     used.add(pixKey.sheet(zoneId, o.id)); used.add(pixKey.end(o.play.lessonId));
     used.add(pixKey.entry(o.play.lessonId, 0)); used.add(pixKey.entry(o.play.lessonId, 1));
   }
-  assert.deepEqual(Object.keys(PIX_LINES).filter((k) => !used.has(k)), [], 'claves sin usar');
+  // Las frases de las zonas 2 a 5 (007) las comprueba tests/engine/zones-content.test.js contra contenido.md.
+  const played = /^(niche|audience|timeAvailable|goal90Days)\.|^world\.(proposalsFailed|bossAnnounce)$/;
+  assert.deepEqual(Object.keys(PIX_LINES).filter((k) => !used.has(k) && !played.test(k)), [], 'claves sin usar');
   for (const [key, text] of Object.entries(PIX_LINES)) {
     assert.ok(text.length > 10 && text.length <= 330, `${key}: ${text.length} caracteres`);
     assert.doesNotMatch(text, /\d/, `${key}: lleva cifras`);

@@ -11,15 +11,16 @@ export const LOADING_TIMEOUT_MS = 25000;
 
 /**
  * Modelos que hay que tener antes de quitar la pantalla: los de la sala y los objetos de las zonas.
- * Los de fondo (visitantes, jardineras, portales) no cuentan.
- * @param {{ zoneObjects?: Record<string, { model?: string }[]> }} layout
+ * Los de fondo (visitantes, jardineras, portales) no cuentan, ni los objetos marcados `optional: true`
+ * (modelos de las zonas con juego propio que aún no existen o que no retienen la entrada: se ven con su forma de reserva).
+ * @param {{ zoneObjects?: Record<string, { model?: string, optional?: boolean }[]> }} layout
  * @param {{ zoneIds?: string[] }} [options] Solo esas zonas (por defecto, todas las que tienen objetos).
  * @returns {string[]}
  */
 export function requiredModels(layout, { zoneIds } = {}) {
   const fromZones = Object.entries(layout?.zoneObjects ?? {})
     .filter(([id]) => !zoneIds || zoneIds.includes(id))
-    .flatMap(([, objects]) => objects.map((o) => o.model).filter(Boolean));
+    .flatMap(([, objects]) => objects.filter((o) => !o.optional).map((o) => o.model).filter(Boolean));
   return [...new Set([...ESSENTIAL_MODELS, ...fromZones])];
 }
 

@@ -4,6 +4,9 @@
 // en la zona en curso y ejecuta las órdenes del mundo (puentes, sectores, estrella, elección).
 // No conoce la aplicación ni el dominio: avisa con callbacks y recibe órdenes con applyCommand().
 // Nunca aprueba nada (006/FR-015): solo pide abrir la ficha.
+// Generalizado en 007: los objetos de cada zona los declara el contenido (layout.zoneObjects): `kind`, `model` o
+// `shape` (forma simple), posición, `reach` (radio de alcance), y `name`, `short` y `action` propios; `optional: true`
+// si su modelo no debe retener la pantalla de carga. Se pueden añadir y quitar objetos en marcha (addObjects/removeObjects).
 
 import { THREE } from './three.js';
 import { placeModel } from './assets.js';
@@ -73,7 +76,7 @@ function starMesh() {
  * @param {object} [deps.callbacks]
  * @param {(zoneId: string) => void} [deps.callbacks.onZoneEntered] El personaje entró en una zona.
  * @param {(info: { zoneId: string, id: string, kind: string, text: string }) => void} [deps.callbacks.onFocus] PIX explica el objeto que tiene a su alcance.
- * @param {(info: { zoneId: string, id: string, kind: string }) => void} [deps.callbacks.onAction] Se pulsó el botón de acción.
+ * @param {(info: { zoneId: string, id: string, kind: string, spec: object }) => void} [deps.callbacks.onAction] Se pulsó el botón de acción.
  */
 export function createZoneRuntime({ scene, loader, layout, boxes, controls, world, content, texts, addFadeable = () => {}, callbacks = {} }) {
   const root = new THREE.Group();
@@ -84,47 +87,73 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
   const objects = [];
   const zoneRects = new Map(layout.zones.map((z) => [z.id, z]));
 
-  for (const [zoneId, specs] of Object.entries(layout.zoneObjects ?? {})) {
+  /** Cuerpo provisional (o definitivo, si no hay modelo) de un objeto declarado por el contenido. */
+  function shapeOf(spec) {
+    if (spec.kind === 'recommend' || spec.shape === 'pedestal') {
+      // Sin modelo: un pedestal con una luz, que PIX marca con la estrella.
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.9, 24), new THREE.MeshStandardMaterial({ color: 0xf8fbff, metalness: 0.3, roughness: 0.35 }));
+      base.position.y = 0.45; base.castShadow = true;
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 14), glow(VIOLET, 1.4));
+      orb.position.y = 1.15;
+      const group = new THREE.Group();
+      group.add(base, orb);
+      return group;
+    }
+    const color = typeof spec.color === 'number' ? spec.color : 0xd3daee;
+    const round = spec.shape === 'sphere' || spec.shape === 'orb';
+    const material = round ? glow(color, 1.2) : new THREE.MeshStandardMaterial({ color });
+    const geometry = spec.shape === 'cylinder' ? new THREE.CylinderGeometry(0.5, 0.5, spec.height, 20)
+      : round ? new THREE.SphereGeometry(spec.height / 2, 20, 14)
+        : new THREE.BoxGeometry(spec.width ?? 1.1, spec.height, spec.depth ?? 0.8);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.y = spec.height / 2;
+    return mesh;
+  }
+
+  /** Nombre del cartel: el que declara el objeto (zonas con juego propio) o el de la zona 1. */
+  function nameOf(zoneId, spec) {
+    if (typeof spec.name === 'string') return spec.name;
+    const zone = content[zoneId];
+    if (spec.kind === 'option') return zone?.options?.find((o) => o.id === spec.id)?.name;
+    if (spec.kind === 'other') return zone?.other?.name;
+    if (spec.kind === 'recommend') return zone?.recommend?.name;
+    return undefined;
+  }
+
+  /** Crea un objeto de la zona (007: los declara el contenido y, en el juego, también las propuestas). */
+  function createObject(zoneId, spec) {
     const zone = zoneRects.get(zoneId);
-    if (!zone || !content[zoneId]) continue;
+    if (!zone) return null;
+    if (typeof spec.name !== 'string' && !content[zoneId]) return null; // sin nombre ni contenido de zona: no se coloca
     const entry = { x: zone.x, z: zone.z + zone.d / 2 };
-    for (const spec of specs) {
-      const holder = new THREE.Group();
-      holder.position.set(spec.x, zone.top, spec.z);
-      // De cara a la entrada de la zona, donde llega el personaje.
-      holder.rotation.y = Math.atan2(entry.x - spec.x, entry.z - spec.z);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(ringRadius(spec), 0.05, 8, 48), mats.off);
-      ring.rotation.x = Math.PI / 2; ring.position.y = 0.03;
-      holder.add(ring);
-      let placeholder = null;
-      if (spec.kind === 'recommend') {
-        // Sin modelo: un pedestal con una luz, que PIX marca con la estrella.
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.9, 24), new THREE.MeshStandardMaterial({ color: 0xf8fbff, metalness: 0.3, roughness: 0.35 }));
-        base.position.y = 0.45; base.castShadow = true;
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 14), glow(VIOLET, 1.4));
-        orb.position.y = 1.15;
-        // Reserva: se retira cuando el modelo carga (si no carga, se queda el pedestal).
-        placeholder = new THREE.Group();
-        placeholder.add(base, orb);
-        holder.add(placeholder);
-      } else {
-        placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.1, spec.height, 0.8), new THREE.MeshStandardMaterial({ color: 0xd3daee }));
-        placeholder.position.y = spec.height / 2;
-        holder.add(placeholder);
-      }
-      const name = spec.kind === 'option' ? content[zoneId].options.find((o) => o.id === spec.id)?.name
-        : spec.kind === 'other' ? content[zoneId].other.name : content[zoneId].recommend.name;
-      const label = labelSprite(name ?? '', { width: spec.kind === 'option' ? 2.8 : 2.4 });
+    const holder = new THREE.Group();
+    holder.position.set(spec.x, zone.top, spec.z);
+    // De cara a la entrada de la zona, donde llega el personaje.
+    holder.rotation.y = Math.atan2(entry.x - spec.x, entry.z - spec.z);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(ringRadius(spec), 0.05, 8, 48), mats.off);
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.03;
+    if (!spec.decor) holder.add(ring); // `decor: true`: solo adorno (luces, torres): sin aro, sin cartel y sin foco
+    // Reserva: se retira cuando el modelo carga (si no carga, se queda la forma).
+    const placeholder = shapeOf(spec);
+    holder.add(placeholder);
+    if (!spec.decor) {
+      const label = labelSprite(nameOf(zoneId, spec) ?? '', { width: spec.kind === 'option' ? 2.8 : 2.4 });
       label.position.y = spec.height + 0.7;
       holder.add(label);
-      const star = starMesh();
-      star.position.y = spec.height + 1.5;
-      holder.add(star);
-      root.add(holder);
-      const box = solidBox(spec, zone.top);
-      if (box) boxes.push(box);
-      objects.push({ zoneId, spec, top: zone.top, holder, ring, star, state: 'idle', placeholder });
     }
+    const star = starMesh();
+    star.position.y = spec.height + 1.5;
+    holder.add(star);
+    root.add(holder);
+    const box = solidBox(spec, zone.top);
+    if (box) boxes.push(box);
+    const object = { zoneId, spec, top: zone.top, holder, ring, star, state: 'idle', placeholder, box };
+    objects.push(object);
+    return object;
+  }
+
+  for (const [zoneId, specs] of Object.entries(layout.zoneObjects ?? {})) {
+    for (const spec of specs) createObject(zoneId, spec);
   }
 
   // Guía de la zona en curso (D61): un haz de luz delgado con un brillo suave en el suelo. Se ve solo
@@ -170,18 +199,61 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
   let beamFade = 0;
   let activeZone = null;
 
+  /** Mezcla el color propio de un objeto con el de su modelo, sobre copias del material (el modelo original no cambia). */
+  function tintModel(model, color) {
+    const tint = new THREE.Color(color);
+    model.traverse((node) => {
+      if (!node.isMesh || !node.material) return;
+      const paintOne = (material) => { const copy = material.clone(); copy.color?.lerp(tint, 0.55); return copy; };
+      node.material = Array.isArray(node.material) ? node.material.map(paintOne) : paintOne(node.material);
+    });
+  }
+
+  /** Pone el modelo en un objeto (cambia la forma provisional). */
+  function attachModel(object, gltf) {
+    const model = placeModel(gltf, object.spec.height);
+    model.rotation.y = FRONT[object.spec.model] ?? 0;
+    if (typeof object.spec.tint === 'number') tintModel(model, object.spec.tint); // color propio (p. ej. cada persona de la plaza)
+    if (object.placeholder) { object.holder.remove(object.placeholder); object.placeholder = null; }
+    object.holder.add(model);
+    addFadeable(model);
+  }
+
   /** Carga los modelos de los objetos y cambia las formas provisionales por ellos. Nunca lanza. */
   async function loadModels() {
     for (const name of new Set(objects.map((o) => o.spec.model).filter(Boolean))) {
       const gltf = await loader.load(name);
       if (!gltf) continue;
-      for (const object of objects.filter((o) => o.spec.model === name)) {
-        const model = placeModel(gltf, object.spec.height);
-        model.rotation.y = FRONT[name] ?? 0;
-        if (object.placeholder) { object.holder.remove(object.placeholder); object.placeholder = null; }
-        object.holder.add(model);
-        addFadeable(model);
+      for (const object of objects.filter((o) => o.spec.model === name && o.placeholder)) attachModel(object, gltf);
+    }
+  }
+
+  /**
+   * Coloca objetos nuevos en una zona (p. ej. los caminos, personas o metas propuestos) y carga su modelo si lo tienen.
+   * Devuelve los ids colocados. Nunca lanza.
+   */
+  function addObjects(zoneId, specs) {
+    const added = [];
+    for (const spec of specs) {
+      const object = createObject(zoneId, spec);
+      if (!object) continue;
+      added.push(spec.id);
+      if (spec.model) {
+        loader.load(spec.model)
+          .then((gltf) => { if (gltf && objects.includes(object) && object.placeholder) attachModel(object, gltf); })
+          .catch(() => {});
       }
+    }
+    return added;
+  }
+
+  /** Quita los objetos de una zona que cumplan el filtro (por defecto, todos los de la zona). */
+  function removeObjects(zoneId, predicate = () => true) {
+    for (const object of objects.filter((o) => o.zoneId === zoneId && predicate(o.spec))) {
+      objects.splice(objects.indexOf(object), 1);
+      root.remove(object.holder);
+      if (object.box) { const i = boxes.indexOf(object.box); if (i >= 0) boxes.splice(i, 1); }
+      if (focused === object) setFocus(null);
     }
   }
 
@@ -203,9 +275,12 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
     for (const object of objects.filter((o) => o.zoneId === zoneId)) object.star.visible = object.spec.id === optionId;
   }
 
-  /** Marca la opción aprobada: se enciende y las demás de la zona se apagan. */
+  /**
+   * Marca la opción aprobada: se enciende y las demás de la zona se apagan. Tolera un id que no sea el de
+   * una máquina (en las zonas con juego propio es el `choiceId` guardado): entonces solo se apagan las demás.
+   */
   function setChosen(zoneId, optionId) {
-    for (const object of objects.filter((o) => o.zoneId === zoneId && o.spec.kind === 'option')) {
+    for (const object of objects.filter((o) => o.zoneId === zoneId && (o.spec.kind === 'option' || o.spec.choosable === true))) {
       object.state = object.spec.id === optionId ? 'chosen' : 'idle';
       paint(object);
     }
@@ -257,8 +332,8 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
       if (inZone) callbacks.onZoneEntered?.(inZone);
     }
     if (paused || !zone || body.y < zone.top - 0.6) setFocus(null);
-    else setFocus(nearestObject(objects.filter((o) => o.zoneId === zone.id).map((o) => ({ ...o.spec, object: o })), body.x, body.z)?.object ?? null);
-    if (actionPressed && focused && !paused) callbacks.onAction?.({ zoneId: focused.zoneId, id: focused.spec.id, kind: focused.spec.kind });
+    else setFocus(nearestObject(objects.filter((o) => o.zoneId === zone.id && !o.spec.decor).map((o) => ({ ...o.spec, object: o })), body.x, body.z)?.object ?? null);
+    if (actionPressed && focused && !paused) callbacks.onAction?.({ zoneId: focused.zoneId, id: focused.spec.id, kind: focused.spec.kind, spec: focused.spec });
 
     for (const object of objects) {
       const near = object === focused;
@@ -283,11 +358,11 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
 
   return {
     group: root,
-    loadModels, update, applyCommand,
+    loadModels, update, applyCommand, addObjects, removeObjects,
     setPlayed, markRecommended, setChosen, setActiveZone,
     /** Con una pantalla abierta no hay botón de acción ni acciones. */
     setPaused(value) { paused = value; if (value) setFocus(null); },
-    objects: objects.map((o) => o.spec),
+    get objects() { return objects.map((o) => o.spec); },
     destroy() { scene.remove(root); controls.setAction(null); },
   };
 }

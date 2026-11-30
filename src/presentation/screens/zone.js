@@ -5,6 +5,7 @@
 // y la tarjeta de aprobación con la tabla de criterios.
 // Solo el botón "Aprobar" de la tarjeta llama a onApprove; nada más fija una pieza (006/FR-015).
 // Todo texto de la IA o del jugador entra como texto plano (h() usa textContent).
+// Las zonas con juego propio (007) usan openStructuredApproval, al final: la misma regla, con varios campos.
 
 import { h, button, screen, replace } from './dom.js';
 import { createGuidePanel } from './guide.js';
@@ -332,4 +333,125 @@ export function openZoneScreen({ container, zone, texts, view, chosenId = null, 
     setPlayed(ids) { state.played = new Set(ids); render(); },
     close,
   };
+}
+
+/**
+ * Tarjeta de aprobación de una pieza con estructura (007, T011). Muestra el borrador que armó la aplicación
+ * (`prepareApproval`): el resumen, sus datos, los avisos y los campos que se pueden editar. No llama a la
+ * aplicación: al pulsar "Aprobar" entrega `{ choice, edits }` a `onApprove`, y la aplicación vuelve a armar la
+ * pieza con esa elección (ajuste A4): lo que se ve aquí no se guarda tal cual. Con `confirm` (pieza "por
+ * revisar", elección `{ type: 'current' }`) el botón dice "Confirmar" y no hay campos que editar (A7).
+ * Todo lo que viene de la IA o del jugador entra con textContent.
+ * @param {object} options
+ * @param {HTMLElement} options.container Capa de pantallas.
+ * @param {string} options.title Nombre de la zona.
+ * @param {object} options.texts Textos comunes (content/es.js).
+ * @param {{ content: string, extras?: Record<string, string>, origin?: string, warnings?: (string | { id?: string, text?: string })[], editable?: (string | { key: string, label?: string, value?: string, maxLength?: number })[] }} options.draft
+ * @param {object} options.choice La elección que se aprobará (ZoneChoice).
+ * @param {boolean} [options.confirm] Confirmar una pieza "por revisar" tal como está.
+ * @param {boolean} [options.changing] Ya hay una aprobada y esta la cambia.
+ * @param {string[]} [options.dependents] Nombres de lo que quedaría "por revisar".
+ * @param {{ onApprove?: (result: { choice: object, edits?: Record<string, string> }) => (void | { ok: boolean, reason?: string } | Promise<void | { ok: boolean, reason?: string }>), onClose?: () => void }} options.callbacks
+ */
+export function openStructuredApproval({ container, title, texts, draft, choice, note = '', confirm = false, changing = false, dependents = [], callbacks }) {
+  const t = texts.zone;
+  const st = t.structured;
+  const state = { busy: false, message: '', edits: {} };
+
+  const fields = confirm ? [] : (draft.editable ?? []).map((field) => {
+    const key = typeof field === 'string' ? field : field.key;
+    const spec = typeof field === 'object' && field ? field : {};
+    return {
+      key,
+      label: spec.label || st.fields[key] || st.extras[key] || key,
+      value: String(spec.value ?? draft.extras?.[key] ?? ''),
+      maxLength: spec.maxLength || 80,
+    };
+  }).filter((f) => typeof f.key === 'string' && f.key);
+  for (const field of fields) state.edits[field.key] = field.value;
+
+  const body = h('div', { class: 'zone-body' });
+  const root = screen(title, [
+    h('header', { class: 'gate-header' }, [
+      h('p', { class: 'eyebrow', text: t.eyebrow }),
+      h('h2', { text: title }),
+    ]),
+    body,
+  ], 'gate-screen zone-screen');
+  container.append(root);
+
+  function close() {
+    if (!root.isConnected) return;
+    root.remove();
+    callbacks.onClose?.();
+  }
+
+  const warningText = (w) => {
+    const id = typeof w === 'string' ? w : (w?.id ?? w?.text ?? '');
+    return st.warnings[id] ?? (typeof w === 'string' ? w : (w?.text ?? ''));
+  };
+
+  async function approve() {
+    state.busy = true; state.message = ''; render();
+    let result;
+    try {
+      const edits = {};
+      for (const field of fields) {
+        const value = (state.edits[field.key] ?? '').trim();
+        if (value && value !== field.value) edits[field.key] = value; // solo lo que el jugador cambió
+      }
+      result = await callbacks.onApprove?.(fields.length ? { choice, edits } : { choice });
+    } catch { result = { ok: false, reason: 'failed' }; }
+    state.busy = false;
+    if (!root.isConnected) return;
+    if (result && result.ok === false) {
+      state.message = texts.validation[result.reason] ?? texts.aiErrors[result.reason] ?? texts.aiErrors.failed;
+      render();
+      return;
+    }
+    close();
+  }
+
+  function render() {
+    const rows = Object.entries(draft.extras ?? {})
+      .filter(([key, value]) => st.extras[key] && String(value).trim() !== '')
+      .map(([key, value]) => h('div', { class: 'sheet-row' }, [h('dt', { text: st.extras[key] }), h('dd', { text: value })]));
+    const warnings = (draft.warnings ?? []).map(warningText).filter(Boolean);
+    const inputs = fields.map((field) => h('label', { class: 'field' }, [
+      h('span', { class: 'label', text: field.label }),
+      h('input', {
+        type: 'text', value: state.edits[field.key] ?? '', maxLength: field.maxLength,
+        on: { input: (e) => { state.edits[field.key] = e.target.value; } },
+      }),
+    ]));
+    const parts = [
+      h('h3', { class: 'sheet-title', text: confirm ? st.confirmTitle : t.approveTitle }),
+      h('p', { class: 'lead', text: confirm ? st.confirmLead : t.approveLead }),
+      h('div', { class: 'approve-card' }, [
+        h('strong', { class: 'card-title', text: st.summaryLabel }),
+        h('span', { class: 'card-line', text: draft.content }), // puede venir de la IA o del jugador: texto plano
+      ]),
+      rows.length ? h('dl', { class: 'sheet' }, rows) : null,
+      note ? h('p', { class: 'goal-note', attrs: { role: 'note' }, text: note }) : null,
+      inputs.length ? h('p', { class: 'hint', text: st.editLead }) : null,
+      ...inputs,
+      warnings.length ? h('div', { class: 'warnings', attrs: { role: 'note' } }, [
+        h('p', { class: 'label', text: st.warningsTitle }),
+        h('ul', {}, warnings.map((text) => h('li', { class: 'warning', text }))),
+      ]) : null,
+      changing && !confirm ? h('p', { class: 'warning', text: t.changeWarning }) : null,
+      changing && !confirm && dependents.length ? h('p', { class: 'hint' }, [h('strong', { text: `${t.changeDependents} ` }), dependents.join(', ')]) : null,
+      h('div', { class: 'row actions' }, [
+        button(confirm ? st.confirm : texts.buttons.approve, approve, 'primary'),
+        button(t.keepExploring, close),
+      ]),
+    ];
+    if (state.busy) parts.push(h('p', { class: 'thinking', attrs: { role: 'status' }, text: t.working }));
+    if (state.message) parts.push(h('p', { class: 'error', attrs: { role: 'alert' }, text: state.message }));
+    replace(body, ...parts);
+    if (state.busy) for (const control of body.querySelectorAll('button, input')) control.disabled = true;
+  }
+
+  render();
+  return { root, close };
 }

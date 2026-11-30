@@ -178,14 +178,14 @@ Son valores de partida. En el juego, la IA los ajusta al contexto del jugador y 
 **Opciones oficiales (11):** inteligencia artificial y tecnología; lifestyle; moda y belleza; fitness y wellness; viajes; gaming; finanzas y negocios; entretenimiento; arte, fotografía y estética visual; otro; no sé, recomiéndame.
 
 **Juego · El radar de demanda**
-1. Los nueve nichos son **chispas** repartidas por la zona. El jugador recoge las que le llaman la atención.
-2. Al lanzar una chispa al radar, ve **cuánta gente busca ese tema** (luces) y **cuánta competencia hay** (torres altas).
+1. Los nueve nichos son **señales** repartidas por la zona. El jugador recoge las que le llaman la atención.
+2. Al lanzar una señal al radar, ve **cuánta gente busca ese tema** (luces) y **cuánta competencia hay** (torres altas).
 3. En el **yunque** combina el nicho con un tema suyo para bajar de nivel: nicho principal, subnicho y micro nicho (como pide el prompt maestro). El ejemplo muestra que al ser más específico bajan las torres.
 4. La IA ofrece entre 2 y 4 caminos con su ventaja y su riesgo, uno recomendado. El jugador sube al que prefiere y aprueba.
 
 **Qué aprende:** ser específico hace más fácil destacar. La IA tiene en cuenta la fuente de ingreso ya aprobada (por ejemplo, con UGC conviene un nicho donde las marcas compran contenido).
 
-**Recomiéndame:** PIX usa la fuente de ingreso y las chispas recogidas para proponer los caminos.
+**Recomiéndame:** PIX usa la fuente de ingreso y las señales recogidas para proponer los caminos.
 
 ## Zona 3 · Audiencia objetivo
 
@@ -226,7 +226,7 @@ Son valores de partida. En el juego, la IA los ajusta al contexto del jugador y 
 ## Decisiones que quedan para el dueño
 
 1. Las de la zona 1 están en su propia sección.
-2. **Zona 2:** ¿se usan como chispas los nueve nichos oficiales, tal cual?
-3. **Zona 3:** ¿una o dos personas en la cápsula, o solo una?
-4. **Zona 4:** ¿qué pisos tiene la torre? Propuesta: 2, 5 y 10 horas a la semana.
-5. **Zona 5:** ¿se incluyen metas trampa para aprender a descartarlas?
+2. **Zona 2:** [Decidido D67] los nueve nichos oficiales, llamados "señales".
+3. **Zona 3:** [Decidido D67] una principal y una secundaria opcional.
+4. **Zona 4:** [Decidido D67] pisos de 2, 5 y 10 horas a la semana.
+5. **Zona 5:** [Decidido D67] sí, con metas trampa.

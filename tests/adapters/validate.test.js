@@ -22,22 +22,28 @@ test('descarta una respuesta que no es una lista de opciones', () => {
   }
 });
 
-test('descarta sin exactamente una recomendada', () => {
-  assert.equal(validateOptions(VALID.map((o) => ({ ...o, recommended: false }))).ok, false);
-  assert.equal(validateOptions(VALID.map((o) => ({ ...o, recommended: true }))).ok, false);
+test('sin recomendada o con todas marcadas, recomienda la primera', () => {
+  for (const recommended of [false, true]) {
+    const result = validateOptions(VALID.map((o) => ({ ...o, recommended })));
+    assert.deepEqual(result.options.map((o) => o.recommended), [true, false, false]);
+  }
 });
 
-test('quita opciones repetidas o ya mostradas; si cae la recomendada, descarta', () => {
+test('quita opciones repetidas o ya mostradas; si cae la recomendada, recomienda la primera que queda', () => {
   const repeated = [...VALID, { ...VALID[1], text: ' plantas ' }];
   assert.deepEqual(validateOptions(repeated).options.map((o) => o.text), ['Cocina casera', 'Plantas', 'Escapadas']);
   const excluded = validateOptions(VALID, { exclude: ['Plantas'] });
   assert.deepEqual(excluded.options.map((o) => o.text), ['Cocina casera', 'Escapadas']);
-  assert.equal(validateOptions(VALID, { exclude: ['Cocina casera'] }).ok, false);
+  const without = validateOptions(VALID, { exclude: ['Cocina casera'] });
+  assert.deepEqual(without.options.map((o) => [o.text, o.recommended]), [['Plantas', true], ['Escapadas', false]]);
+  assert.equal(validateOptions(VALID, { exclude: VALID.map((o) => o.text) }).ok, false);
 });
 
-test('descarta opciones fuera de las longitudes máximas o vacías', () => {
+test('recorta lo que pasa de la longitud máxima y descarta lo vacío', () => {
   const long = [{ ...VALID[0] }, { ...VALID[1], pros: 'x'.repeat(LIMITS.pros + 1) }, { ...VALID[2], risks: '   ' }];
-  assert.deepEqual(validateOptions(long).options.map((o) => o.text), ['Cocina casera']);
+  const { options } = validateOptions(long);
+  assert.deepEqual(options.map((o) => o.text), ['Cocina casera', 'Plantas']);
+  assert.equal(options[1].pros.length, LIMITS.pros);
 });
 
 test('limpia caracteres de control y deja texto plano', () => {

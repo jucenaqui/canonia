@@ -69,7 +69,7 @@ test('un minijuego de una zona u opción desconocida se rechaza sin tocar nada',
   assert.equal((await zoneFlow.recordMinigame('nope', 'ugc', { lessonId: 'x', trustDelta: 5 })).ok, false);
   assert.equal((await zoneFlow.recordMinigame('incomeSource', 'nope', { lessonId: 'x', trustDelta: 5 })).ok, false);
   assert.equal((await zoneFlow.recordMinigame('incomeSource', 'ugc', { lessonId: 'x', trustDelta: Number.NaN })).ok, false);
-  assert.deepEqual(session.world3d, { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], trust: 60 });
+  assert.deepEqual(session.world3d, { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], signals: [], zoneProposals: {}, trust: 60 });
 });
 
 // --- Entrar e inspeccionar ---
@@ -255,7 +255,7 @@ test('la respuesta pegada en modo guía para "Otra" se lee y valida', async () =
   const result = await zoneFlow.readOtherGuideAnswer('incomeSource', 'Clases por videollamada', pasted);
   assert.equal(result.ok, true);
   assert.deepEqual(result.sheet.missing, ['Qué necesitas antes']);
-  assert.deepEqual(await zoneFlow.readOtherGuideAnswer('incomeSource', 'Clases por videollamada', 'no es json'), { ok: false, reason: 'badAnswer' });
+  assert.deepEqual(await zoneFlow.readOtherGuideAnswer('incomeSource', 'Clases por videollamada', 'no es json'), { ok: false, reason: 'badAnswer', detail: 'noJson' });
 });
 
 // --- Recomendar ---

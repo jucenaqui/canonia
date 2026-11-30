@@ -13,6 +13,8 @@ const PIECE_LABELS = {
 
 const CONTEXT = 'Formas parte de Canonia, un juego educativo en español que ayuda a una persona sin experiencia a crear un influencer virtual con ayuda de la IA, paso a paso.';
 
+const GUIDE_ENDING = 'Responde SOLO con ese JSON dentro de un bloque de código que empiece con ```json y termine con ```. Sin saludos, explicaciones ni texto antes o después del bloque.';
+
 const RULES = [
   'Reglas:',
   '- Escribe en español, con lenguaje simple y sin jerga; si usas un término técnico, explícalo en pocas palabras.',
@@ -70,11 +72,12 @@ export function buildOptionsPrompt(request, { forGuide = false } = {}) {
     'Formato de la respuesta: un arreglo JSON con 3 objetos, cada uno con esta forma exacta:',
     optionShape(request),
     '- "text": la opción. "pros": su ventaja principal. "risks": su riesgo principal.',
+    '- Largo máximo: 200 caracteres en cada uno de "text", "pros" y "risks".',
     '- Exactamente una de las tres debe tener "recommended": true; las otras dos, false.',
-    ...(wantsLabel ? ['- "extras.publicLabel": una etiqueta pública corta del nicho, de 2 a 4 palabras.'] : []),
+    ...(wantsLabel ? ['- "extras.publicLabel": una etiqueta pública corta del nicho, de 2 a 4 palabras (máximo 30 caracteres).'] : []),
   ];
   const ending = forGuide
-    ? 'Responde SOLO con ese JSON dentro de un bloque de código que empiece con ```json y termine con ```. Sin nada más.'
+    ? GUIDE_ENDING
     : 'Responde solo con el JSON, sin texto antes ni después.';
   const intro = forGuide
     ? ['Hola. Estoy jugando a Canonia, un juego educativo que me ayuda a crear un influencer virtual. El juego me pide que te haga esta pregunta y que le pegue tu respuesta.', '', CONTEXT]
@@ -139,7 +142,7 @@ function zoneDataBlock(request, extraLines = []) {
 
 function zoneEnding(forGuide) {
   return forGuide
-    ? 'Responde SOLO con ese JSON dentro de un bloque de código que empiece con ```json y termine con ```. Sin nada más.'
+    ? GUIDE_ENDING
     : 'Responde solo con el JSON, sin texto antes ni después.';
 }
 
@@ -181,7 +184,7 @@ export function buildRecommendReasonPrompt(request, { forGuide = false } = {}) {
     RULES,
     NO_PROMISES,
     '',
-    'Formato de la respuesta: un objeto JSON {"reason": "el porqué en una o dos frases"}.',
+    'Formato de la respuesta: un objeto JSON {"reason": "el porqué en una o dos frases (máximo 250 caracteres)"}.',
     '',
     zoneEnding(forGuide),
   ].filter((line, i, all) => !(line === '' && all[i - 1] === '')).join('\n');
@@ -219,6 +222,116 @@ export function buildOtherSheetPrompt(request, { forGuide = false } = {}) {
     '',
     'Formato de la respuesta: un objeto JSON con esta forma (hasta 2 ejemplos):',
     JSON.stringify(shape),
+    'Largo máximo: 200 caracteres en cada campo y en cada ejemplo.',
+    '',
+    zoneEnding(forGuide),
+  ].filter((line, i, all) => !(line === '' && all[i - 1] === '')).join('\n');
+}
+
+// --- Propuestas de las zonas con juego propio (007, T006). Los tipos son los de GUIDE_KINDS. ---
+
+const INPUT_LABELS = {
+  theme: 'Tema que escribió la persona en el yunque',
+  recommendAnswer: 'Respuesta de la persona a la pregunta de "Recomiéndame"',
+};
+
+const ZONE_ITEM_TASKS = {
+  nichePaths: {
+    task: 'Propón de 2 a 4 caminos de nicho distintos entre sí. Cada camino baja de lo general a lo específico: nicho principal, subnicho y micro nicho.',
+    shape: {
+      mainNiche: 'nicho principal, de 1 a 4 palabras (máximo 40 caracteres)',
+      subNiche: 'subnicho, más específico (máximo 60 caracteres)',
+      microNiche: 'micro nicho, aún más específico (máximo 80 caracteres)',
+      publicLabel: 'etiqueta pública de 2 a 4 palabras (máximo 30 caracteres)',
+      advantage: 'una ventaja, en lenguaje simple (máximo 200 caracteres)',
+      risk: 'un riesgo, en lenguaje simple (máximo 200 caracteres)',
+      recommended: true,
+    },
+    rules: [
+      '- Exactamente uno de los caminos debe tener "recommended": true; los demás, false.',
+      '- Los caminos deben ser coherentes con la fuente de ingreso aprobada y con las señales de interés, si las hay.',
+    ],
+  },
+  personas: {
+    task: 'Propón de 4 a 6 personas distintas que podrían formar la audiencia de este nicho. Algunas encajan bien con el nicho y la fuente de ingreso y otras no tanto: eso se dice en "fit" y "fitReason".',
+    shape: {
+      name: 'nombre inventado, de pila (máximo 30 caracteres)',
+      balloon: 'lo que diría esta persona, en una frase corta (máximo 90 caracteres)',
+      age: 'edad o rango de edad, o null',
+      sex: 'sexo, o null',
+      countries: 'países, o null',
+      interests: 'intereses, o null',
+      problems: 'problemas que tiene, o null',
+      desires: 'deseos, o null',
+      spending: 'cuánto puede gastar (poco, medio o mucho), o null',
+      seeks: 'qué busca, o null',
+      fit: true,
+      fitReason: 'por qué encaja o no con este nicho, en una frase (máximo 200 caracteres)',
+    },
+    rules: [
+      '- Si no conoces un dato de la persona, pon null. No lo inventes.',
+      '- Los nombres son inventados: no uses personas reales.',
+      '- Los demás datos de cada persona: máximo 80 caracteres cada uno.',
+    ],
+  },
+  goals: {
+    task: 'Propón de 3 a 5 metas medibles para 90 días, distintas entre sí. Cada meta se mide con un indicador, un número objetivo, un plazo en días y una cantidad de publicaciones por semana.',
+    shape: {
+      indicator: 'uno de: followers, posts, sales, subscribers, custom, portfolioPieces, brandPitches, deals, linkClicks, waitlist',
+      target: 'número objetivo mayor que 0',
+      deadlineDays: 90,
+      weeklyPosts: 2,
+      text: 'descripción corta de la meta, sin cifras de dinero (máximo 150 caracteres)',
+      incomeLink: 'cómo se acerca esta meta a la fuente de ingreso aprobada, en una frase (máximo 200 caracteres)',
+      recommended: true,
+    },
+    rules: [
+      '- "deadlineDays" debe ser 90. "weeklyPosts" debe caber en el tiempo disponible aprobado.',
+      '- El indicador debe tener relación con la fuente de ingreso aprobada: publicar por sí solo no cuenta.',
+      '- Exactamente una de las metas debe tener "recommended": true; las demás, false.',
+      '- No pongas cifras de dinero en ningún texto.',
+    ],
+  },
+};
+
+function zoneItemsData(request) {
+  const lines = [];
+  const pieces = Object.entries(request.pieces ?? {});
+  if (pieces.length > 0) {
+    lines.push('Decisiones que la persona ya aprobó:');
+    for (const [id, content] of pieces) lines.push(`- ${PIECE_LABELS[id] ?? asData(id)}: ${asData(content)}`);
+  }
+  const signals = request.signals ?? [];
+  if (signals.length > 0) lines.push(`Nichos que le llamaron la atención: ${signals.map(asData).join(', ')}`);
+  for (const [key, value] of Object.entries(request.input ?? {})) lines.push(`${INPUT_LABELS[key] ?? asData(key)}: ${asData(value)}`);
+  return lines.length === 0 ? '' : ['<datos>', ...lines, '</datos>'].join('\n');
+}
+
+const SAFE_CONTENT = '- No propongas nada inapropiado, peligroso o dañino; todo debe ser apto para todo público.';
+
+/**
+ * Instrucción para pedir caminos de nicho, personas o metas (`request.kind`).
+ * @param {import('../../application/ports.js').ZoneItemsRequest} request
+ * @param {{ forGuide?: boolean }} [options]
+ */
+export function buildZoneItemsPrompt(request, { forGuide = false } = {}) {
+  const spec = ZONE_ITEM_TASKS[request.kind];
+  if (!spec) throw new Error(`Tipo de propuesta desconocido: ${request.kind}`);
+  return [
+    ...zoneIntro(forGuide),
+    '',
+    `Tarea: ${request.instruction}`,
+    spec.task,
+    '',
+    zoneItemsData(request),
+    '',
+    RULES,
+    NO_PROMISES,
+    SAFE_CONTENT,
+    ...spec.rules,
+    '',
+    'Formato de la respuesta: un arreglo JSON de objetos, cada uno con esta forma exacta:',
+    JSON.stringify([spec.shape]),
     '',
     zoneEnding(forGuide),
   ].filter((line, i, all) => !(line === '' && all[i - 1] === '')).join('\n');

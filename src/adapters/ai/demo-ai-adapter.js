@@ -51,6 +51,36 @@ function pickOptions(request) {
   }));
 }
 
+/** Respuestas de demostración de las zonas con juego propio (007). Textos de ejemplo, sin cifras de dinero. */
+function demoZoneItems(request) {
+  const main = String(request?.signals?.[0] ?? 'Cocina').slice(0, 60);
+  const theme = String(request?.input?.theme ?? '').trim().slice(0, 40);
+  switch (request?.kind) {
+    case 'nichePaths':
+      return [
+        { mainNiche: main, subNiche: theme || 'Para principiantes', microNiche: 'Primeros pasos en casa', publicLabel: 'Primeros pasos', advantage: 'Es fácil de mostrar y de entender.', risk: 'Hay mucha gente hablando de lo mismo.', recommended: true },
+        { mainNiche: main, subNiche: 'Con poco presupuesto', microNiche: 'Ideas sencillas de cada semana', publicLabel: 'Ideas sencillas', advantage: 'Da material variado.', risk: 'Hay que cuidar la constancia.', recommended: false },
+        { mainNiche: main, subNiche: 'Para gente con poco tiempo', microNiche: 'Soluciones de diez minutos', publicLabel: 'Diez minutos', advantage: 'Resuelve un problema claro.', risk: 'Cuesta diferenciarse sin un estilo propio.', recommended: false },
+      ];
+    case 'personas':
+      return [
+        { name: 'Lucía', balloon: 'Quiero empezar, pero no sé por dónde.', age: '25 a 34', sex: 'mujer', countries: 'México', interests: 'aprender cosas nuevas', problems: 'poco tiempo', desires: 'resultados simples', spending: 'medio', seeks: 'guías cortas', fit: true, fitReason: 'Busca justo lo que el nicho ofrece.' },
+        { name: 'Marcos', balloon: 'Me gustaría ver ejemplos reales.', age: '35 a 44', sex: 'hombre', countries: 'Colombia', interests: 'ahorrar tiempo', problems: 'se distrae con facilidad', desires: 'orden', spending: 'medio', seeks: 'ejemplos', fit: true, fitReason: 'Le sirven los ejemplos paso a paso.' },
+        { name: 'Sofía', balloon: 'Solo miro por curiosidad.', age: '18 a 24', sex: 'mujer', countries: null, interests: 'tendencias', problems: null, desires: null, spending: 'poco', seeks: 'entretenimiento', fit: false, fitReason: 'Mira por curiosidad y compra poco.' },
+        { name: 'Andrés', balloon: 'Ya sé mucho del tema.', age: '45 a 54', sex: 'hombre', countries: 'Chile', interests: 'temas avanzados', problems: null, desires: null, spending: 'alto', seeks: 'contenido experto', fit: false, fitReason: 'Busca algo más avanzado que un principiante.' },
+        { name: 'Valentina', balloon: 'Quiero algo útil y claro.', age: '25 a 34', sex: 'mujer', countries: 'Argentina', interests: 'organización', problems: 'mucha información suelta', desires: 'claridad', spending: 'medio', seeks: 'resúmenes', fit: true, fitReason: 'Valora el contenido claro y ordenado.' },
+      ];
+    case 'goals':
+      return [
+        { text: 'Sumar seguidores interesados en tu tema.', indicator: 'followers', target: 100, deadlineDays: 90, weeklyPosts: 2, incomeLink: 'La audiencia es la base de tu fuente de ingreso.', recommended: true },
+        { text: 'Reunir personas interesadas en lo que ofreces.', indicator: 'waitlist', target: 15, deadlineDays: 90, weeklyPosts: 2, incomeLink: 'Una lista de espera prueba que hay interés.', recommended: false },
+        { text: 'Conseguir tus primeras ventas o encargos.', indicator: 'sales', target: 2, deadlineDays: 90, weeklyPosts: 2, incomeLink: 'Las primeras ventas confirman que la idea funciona.', recommended: false },
+      ];
+    default:
+      return null;
+  }
+}
+
 /**
  * @param {object} [options]
  * @param {'ok'|'unavailable'|'busy'|'failed'|'slow'} [options.behavior]
@@ -117,6 +147,14 @@ export function createDemoAiAdapter({ behavior = 'ok', mode = AI_MODES.DEMO, del
         return Object.keys(fields).length > 0
           ? { ok: true, sheet: { fields, examples: ['Ejemplo uno de demostración.', 'Ejemplo dos de demostración.'] } }
           : failure(AI_REASONS.FAILED);
+      });
+    },
+
+    /** Demostración de 007: propuestas válidas de las tres formas, sin promesas. */
+    proposeZoneItems(request, { signal } = {}) {
+      return run(signal, () => {
+        const items = demoZoneItems(request);
+        return items ? { ok: true, items } : failure(AI_REASONS.FAILED);
       });
     },
 

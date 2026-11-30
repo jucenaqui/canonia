@@ -38,9 +38,10 @@ test('acepta comillas tipográficas', () => {
 });
 
 test('rechaza con badAnswer lo que no cumple, sin lanzar', () => {
-  for (const raw of ['', 'No sé qué decirte', '[{"text": "solo una", "recommended": false}]', null, undefined, 42]) {
-    assert.deepEqual(readGuideAnswer('options', REQUEST, raw), { ok: false, reason: 'badAnswer' });
+  for (const raw of ['', 'No sé qué decirte', null, undefined, 42]) {
+    assert.deepEqual(readGuideAnswer('options', REQUEST, raw), { ok: false, reason: 'badAnswer', detail: 'noJson' });
   }
+  assert.deepEqual(readGuideAnswer('options', REQUEST, '[{"text": "solo una", "recommended": false}]'), { ok: false, reason: 'badAnswer', detail: 'missingFields' });
 });
 
 test('una respuesta válida da el mismo resultado que la operación directa con el mismo contenido', () => {

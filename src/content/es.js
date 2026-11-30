@@ -53,7 +53,14 @@ export const es = Object.freeze({
     invalidOrigin: 'No pude guardar esa elección. Inténtalo otra vez.',
     interestsTooFew: 'Elige al menos 3 intereses.',
     interestsTooMany: 'Elige como máximo 5 intereses.',
-    customInterestInvalid: 'Tu interés escrito debe tener entre 2 y 40 letras.',
+    noPrimary: 'Para aprobar necesito al menos una persona principal en la cápsula.',
+    invalidPersona: 'Hay un dato de tu persona que no me sirve. Revísalo en la terminal "Otra persona".',
+    unknownProposal: 'Esa persona o propuesta ya no está disponible. Elige otra.',
+    hoursOutOfRange: 'Escribe un número entero de horas entre 1 y 40.',
+    trapGoal: 'Esa meta es una trampa: sirve para aprender a descartarla, no para aprobarla.',
+    goalNotPassing: 'Esa meta ya no pasa el detector. Elige otra.',
+    missingPieces: 'Antes de la meta necesito tu fuente de ingreso y tu tiempo aprobados.',
+        customInterestInvalid: 'Tu interés escrito debe tener entre 2 y 40 letras.',
   },
 
   /** Errores de la IA explicados por tu guía, según su motivo (contracts/puertos.md). */
@@ -62,6 +69,13 @@ export const es = Object.freeze({
     busy: 'La IA está atendiendo a mucha gente. Espera un momento y vuelve a intentarlo.',
     failed: 'La respuesta de la IA se perdió por el camino. ¿Lo intentamos otra vez?',
     badAnswer: 'No encontré las opciones en esa respuesta. Pide a la IA que conteste solo con el bloque que indica la pregunta, y pega toda su respuesta.',
+  },
+
+  /** Por qué no sirvió una respuesta pegada en modo guía (`detail` de `badAnswer`) y qué hacer. */
+  guideAnswerErrors: {
+    noJson: 'No encontré el bloque de la respuesta. Copia toda la respuesta de la IA, desde el principio hasta el final, y pégala. Si no trae un bloque, pídele: "Responde solo con el bloque que indica la pregunta".',
+    missingFields: 'A la respuesta le faltan datos, o promete dinero o resultados. Pídele a la IA: "Repite la respuesta con todos los campos de la pregunta y sin promesas", y pégala completa.',
+    tooFew: 'La respuesta trae muy pocas opciones distintas o nuevas. Pídele a la IA: "Dame la cantidad que indica la pregunta, todas distintas", y pega toda la respuesta.',
   },
 
 
@@ -105,6 +119,48 @@ export const es = Object.freeze({
     minigameSoon: 'El juego de esta máquina está en camino. Mientras tanto, puedes leer su ficha y elegirla si te convence.',
     otherMissing: 'Para completar la ficha me falta:',
     inventoryEmpty: 'Tu influencer aún no tiene piezas aprobadas. Elige en una zona y pulsa "Aprobar".',
+    /** Tarjeta de aprobación con estructura de las zonas con juego propio (007, T011). */
+    structured: {
+      confirmTitle: 'Confirmar tu elección',
+      confirmLead: 'Esta pieza quedó "por revisar" porque cambió algo de lo que depende. Si sigue valiendo, confírmala tal como está.',
+      confirm: 'Confirmar',
+      summaryLabel: 'Tu elección',
+      editLead: 'Puedes ajustar estos campos antes de aprobar.',
+      warningsTitle: 'Antes de aprobar, ten en cuenta',
+      extraFallback: 'Dato',
+      /** Etiqueta de cada dato de la pieza (extras). Lo que no figura aquí no se muestra. */
+      extras: {
+        publicLabel: 'Etiqueta pública',
+        mainNiche: 'Nicho principal',
+        subNiche: 'Subnicho',
+        microNiche: 'Micronicho',
+        advantage: 'Tu ventaja',
+        risk: 'Ojo con',
+        hoursPerWeek: 'Horas por semana',
+        floor: 'Piso',
+        weeklyPosts: 'Publicaciones por semana',
+        routine: 'Rutina',
+        indicator: 'Indicador',
+        target: 'Número',
+        deadline: 'Fecha',
+        incomeLink: 'Fuente de ingreso ligada',
+        countries: 'Países',
+        spending: 'Gasto',
+      },
+      /** Etiqueta de cada campo editable. */
+      fields: {
+        publicLabel: 'Etiqueta pública',
+        mainNiche: 'Nicho principal',
+        subNiche: 'Subnicho',
+        microNiche: 'Micronicho',
+      },
+      /** Avisos conocidos de la aplicación (si llega otro texto, se muestra tal cual). */
+      warnings: {
+        personaNotLit: 'Esta persona no encaja del todo con tu nicho. Puedes aprobarla igual.',
+        pendingFields: 'Quedan datos por completar. Puedes aprobar igual y completarlos después.',
+        failedCriteria: 'Tu meta no cumple todo lo que pide el detector. Puedes aprobar igual, pero conviene ajustarla.',
+      },
+    },
   },
 
   /** Marcador sobre el mundo 3D (T032). */

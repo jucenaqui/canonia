@@ -2,14 +2,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createEventBus, WORLD3D_EVENTS, WORLD3D_COMMANDS, ENGINE_EVENTS } from '../../src/application/events.js';
+import { createEventBus, WORLD3D_EVENTS, WORLD3D_COMMANDS, ENGINE_EVENTS, chosenForApprovalData } from '../../src/application/events.js';
 
 test('el contrato del mundo 3D tiene exactamente sus eventos y comandos', () => {
   assert.deepEqual(Object.values(WORLD3D_EVENTS).sort(), [
     'chosenForApproval', 'levelPaused', 'levelResumed', 'minigameFinished', 'optionInspected',
-    'playerFailed', 'recommendationAsked', 'sparkCollected', 'zoneEntered',
+    'playerFailed', 'recommendationAsked', 'signalCollected', 'sparkCollected', 'zoneEntered',
   ]);
-  assert.deepEqual(Object.values(WORLD3D_COMMANDS).sort(), ['lightZone', 'markRecommended', 'openBridge', 'say', 'setChosen', 'showBoss']);
+  assert.deepEqual(Object.values(WORLD3D_COMMANDS).sort(), ['announceBoss', 'lightZone', 'markRecommended', 'openBridge', 'proposalsFailed', 'say', 'setChosen', 'showBoss', 'showProposals']);
 });
 
 test('ningún evento del mundo 3D es una orden de aprobar, reabrir o descartar', () => {
@@ -30,4 +30,35 @@ test('el bus acepta los eventos del mundo 3D y entrega sus datos', () => {
   bus.emit(WORLD3D_COMMANDS.OPEN_BRIDGE, { zoneId: 'niche' });
   assert.deepEqual(seen, [{ zoneId: 'incomeSource', optionId: 'ugc', lessonId: 'ugc-1', trustDelta: 0 }]);
   assert.throws(() => bus.emit('approvePiece', {}));
+});
+
+// --- Zonas con juego propio (007, T003) ---
+
+test('signalCollected, showProposals, proposalsFailed y announceBoss existen y el bus los entrega', () => {
+  const bus = createEventBus();
+  const seen = [];
+  bus.on(WORLD3D_EVENTS.SIGNAL_COLLECTED, (d) => seen.push(d));
+  bus.emit('signalCollected', { zoneId: 'niche', signalId: 'cooking' });
+  for (const name of ['showProposals', 'proposalsFailed', 'announceBoss']) bus.emit(name, {});
+  assert.deepEqual(seen, [{ zoneId: 'niche', signalId: 'cooking' }]);
+  assert.equal(WORLD3D_COMMANDS.SHOW_PROPOSALS, 'showProposals');
+  assert.equal(WORLD3D_COMMANDS.PROPOSALS_FAILED, 'proposalsFailed');
+  assert.equal(WORLD3D_COMMANDS.ANNOUNCE_BOSS, 'announceBoss');
+});
+
+test('proposalsRequested y goalChecked no son eventos (ajuste A5)', () => {
+  const bus = createEventBus();
+  assert.throws(() => bus.emit('proposalsRequested', {}));
+  assert.throws(() => bus.emit('goalChecked', {}));
+});
+
+test('chosenForApprovalData acepta exactamente una de optionId, ownText o choice', () => {
+  assert.deepEqual(chosenForApprovalData('niche', { choice: { type: 'path', proposalId: 'p1' } }), { zoneId: 'niche', choice: { type: 'path', proposalId: 'p1' } });
+  assert.deepEqual(chosenForApprovalData('z', { optionId: 'a' }), { zoneId: 'z', optionId: 'a' });
+  assert.deepEqual(chosenForApprovalData('z', { ownText: 'x' }), { zoneId: 'z', ownText: 'x' });
+  for (const bad of [
+    { optionId: 'a', choice: { type: 'current' } }, { ownText: 'x', choice: { type: 'current' } },
+    { choice: {} }, { choice: { type: 5 } }, { choice: 'path' }, { choice: null }, {}, null,
+  ]) assert.equal(chosenForApprovalData('z', bad), null, JSON.stringify(bad));
+  assert.equal(chosenForApprovalData('', { choice: { type: 'current' } }), null);
 });

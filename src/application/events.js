@@ -31,7 +31,8 @@ export const WORLD3D_EVENTS = Object.freeze({
   OPTION_INSPECTED: 'optionInspected',         // { zoneId, optionId }
   MINIGAME_FINISHED: 'minigameFinished',       // { zoneId, optionId, lessonId, trustDelta }
   RECOMMENDATION_ASKED: 'recommendationAsked', // { zoneId, answers }
-  CHOSEN_FOR_APPROVAL: 'chosenForApproval',    // { zoneId, optionId } | { zoneId, ownText }
+  CHOSEN_FOR_APPROVAL: 'chosenForApproval',    // { zoneId, optionId } | { zoneId, ownText } | { zoneId, choice } (007)
+  SIGNAL_COLLECTED: 'signalCollected',         // { zoneId: 'niche', signalId } (007, D71)
   SPARK_COLLECTED: 'sparkCollected',           // {}
   PLAYER_FAILED: 'playerFailed',               // { reason: 'fall' | 'enemy' }
   LEVEL_PAUSED: ENGINE_EVENTS.LEVEL_PAUSED,
@@ -46,22 +47,29 @@ export const WORLD3D_COMMANDS = Object.freeze({
   SET_CHOSEN: 'setChosen',               // { zoneId, optionId }
   SHOW_BOSS: 'showBoss',                 // { worldId }
   SAY: 'say',                            // { textId, vars }
+  SHOW_PROPOSALS: 'showProposals',       // { zoneId, items, fromCache } (007)
+  PROPOSALS_FAILED: 'proposalsFailed',   // { zoneId, reason, canGuide, canOwn, canRetry } (007)
+  ANNOUNCE_BOSS: 'announceBoss',         // { worldId } (007, D70)
 });
 
 /**
  * Datos de `chosenForApproval` a partir de lo que pulsó el jugador en la pantalla de la zona:
- * "Elegir esta" y "Cambiar a esta" dan `{ optionId }`; "Otra", `{ ownText }`. Nunca los dos.
- * Devuelve null si la elección no tiene una de las dos formas. Solo informa: no aprueba.
+ * "Elegir esta" y "Cambiar a esta" dan `{ optionId }`; "Otra", `{ ownText }`; las zonas con juego
+ * propio (007) dan `{ choice }`, un objeto con `type` de texto. Exactamente una de las tres formas.
+ * Devuelve null si no cumple. Solo informa: no aprueba.
  * @param {string} zoneId
- * @param {{ optionId?: string, ownText?: string }} choice
- * @returns {{ zoneId: string, optionId: string } | { zoneId: string, ownText: string } | null}
+ * @param {{ optionId?: string, ownText?: string, choice?: { type: string } }} choice
+ * @returns {{ zoneId: string, optionId: string } | { zoneId: string, ownText: string } | { zoneId: string, choice: object } | null}
  */
 export function chosenForApprovalData(zoneId, choice) {
   if (typeof zoneId !== 'string' || !zoneId) return null;
   const hasOption = typeof choice?.optionId === 'string' && choice.optionId.length > 0;
   const hasOwn = typeof choice?.ownText === 'string' && choice.ownText.length > 0;
-  if (hasOption === hasOwn) return null;
-  return hasOption ? { zoneId, optionId: choice.optionId } : { zoneId, ownText: choice.ownText };
+  const c = choice?.choice;
+  const hasChoice = c !== null && typeof c === 'object' && !Array.isArray(c) && typeof c.type === 'string' && c.type.length > 0;
+  if ([hasOption, hasOwn, hasChoice].filter(Boolean).length !== 1) return null;
+  if (hasOption) return { zoneId, optionId: choice.optionId };
+  return hasOwn ? { zoneId, ownText: choice.ownText } : { zoneId, choice: c };
 }
 
 const KNOWN = new Set([

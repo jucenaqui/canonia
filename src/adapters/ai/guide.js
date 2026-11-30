@@ -5,8 +5,11 @@
 // y el porqué de una recomendación ('recommendReason'). La revisión del jefe llega con T088.
 
 import { AI_REASONS, GUIDE_KINDS } from '../../application/ports.js';
-import { buildOptionsPrompt, buildOtherSheetPrompt, buildRecommendReasonPrompt, ZONE_TASKS } from './prompts.js';
-import { extractJson, validateOptions, validateOtherSheet, validateRecommendReason } from './validate.js';
+import { buildOptionsPrompt, buildOtherSheetPrompt, buildRecommendReasonPrompt, buildZoneItemsPrompt, ZONE_TASKS } from './prompts.js';
+import { ANSWER_PROBLEMS, extractJson, listProblem, validateOptions, validateOtherSheet, validateRecommendReason, validateZoneItems } from './validate.js';
+
+/** Tipos de propuesta de las zonas con juego propio (007): una sola fuente, `GUIDE_KINDS`. */
+const ZONE_ITEM_KINDS = [GUIDE_KINDS.NICHE_PATHS, GUIDE_KINDS.PERSONAS, GUIDE_KINDS.GOALS];
 
 /**
  * @param {'options'|'review'|'otherSheet'|'recommendReason'} kind
@@ -18,6 +21,7 @@ export function guidePrompt(kind, request) {
     if (kind === GUIDE_KINDS.OPTIONS) return { ok: true, text: buildOptionsPrompt(request, { forGuide: true }) };
     if (kind === ZONE_TASKS.OTHER_SHEET) return { ok: true, text: buildOtherSheetPrompt(request, { forGuide: true }) };
     if (kind === ZONE_TASKS.RECOMMEND_REASON) return { ok: true, text: buildRecommendReasonPrompt(request, { forGuide: true }) };
+    if (ZONE_ITEM_KINDS.includes(kind)) return { ok: true, text: buildZoneItemsPrompt({ ...request, kind }, { forGuide: true }) };
   } catch {
     // Petición mal formada: se trata como fallo, sin lanzar.
   }
@@ -28,32 +32,36 @@ export function guidePrompt(kind, request) {
 export const MAX_PASTED = 20000;
 
 /**
- * @param {'options'|'review'} kind
+ * Un rechazo es `{ ok: false, reason: 'badAnswer', detail }`; `detail` (`ANSWER_PROBLEMS`) dice si no
+ * había un bloque legible, si faltaban campos o si venían pocas opciones.
+ * @param {'options'|'review'|'otherSheet'|'recommendReason'|'nichePaths'|'personas'|'goals'} kind
  * @param {object} request La misma petición con la que se armó la pregunta.
  * @param {unknown} rawText Lo que pegó el jugador.
  */
 export function readGuideAnswer(kind, request, rawTextIn) {
   const rawText = typeof rawTextIn === 'string' ? rawTextIn.slice(0, MAX_PASTED) : rawTextIn;
-  const bad = { ok: false, reason: AI_REASONS.BAD_ANSWER };
+  const bad = (detail) => ({ ok: false, reason: AI_REASONS.BAD_ANSWER, ...(detail ? { detail } : {}) });
   try {
-    if (kind === ZONE_TASKS.OTHER_SHEET) {
-      const sheet = validateOtherSheet(extractJson(rawText, 'object'), (request.sheetFields ?? []).map((f) => f.id));
-      return sheet.ok ? sheet : bad;
+    if (kind === ZONE_TASKS.OTHER_SHEET || kind === ZONE_TASKS.RECOMMEND_REASON) {
+      const value = extractJson(rawText, 'object');
+      if (value === null) return bad(ANSWER_PROBLEMS.NO_JSON);
+      const result = kind === ZONE_TASKS.OTHER_SHEET
+        ? validateOtherSheet(value, (request.sheetFields ?? []).map((f) => f.id))
+        : validateRecommendReason(value);
+      return result.ok ? result : bad(ANSWER_PROBLEMS.MISSING_FIELDS);
     }
-    if (kind === ZONE_TASKS.RECOMMEND_REASON) {
-      const reason = validateRecommendReason(extractJson(rawText, 'object'));
-      return reason.ok ? reason : bad;
-    }
-    if (kind !== GUIDE_KINDS.OPTIONS) return bad;
+    const isZone = ZONE_ITEM_KINDS.includes(kind);
+    if (!isZone && kind !== GUIDE_KINDS.OPTIONS) return bad();
     const value = extractJson(rawText, 'array');
-    if (value === null) return bad;
-    const result = validateOptions(value, {
+    if (value === null) return bad(ANSWER_PROBLEMS.NO_JSON);
+    const rules = {
       exclude: request.exclude ?? [],
       extrasWanted: request.extrasWanted ?? [],
       fixedChoices: request.fixedChoices ?? null,
-    });
-    return result.ok ? result : bad;
+    };
+    const result = isZone ? validateZoneItems(kind, value) : validateOptions(value, rules);
+    return result.ok ? result : bad(listProblem(kind, value, rules));
   } catch {
-    return bad;
+    return bad();
   }
 }

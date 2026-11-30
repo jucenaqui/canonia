@@ -27,6 +27,18 @@
 // @property {ZoneOption[]} options       La lista explícita de la factoría (FR-044), sin "Otra" ni "Recomiéndame".
 // @property {{ question?: PlayedQuestion }} [recommendation]
 //
+// ZONAS CON JUEGO PROPIO (007, zonas 2 a 5). `zoneKind: 'played'` (por defecto es 'catalog': la zona 1, sin
+// cambios). No usan `options`, `criteria`, `sheetFields` ni `recommendation`. Traen, además:
+// @property {'catalog'|'played'} [zoneKind]
+// @property {string} [rules]             Id de sus reglas en `application/zones/` ('niche', 'audience', 'time', 'goal').
+// @property {'nichePaths'|'personas'|'goals'|null} [proposalKind]  Qué pide a la IA (null: zona sin propuestas).
+// @property {object} [rulesData]         Datos fijos para las reglas, copiados del contenido por main.js (A2).
+//                                        `rulesData.niches: [{ id, name }]` son las señales oficiales (D71).
+// @property {string[]} [proposalPieces]  Piezas aprobadas que alimentan las propuestas (si falta: las dependencias).
+//
+// En una zona 'played' la aprobación recibe `{ choice, edits? }` (ver `zones/index.js` y el contrato 007):
+// la aplicación vuelve a armar la pieza con las reglas, nunca recibe el borrador.
+//
 // @typedef {{ id: string, label: string }} SheetField        Ej.: { id: 'what', label: 'Qué es' }.
 //
 // @typedef {object} Criterion
@@ -63,6 +75,8 @@ import { validateContent, PIECE_ORIGIN, PIECE_STATUS } from '../domain/piece.js'
 import { AI_MODES, AI_REASONS } from './ports.js';
 import { WORLD3D_EVENTS, WORLD3D_COMMANDS } from './events.js';
 import { validateExtras } from './gate-flow.js';
+import { ZONE_RULES, rulesOf, nicheList } from './zones/index.js';
+import { isPlayedZone, currentProposals, zoneContext } from './zone-proposals.js';
 
 const LEVEL_POINTS = Object.freeze({ low: 0, medium: 1, high: 2 });
 const LEVEL_WORDS = Object.freeze({ low: 'baja', medium: 'media', high: 'alta' });
@@ -72,6 +86,9 @@ const MAX_EXAMPLES = 2;
 const FIELD_MAX = 300;
 const TRUST_MIN = 0;
 const TRUST_MAX = 100;
+const NOT_CATALOG = Object.freeze({ ok: false, reason: 'notCatalog' });
+const CHOICE_ID_MAX = 80;
+const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Tareas de la IA que además existen en modo guía (adaptadores/ai/guide.js). */
 export const ZONE_GUIDE_KINDS = Object.freeze({ OTHER_SHEET: 'otherSheet', RECOMMEND_REASON: 'recommendReason' });
@@ -144,11 +161,12 @@ function fallbackSheet(zone) {
  * @param {import('./game-session.js').GameSession} deps.session
  * @param {Record<string, ZoneContent>} deps.zoneContent Contenido de cada zona (forma al inicio de este archivo).
  * @param {ReturnType<import('./events.js').createEventBus>} deps.events
+ * @param {Record<string, object>} [deps.rules] Registro de reglas de las zonas con juego propio (por defecto, el de `zones/index.js`).
  * @param {boolean} [deps.autoBind] Si es true (por defecto), escucha los eventos del mundo 3D
  *   (`zoneEntered`, `optionInspected`, `minigameFinished`, `recommendationAsked`). La presentación
  *   solo emite eventos; los métodos de abajo son lo que esos eventos invocan y lo que llaman las pantallas.
  */
-export function createZoneFlow({ session, zoneContent, events, autoBind = true }) {
+export function createZoneFlow({ session, zoneContent, events, autoBind = true, rules = ZONE_RULES }) {
   /** @type {Map<string, AbortController>} Una llamada a la IA en curso por zona y tarea. */
   const inFlight = new Map();
   const unsubscribe = [];
@@ -179,6 +197,8 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
   function currentOf(zone, gate) {
     const piece = session.inventory.get(gate.pieceId);
     if (piece.status === PIECE_STATUS.PENDING || piece.content === null) return { piece, text: null, optionId: null };
+    // En las zonas con juego propio el id de lo aprobado vive en `extras.choiceId` (A8), no en `options`.
+    if (isPlayedZone(zone)) return { piece, text: piece.content, optionId: piece.extras.choiceId ?? null };
     return { piece, text: piece.content, optionId: zone.options.find((o) => o.text === piece.content)?.id ?? null };
   }
 
@@ -217,7 +237,26 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
     return false;
   }
 
+  function playedState(zone, gate) {
+    const { piece, text, optionId } = currentOf(zone, gate);
+    const saved = currentProposals(session, zone, gate);
+    return {
+      zoneId: zone.zoneId,
+      zoneKind: 'played',
+      question: zone.question,
+      status: piece.status,
+      choiceId: optionId,
+      currentText: text,
+      currentExtras: { ...piece.extras },
+      mode: session.aiMode,
+      proposalKind: zone.proposalKind ?? null,
+      proposals: saved ? { kind: saved.kind, items: saved.items.map((item) => ({ ...item })), fromCache: true } : null,
+      signals: [...session.world3d.signals],
+    };
+  }
+
   function zoneState(zone, gate) {
+    if (isPlayedZone(zone)) return playedState(zone, gate);
     const { piece, text, optionId } = currentOf(zone, gate);
     return {
       zoneId: zone.zoneId,
@@ -241,10 +280,133 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
     events.emit(WORLD3D_COMMANDS.SAY, { textId, vars });
   }
 
-  /** Aprueba la pieza de la zona. Único lugar donde se llama a `inventory.approve`. */
+  // --- Zonas con juego propio (007) ---
+
+  /** Id de lo aprobado, para `setChosen` y para saber qué mostrar al volver (A8). */
+  function choiceIdOf(choice) {
+    let id = null;
+    switch (choice.type) {
+      case 'path': case 'proposal': id = choice.proposalId; break;
+      case 'fallback': id = choice.templateId; break;
+      case 'floor': id = String(choice.floor); break;
+      case 'capsule': id = choice.primaryId; break;
+      default: id = 'own';
+    }
+    return typeof id === 'string' && id.length > 0 && id.length <= CHOICE_ID_MAX ? id : null;
+  }
+
+  /** Revisa lo que devolvieron las reglas: nunca se fía de la forma. */
+  function checkDraft(draft, choice) {
+    if (!isPlain(draft) || typeof draft.content !== 'string' || !validateContent(draft.content).ok) return null;
+    if (!Object.values(PIECE_ORIGIN).includes(draft.origin)) return null;
+    const extras = {};
+    if (draft.extras !== undefined && !isPlain(draft.extras)) return null;
+    for (const [key, value] of Object.entries(draft.extras ?? {})) {
+      if (typeof value !== 'string') return null;
+      extras[key] = value;
+    }
+    if (extras.choiceId === undefined) {
+      const choiceId = choiceIdOf(choice);
+      if (choiceId !== null) extras.choiceId = choiceId;
+    }
+    return {
+      content: draft.content,
+      extras,
+      origin: draft.origin,
+      warnings: Array.isArray(draft.warnings) ? draft.warnings.map((w) => (isPlain(w) ? { ...w } : w)) : [],
+      editable: Array.isArray(draft.editable) ? draft.editable.filter((f) => typeof f === 'string') : [],
+    };
+  }
+
+  /** Llama a una lectura de las reglas del nicho con el contexto de la zona. Puro: no guarda. */
+  function nicheRead(zoneId, method, ...args) {
+    const found = lookup(zoneId);
+    if (!found) return { ok: false, reason: 'unknownZone' };
+    if (!isPlayedZone(found.zone)) return { ...NOT_CATALOG };
+    const zoneRules = rulesOf(found.zone, rules);
+    if (typeof zoneRules?.[method] !== 'function') return { ok: false, reason: 'noRules' };
+    try {
+      const result = zoneRules[method](zoneContext(session, found.zone, found.gate), ...args);
+      return result ?? { ok: false, reason: 'unknownSignal' };
+    } catch {
+      return { ok: false, reason: 'invalidChoice' };
+    }
+  }
+
+  /** Arma la pieza de una zona `played` con sus reglas. No escribe nada. */
+  function armPiece(found, choice, edits) {
+    const { zone, gate } = found;
+    if (!isPlain(choice) || typeof choice.type !== 'string' || choice.type.length === 0) return { ok: false, reason: 'invalidChoice' };
+    if (edits !== undefined && edits !== null && !isPlain(edits)) return { ok: false, reason: 'invalidEdit' };
+    const hasEdits = isPlain(edits) && Object.keys(edits).length > 0;
+
+    if (choice.type === 'current') {
+      const piece = session.inventory.get(gate.pieceId);
+      if (piece.status === PIECE_STATUS.PENDING || piece.content === null) return { ok: false, reason: 'nothingToConfirm' };
+      if (hasEdits) return { ok: false, reason: 'invalidEdit' };
+      return { ok: true, draft: { content: piece.content, extras: { ...piece.extras }, origin: piece.origin, warnings: [], editable: [] } };
+    }
+
+    const zoneRules = rulesOf(zone, rules);
+    if (!zoneRules || typeof zoneRules.prepare !== 'function') return { ok: false, reason: 'noRules' };
+    let result;
+    try {
+      result = zoneRules.prepare(zoneContext(session, zone, gate), { ...choice }, hasEdits ? { ...edits } : {});
+    } catch {
+      return { ok: false, reason: 'invalidChoice' };
+    }
+    if (!result?.ok) return { ok: false, reason: typeof result?.reason === 'string' ? result.reason : 'invalidChoice' };
+    const draft = checkDraft(result.draft, choice);
+    return draft ? { ok: true, draft } : { ok: false, reason: 'invalidDraft' };
+  }
+
+  const sameExtras = (a, b) => {
+    const keysA = Object.keys(a);
+    return keysA.length === Object.keys(b).length && keysA.every((key) => a[key] === b[key]);
+  };
+
+  /** Aprueba la pieza de una zona `played`: vuelve a armarla con las reglas (A4). Único `approve` de este camino. */
+  async function commitPlayed(found, input, { change }) {
+    const { zone, gate } = found;
+    const armed = armPiece(found, input?.choice, input?.edits);
+    if (!armed.ok) return armed;
+    const { content: text, origin, extras } = armed.draft;
+
+    const { piece } = currentOf(zone, gate);
+    const hasContent = piece.content !== null && piece.status !== PIECE_STATUS.PENDING;
+    const same = hasContent && piece.content === text && sameExtras(piece.extras, extras);
+    if (change) {
+      if (!hasContent) return { ok: false, reason: 'notApproved' };
+      if (same) return { ok: false, reason: 'sameChoice' };
+    } else if (piece.status === PIECE_STATUS.APPROVED && !same) {
+      return { ok: false, reason: 'useChange' };
+    }
+
+    abortZone(zone.zoneId);
+    const wasResolved = gate.status === 'resolved';
+    const { contentChanged, markedForReview } = session.inventory.approve(gate.pieceId, {
+      content: text, origin, extras, now: session.now(),
+    });
+    if (contentChanged) {
+      const affected = new Set([gate.worldId, ...markedForReview.map((id) => session.inventory.get(id).worldId)]);
+      for (const worldId of affected) session.worlds.get(worldId)?.onPieceChanged();
+    }
+    gate.resolve();
+    session.setResume({ worldId: gate.worldId, screen: 'level', gateId: zone.zoneId });
+    events.emit(WORLD3D_COMMANDS.LIGHT_ZONE, { zoneId: zone.zoneId });
+    events.emit(WORLD3D_COMMANDS.SET_CHOSEN, { zoneId: zone.zoneId, optionId: extras.choiceId ?? null });
+    if (!wasResolved && zone.nextZoneId) events.emit(WORLD3D_COMMANDS.OPEN_BRIDGE, { zoneId: zone.nextZoneId });
+    // Al aprobar la zona 5 por primera vez (el puente lleva a la plaza), PIX anuncia al jefe (D70).
+    if (!wasResolved && zone.nextZoneId === 'plaza') events.emit(WORLD3D_COMMANDS.ANNOUNCE_BOSS, { worldId: gate.worldId });
+    const save = await session.saveNow();
+    return { ok: true, contentChanged, markedForReview, save };
+  }
+
+  /** Aprueba la pieza de la zona. Único lugar donde se llama a `inventory.approve` (con `commitPlayed`). */
   async function commit(zoneId, choice, { change }) {
     const found = lookup(zoneId);
     if (!found) return { ok: false, reason: 'unknownZone' };
+    if (isPlayedZone(found.zone)) return commitPlayed(found, choice, { change });
     const { zone, gate } = found;
 
     const hasOption = typeof choice?.optionId === 'string';
@@ -312,6 +474,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
     inspectOption(zoneId, optionId) {
       const found = lookup(zoneId);
       if (!found) return { ok: false, reason: 'unknownZone' };
+      if (isPlayedZone(found.zone)) return { ...NOT_CATALOG };
       const option = found.zone.options.find((o) => o.id === optionId);
       if (!option) return { ok: false, reason: 'unknownOption' };
       const current = currentOf(found.zone, found.gate);
@@ -338,6 +501,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
     async recordMinigame(zoneId, optionId, { lessonId, trustDelta } = {}) {
       const found = lookup(zoneId);
       if (!found) return { ok: false, reason: 'unknownZone' };
+      if (isPlayedZone(found.zone)) return { ...NOT_CATALOG };
       if (!found.zone.options.some((o) => o.id === optionId)) return { ok: false, reason: 'unknownOption' };
       if (typeof lessonId !== 'string' || lessonId.length === 0 || lessonId.length > 80) return { ok: false, reason: 'invalidResult' };
       if (typeof trustDelta !== 'number' || !Number.isFinite(trustDelta)) return { ok: false, reason: 'invalidResult' };
@@ -364,6 +528,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
       const found = lookup(zoneId);
       if (!found) return { ok: false, reason: 'unknownZone' };
       const { zone, gate } = found;
+      if (isPlayedZone(zone)) return { ...NOT_CATALOG };
       if (zone.options.length === 0) return { ok: false, reason: 'noOptions' };
 
       const question = zone.recommendation?.question ?? null;
@@ -421,10 +586,79 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
     },
 
     /**
+     * El jugador recogió una señal de nicho (signalCollected, D71). La anota como contexto de las
+     * propuestas; no suma chispas y NO aprueba nada.
+     * @returns {Promise<{ ok: true, signals: string[], duplicate: boolean } | { ok: false, reason: 'unknownSignal' }>}
+     */
+    async collectSignal(signalId) {
+      const known = new Set();
+      for (const zone of Object.values(zoneContent)) {
+        for (const niche of nicheList(zone.rulesData)) known.add(niche.id);
+      }
+      if (typeof signalId !== 'string' || !known.has(signalId)) return { ok: false, reason: 'unknownSignal' };
+      const list = session.world3d.signals;
+      if (list.includes(signalId)) return { ok: true, signals: [...list], duplicate: true };
+      list.push(signalId);
+      await session.saveNow();
+      return { ok: true, signals: [...list], duplicate: false };
+    },
+
+    /** Lecturas puras de la zona del nicho para la vista (no guardan ni aprueban). */
+    recommendNiche(zoneId, answer) { return nicheRead(zoneId, 'recommend', answer); },
+    nicheLadder(zoneId, signalId, topic) { return nicheRead(zoneId, 'ladder', signalId, topic); },
+    nicheRadar(zoneId, signalId) { return nicheRead(zoneId, 'reading', signalId); },
+
+    /** Zona de la meta: fuente de ingreso y tiempo aprobados, para la vista. No guarda ni aprueba. */
+    goalContext(zoneId) { return nicheRead(zoneId, 'context'); },
+
+    /**
+     * Arma el borrador de la pieza de una zona con juego propio para la tarjeta "Aprobar". NO escribe
+     * nada: ni inventario ni partida (A4). `choice` es la elección estructurada de la zona.
+     * @returns {{ ok: true, draft: { content: string, extras: Record<string,string>, origin: string, warnings: any[], editable: string[] } } | { ok: false, reason: string }}
+     */
+    prepareApproval(zoneId, choice, edits) {
+      const found = lookup(zoneId);
+      if (!found) return { ok: false, reason: 'unknownZone' };
+      if (!isPlayedZone(found.zone)) return { ...NOT_CATALOG };
+      return armPiece(found, choice, edits);
+    },
+
+    /**
+     * Pasa una meta por el detector (zona 5). Puro: no guarda ni aprueba.
+     * @param {string} zoneId
+     * @param {{ goalId: string } | { proposalId: string } | { own: object }} goalRef
+     * @returns {{ ok: true, passed: boolean, trap: boolean, criteria: object, missing: string[] } | { ok: false, reason: string }}
+     */
+    checkGoal(zoneId, goalRef) {
+      const found = lookup(zoneId);
+      if (!found) return { ok: false, reason: 'unknownZone' };
+      if (!isPlayedZone(found.zone)) return { ...NOT_CATALOG };
+      const detect = rulesOf(found.zone, rules)?.detect;
+      if (typeof detect !== 'function') return { ok: false, reason: 'notGoalZone' };
+      if (!isPlain(goalRef)) return { ok: false, reason: 'invalidGoal' };
+      let result;
+      try {
+        result = detect.call(rulesOf(found.zone, rules), zoneContext(session, found.zone, found.gate), { ...goalRef });
+      } catch {
+        return { ok: false, reason: 'invalidGoal' };
+      }
+      if (!isPlain(result)) return { ok: false, reason: 'unknownGoal' };
+      return {
+        ok: true,
+        passed: Boolean(result.passed),
+        trap: Boolean(result.trap),
+        criteria: { ...(result.criteria ?? {}) },
+        missing: Array.isArray(result.missing) ? result.missing.filter((m) => typeof m === 'string') : [],
+      };
+    },
+
+    /**
      * Aprueba la elección de la zona (el botón "Aprobar" de la tarjeta). Es la única vía para fijar
      * la pieza. `choice` es `{ optionId }` o `{ ownText, extras? }` (nunca los dos).
      * Si la pieza ya está aprobada con otra cosa, hay que usar `changeZoneChoice`.
      * Razones de fallo: unknownZone, invalidChoice, unknownOption, tooShort, tooLong, invalidExtras, useChange.
+     * En una zona con juego propio recibe `{ choice, edits? }` (007), vuelve a armar la pieza con las
+     * reglas y añade: unknownProposal, noPrimary, trapGoal, nothingToConfirm, invalidEdit, noRules, invalidDraft.
      */
     approveZoneChoice(zoneId, choice) {
       return commit(zoneId, choice, { change: false });
@@ -449,6 +683,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
     async explainOtherOption(zoneId, text) {
       const found = lookup(zoneId);
       if (!found) return { ok: false, reason: 'unknownZone' };
+      if (isPlayedZone(found.zone)) return { ...NOT_CATALOG };
       const check = validateContent(text);
       if (!check.ok) return { ok: false, reason: check.reason };
       const { zone } = found;
@@ -475,6 +710,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
     readOtherGuideAnswer(zoneId, text, rawText) {
       const found = lookup(zoneId);
       if (!found) return { ok: false, reason: 'unknownZone' };
+      if (isPlayedZone(found.zone)) return { ...NOT_CATALOG };
       const check = validateContent(text);
       if (!check.ok) return { ok: false, reason: check.reason };
       const bad = { ok: false, reason: AI_REASONS.BAD_ANSWER };
@@ -485,7 +721,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
       } catch {
         return bad;
       }
-      if (!result?.ok) return bad;
+      if (!result?.ok) return result?.detail ? { ...bad, detail: result.detail } : bad;
       const sheet = cleanSheet(result.sheet, found.zone);
       if (Object.keys(sheet.fields).length === 0) return bad;
       return { ok: true, sheet: withMissing(sheet, found.zone), fromFallback: false };
@@ -501,7 +737,12 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
         const found = lookup(zone.zoneId);
         if (!found) continue;
         const { optionId, text } = currentOf(zone, found.gate);
-        if (text === null) continue;
+        if (text === null) {
+          // Zona con juego propio sin aprobar: se vuelven a mostrar las propuestas guardadas y vigentes (FR-054).
+          const saved = isPlayedZone(zone) ? currentProposals(session, zone, found.gate) : null;
+          if (saved) events.emit(WORLD3D_COMMANDS.SHOW_PROPOSALS, { zoneId: zone.zoneId, items: saved.items.map((item) => ({ ...item })), fromCache: true });
+          continue;
+        }
         events.emit(WORLD3D_COMMANDS.LIGHT_ZONE, { zoneId: zone.zoneId });
         events.emit(WORLD3D_COMMANDS.SET_CHOSEN, { zoneId: zone.zoneId, optionId });
         if (zone.nextZoneId) events.emit(WORLD3D_COMMANDS.OPEN_BRIDGE, { zoneId: zone.nextZoneId });
@@ -545,6 +786,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true }
       events.on(WORLD3D_EVENTS.OPTION_INSPECTED, safe(({ zoneId, optionId }) => flow.inspectOption(zoneId, optionId))),
       events.on(WORLD3D_EVENTS.MINIGAME_FINISHED, safe(({ zoneId, optionId, lessonId, trustDelta }) => flow.recordMinigame(zoneId, optionId, { lessonId, trustDelta }))),
       events.on(WORLD3D_EVENTS.RECOMMENDATION_ASKED, safe(({ zoneId, answers }) => flow.recommendOption(zoneId, answers))),
+      events.on(WORLD3D_EVENTS.SIGNAL_COLLECTED, safe(({ signalId }) => flow.collectSignal(signalId))),
     );
   }
 

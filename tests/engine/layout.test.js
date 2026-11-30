@@ -300,3 +300,94 @@ test('desde el inicio se llega caminando a la primera zona por el puente abierto
   assert.ok(reached(bridge.x, zone.z + zone.d / 2 - 0.5), 'no se pasa del puente a la zona caminando');
   assert.ok(reached(zone.x, zone.z), 'no se llega al centro de la zona caminando');
 });
+
+// --- Objetos de las zonas con juego propio (007, T012/T013) ------------------------------------------
+
+const PLAYED = ['niche', 'audience', 'timeAvailable', 'goal90Days'];
+const objectRadius = (o) => Math.max(o.solid ?? 0, 0.5) + 0.4;
+
+/** Puentes que tocan una zona (el que llega y el que sale) y el lado por el que entran. */
+function bridgesOf(zone) {
+  return WORLD_1_LAYOUT.bridges.filter((b) => b.to === zone.id || b.opensAfter === zone.id).map((b) => {
+    const horizontal = Math.abs(b.x - zone.x) / (zone.w / 2) > Math.abs(b.z - zone.z) / (zone.d / 2);
+    const sign = Math.sign(horizontal ? b.x - zone.x : b.z - zone.z);
+    // Punto de la orilla, medio metro dentro de la zona.
+    const inside = horizontal ? { x: zone.x + sign * (zone.w / 2 - 0.5), z: b.z } : { x: b.x, z: zone.z + sign * (zone.d / 2 - 0.5) };
+    // Pasillo de 4 m de ancho desde la orilla hasta el centro de la zona.
+    const corridor = horizontal
+      ? { minX: Math.min(zone.x, inside.x), maxX: Math.max(zone.x, inside.x), minZ: b.z - 2, maxZ: b.z + 2 }
+      : { minX: b.x - 2, maxX: b.x + 2, minZ: Math.min(zone.z, inside.z), maxZ: Math.max(zone.z, inside.z) };
+    return { bridge: b, inside, corridor };
+  });
+}
+
+for (const zoneId of PLAYED) {
+  const zone = WORLD_1_LAYOUT.zones.find((z) => z.id === zoneId);
+  const objects = WORLD_1_LAYOUT.zoneObjects[zoneId];
+
+  test(`zona ${zoneId}: hay objetos, con id único, dentro de la zona, separados y sin tapar puentes ni centro`, () => {
+    assert.ok(objects?.length > 0, 'la zona no declara objetos');
+    assert.equal(new Set(objects.map((o) => o.id)).size, objects.length, 'ids repetidos');
+    for (const o of objects) {
+      assert.ok(Math.abs(o.x - zone.x) + 1.2 <= zone.w / 2 && Math.abs(o.z - zone.z) + 1.2 <= zone.d / 2, `${o.id} queda pegado al borde de la zona`);
+      assert.ok(typeof o.name === 'string' && typeof o.short === 'string' && typeof o.action === 'string', `${o.id} sin name, short o action`);
+      assert.ok(o.model || o.shape, `${o.id} sin modelo ni forma simple`);
+      assert.ok(o.height > 0);
+    }
+    for (const [i, a] of objects.entries()) for (const b of objects.slice(i + 1)) {
+      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 2.39, `${a.id} y ${b.id} están muy juntos`);
+    }
+    for (const { corridor, bridge } of bridgesOf(zone)) {
+      for (const o of objects) {
+        const r = objectRadius(o);
+        assert.ok(!boxesOverlap(corridor, { minX: o.x - r, maxX: o.x + r, minZ: o.z - r, maxZ: o.z + r }), `${o.id} tapa el pasillo del puente a ${bridge.to}`);
+      }
+    }
+    for (const o of objects) assert.ok(Math.hypot(o.x - zone.x, o.z - zone.z) >= 2.5 + objectRadius(o), `${o.id} tapa el centro de la zona`);
+  });
+
+  test(`zona ${zoneId}: desde la entrada se llega a cada objeto y a la salida sin que ninguno cierre el paso`, () => {
+    const R = PHYSICS3D.RADIUS;
+    const solids = objects.filter((o) => o.solid).map((o) => ({ minX: o.x - o.solid, maxX: o.x + o.solid, minZ: o.z - o.solid, maxZ: o.z + o.solid }));
+    const rails = railColliderBoxes(zoneRailSegments(zone, WORLD_1_LAYOUT.bridges));
+    const blocked = (x, z) => [...solids, ...rails].some((b) => x + R > b.minX && x - R < b.maxX && z + R > b.minZ && z - R < b.maxZ);
+    const step = 0.2; const key = (i, j) => `${i},${j}`;
+    const gates = bridgesOf(zone);
+    const start = [Math.round(gates[0].inside.x / step), Math.round(gates[0].inside.z / step)];
+    const seen = new Set([key(...start)]); const queue = [start];
+    while (queue.length) {
+      const [i, j] = queue.pop();
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + di; const nj = j + dj; const x = ni * step; const z = nj * step;
+        if (seen.has(key(ni, nj)) || blocked(x, z) || Math.abs(x - zone.x) > zone.w / 2 || Math.abs(z - zone.z) > zone.d / 2) continue;
+        seen.add(key(ni, nj)); queue.push([ni, nj]);
+      }
+    }
+    for (const o of objects) {
+      const reachable = [...seen].some((k) => { const [i, j] = k.split(',').map(Number); return Math.hypot(i * step - o.x, j * step - o.z) <= reachOf(o); });
+      assert.ok(reachable, `no se llega al alcance de ${o.id}`);
+    }
+    for (const gate of gates) assert.ok(seen.has(key(Math.round(gate.inside.x / step), Math.round(gate.inside.z / step))), `no se llega al puente a ${gate.bridge.to}`);
+  });
+}
+
+test('los modelos que aún no existen (radar, torre, detector) van marcados optional; los que existen, no', () => {
+  const all = PLAYED.flatMap((id) => WORLD_1_LAYOUT.zoneObjects[id]);
+  for (const model of ['radar', 'torre', 'detector']) {
+    const used = all.filter((o) => o.model === model);
+    assert.ok(used.length > 0, `falta un objeto con ${model}`);
+    assert.ok(used.every((o) => o.optional === true), `${model} debe ser optional`);
+    assert.ok(used.every((o) => o.shape), `${model} necesita una forma simple de reserva`);
+  }
+  for (const o of all.filter((o) => ['terminal', 'maquina-recomendar', 'capsula'].includes(o.model))) assert.ok(!o.optional, `${o.id} no es optional`);
+});
+
+test('las zonas 2 a 5 no cambian plataformas ni puentes: siguen donde estaban', () => {
+  assert.deepEqual(WORLD_1_LAYOUT.zones.map((z) => [z.id, z.x, z.z, z.w, z.d, z.top]), [
+    ['incomeSource', 0, -23, 20, 18, 0.5], ['niche', 26, -23, 20, 18, 1], ['audience', 26, 1, 20, 18, 1.5], ['timeAvailable', 26, 25, 20, 18, 1.5], ['goal90Days', 0, 25, 20, 18, 1],
+  ]);
+  assert.deepEqual(WORLD_1_LAYOUT.bridges.map((b) => [b.to, b.x, b.z, b.w, b.d, b.top]), [
+    ['incomeSource', 0, -11.5, 3.2, 5, 0.25], ['niche', 13, -23, 6, 3.2, 0.75], ['audience', 26, -11, 3.2, 6, 1.25],
+    ['timeAvailable', 26, 13, 3.2, 6, 1.5], ['goal90Days', 13, 25, 6, 3.2, 1.25], ['plaza', 0, 12.5, 3.2, 7, 0.3],
+  ]);
+});

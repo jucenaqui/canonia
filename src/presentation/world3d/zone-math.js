@@ -10,6 +10,7 @@ export function zoneAt(zones, x, z, margin = 0.5) {
 
 /** Radio del aro de luz que rodea a un objeto: lo dibuja zone-runtime y de él sale el alcance. */
 export function ringRadius(object) {
+  if (typeof object.reach === 'number' && object.reach > 0) return object.reach; // radio de alcance declarado por el contenido (007)
   return Math.max(object.solid ?? 0, 0.5) + 0.55;
 }
 
@@ -34,14 +35,17 @@ export function nearestObject(objects, x, z) {
 /** Texto del botón de acción de un objeto, con el nombre de lo que hace (006/FR-014). */
 export function actionLabel(object, content, texts) {
   const t = texts.zone;
+  if (typeof object.action === 'string') return object.action; // objeto que se describe a sí mismo (zonas con juego propio, 007)
   if (object.kind === 'other') return t.actionOther;
   if (object.kind === 'recommend') return t.actionRecommend;
-  const option = content.options.find((o) => o.id === object.id);
+  const option = content?.options?.find((o) => o.id === object.id);
   return option ? `${t.actionSheet} ${option.name}` : null;
 }
 
 /** Lo que dice PIX al acercarse: la frase de la opción, o la de "Otra" / "Recomiéndame". */
 export function focusLine(object, content) {
+  if (typeof object.short === 'string') return object.short;
+  if (!content) return '';
   if (object.kind === 'other') return content.other.short;
   if (object.kind === 'recommend') return content.recommend.short;
   return content.options.find((o) => o.id === object.id)?.short ?? '';

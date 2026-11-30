@@ -8,7 +8,8 @@
 
 import { WORLD3D_EVENTS, WORLD3D_COMMANDS, chosenForApprovalData } from '../../application/events.js';
 import { createWorld3d } from './world.js';
-import { openZoneScreen } from '../screens/zone.js';
+import { openZoneScreen, openStructuredApproval } from '../screens/zone.js';
+import { createZoneGames } from './zone-games.js';
 import { createOtherGuideBridge } from './guide-bridge.js';
 import { openSheetScreen } from '../screens/sheet.js';
 import { openWorldPauseScreen } from '../screens/pause.js';
@@ -44,6 +45,8 @@ function browserAssistPref() {
  * @param {object} deps.session Sesión de juego (solo se lee: piezas, confianza, minijuegos hechos).
  * @param {ReturnType<import('../../application/zone-flow.js').createZoneFlow>} deps.zoneFlow Creado con autoBind.
  * @param {ReturnType<import('../../application/events.js').createEventBus>} deps.events
+ * @param {ReturnType<typeof createZoneGames>} [deps.zoneGames] Juegos de las zonas `played` (007): se delegan antes que el flujo de la zona 1.
+ * @param {{ requestProposals?: Function } | null} [deps.zoneProposals] Casos de uso de propuestas (007); sin ellos el juego recibe un fallo explicado.
  * @param {(textId: string) => string | null} deps.sayText Texto de PIX para `say { textId }`.
  * @param {Record<string, string>} [deps.pieceNames] Nombre de cada pieza para el jugador.
  * @param {ReturnType<typeof createMinigameRegistry>} [deps.minigames]
@@ -61,7 +64,7 @@ function browserAssistPref() {
  * @param {ReturnType<typeof createPixVoice>} [deps.voice] Voz de PIX (por defecto, la grabada; ?voz=navegador para probar el respaldo).
  */
 export function startZoneView({
-  dom, layout, zoneScreens, zoneContent, texts, session, zoneFlow, events, sayText,
+  dom, layout, zoneScreens, zoneContent, texts, session, zoneFlow, events, sayText, zoneGames = createZoneGames(), zoneProposals = null,
   pieceNames = {}, minigames = createMinigameRegistry(), modelsPath, onProgress, onModelSettled, onFail = () => {},
   pixLines = PIX_LINES, tips = TIPS, worldId = null, assistPref = browserAssistPref(), voice: voiceDep = null, onRestart = null, loadingGate = null, showVoiceDiag = false,
 }) {
@@ -119,6 +122,8 @@ export function startZoneView({
   }
 
   const pieceOf = (zoneId) => session.inventory.get(zoneId);
+  /** Zonas con juego propio (zoneKind 'played', 007): no pasan por options ni por la ficha de la zona 1. */
+  const isPlayed = (zoneId) => zoneContent[zoneId]?.zoneKind === 'played';
   const isApproved = (zoneId) => { const p = pieceOf(zoneId); return p.status !== 'pending' && p.content !== null; };
   /**
    * Elección aprobada de una zona: id de la opción, el id de "Otra" (`other`) si el jugador escribió
@@ -126,6 +131,7 @@ export function startZoneView({
    */
   function chosenOptionOf(zoneId) {
     if (!isApproved(zoneId)) return null;
+    if (isPlayed(zoneId)) return pieceOf(zoneId).extras?.choiceId ?? null; // zonas con juego propio: el id que guardó la aplicación (A8)
     const zone = zoneScreens[zoneId];
     return zone?.options.find((o) => o.name === pieceOf(zoneId).content)?.id ?? zone?.other?.id ?? 'other';
   }
@@ -212,6 +218,7 @@ export function startZoneView({
           world.zoneRuntime.setActiveZone(isApproved(zoneId) ? null : zoneId);
           refreshHud();
           events.emit(WORLD3D_EVENTS.ZONE_ENTERED, { zoneId });
+          if (isPlayed(zoneId)) zoneGames.enter(zoneId);
           greetZone(zoneId);
         },
         onFocus({ zoneId, id, text }) {
@@ -220,7 +227,9 @@ export function startZoneView({
           if (!focusMemory.shouldSay(key)) return; // el mismo objeto del último foco no se repite (D62)
           if (Object.hasOwn(pixLines, key)) pixSay(key); else world.hud.say(text);
         },
-        onAction({ zoneId, id, kind }) {
+        onAction(info) {
+          const { zoneId, id, kind } = info;
+          if (isPlayed(zoneId)) { zoneGames.action(info); return; } // antes de cualquier ficha de la zona 1 (A3)
           if (kind === 'option') openScreen(zoneId, { type: 'sheet', optionId: id });
           else if (kind === 'other') openScreen(zoneId, { type: 'other' });
           else if (kind === 'recommend') openScreen(zoneId, { type: 'recommend' });
@@ -230,6 +239,47 @@ export function startZoneView({
   });
 
   refs.hero = world.hero;
+
+  // --- Juegos de las zonas `played` (007): reciben callbacks que solo informan o piden abrir la tarjeta ---
+  for (const zone of layout.zones) {
+    if (!isPlayed(zone.id) || !zoneGames.has(zone.id)) continue;
+    zoneGames.start(zone.id, {
+      zoneId: zone.id,
+      container: dom.screens,
+      texts,
+      content: zoneContent[zone.id] ?? null,
+      runtime: world.zoneRuntime,
+      say: (idOrText, options = {}) => pixSay(idOrText, { keep: true, ...options }),
+      requestApproval: (choice) => { openApprovalCard(zone.id, choice); },
+      reportSignal: (signalId) => {
+        try { events.emit(WORLD3D_EVENTS.SIGNAL_COLLECTED ?? 'signalCollected', { zoneId: zone.id, signalId }); } catch { /* el evento aún no existe en la aplicación */ }
+      },
+      requestProposals: async (input, options) => (await zoneProposals?.requestProposals?.(zone.id, input, options)) ?? { ok: false, reason: 'failed', canGuide: false, canOwn: true },
+      checkGoal: async (goalRef) => (await zoneFlow.checkGoal?.(zone.id, goalRef)) ?? { ok: false, reason: 'failed' },
+      setScreenOpen: (open) => world.setScreenOpen(open),
+      // Zona 3 (audiencia): si PIX está presentando o hay una tarjeta (el juego espera para hablar) y lo ya aprobado, solo lectura.
+      isBusy: () => Boolean(presenting || screen || held),
+      approvedExtras: () => (isApproved(zone.id) ? { ...pieceOf(zone.id).extras } : null),
+      // Zona 5 (meta): el texto aprobado, y la fuente y el tiempo aprobados (solo lectura).
+      approvedText: () => (isApproved(zone.id) ? pieceOf(zone.id).content : null),
+      goalContext: () => zoneFlow.goalContext?.(zone.id) ?? null,
+      // Zona 2 (nicho): señales ya recogidas y lecturas de las reglas de la aplicación (sin duplicarlas en el juego).
+      initialSignals: [...(session.world3d.signals ?? [])],
+      // Modo guía de las propuestas: pregunta para copiar y lectura de lo pegado (como "Otra" de la zona 1).
+      guideBridge: ({ guide, input }) => ({
+        async getGuidePrompt() {
+          try { return session.ai?.guidePrompt?.(guide.kind, guide.request) ?? { ok: false, reason: 'failed' }; } catch { return { ok: false, reason: 'failed' }; }
+        },
+        async submitGuideAnswer(_id, rawText) {
+          const result = (await zoneProposals?.readProposalsGuideAnswer?.(zone.id, input, rawText)) ?? { ok: false, reason: 'failed' };
+          return result.ok ? { ok: true, options: result.items } : result;
+        },
+      }),
+      recommendSignal: (answer) => zoneFlow.recommendNiche?.(zone.id, answer) ?? null,
+      ladderOf: (signalId, topic) => zoneFlow.nicheLadder?.(zone.id, signalId, topic) ?? null,
+      radarOf: (signalId) => zoneFlow.nicheRadar?.(zone.id, signalId) ?? null,
+    });
+  }
 
   // --- Presentación de la zona (D62) ---
   const updateTalking = () => refs.hero?.setTalking(voice.isSpeaking() || Boolean(presenting));
@@ -313,7 +363,22 @@ export function startZoneView({
     offs.push(voice.subscribe(refresh), () => line.remove());
   }
   for (const name of [WORLD3D_COMMANDS.OPEN_BRIDGE, WORLD3D_COMMANDS.LIGHT_ZONE, WORLD3D_COMMANDS.MARK_RECOMMENDED, WORLD3D_COMMANDS.SET_CHOSEN]) {
-    offs.push(events.on(name, (data) => { world.zoneRuntime.applyCommand(name, data); refreshHud(); }));
+    offs.push(events.on(name, (data) => {
+      world.zoneRuntime.applyCommand(name, data); refreshHud();
+      if (name === WORLD3D_COMMANDS.SET_CHOSEN || name === WORLD3D_COMMANDS.LIGHT_ZONE) zoneGames.command(name, data);
+    }));
+  }
+  // Órdenes de las zonas con juego propio (007): las atienden los juegos. Si la aplicación aún no las declara, se omiten.
+  for (const name of ['showProposals', 'proposalsFailed', 'announceBoss']) {
+    try {
+      offs.push(events.on(name, (data) => {
+        zoneGames.command(name, data);
+        if (name === 'proposalsFailed') {
+          const text = texts.aiErrors[data?.reason] ?? texts.aiErrors.failed;
+          pixSay(text, { text, keep: true }); // PIX explica sin mensajes técnicos (FR-047)
+        }
+      }));
+    } catch { /* orden aún no declarada en events.js */ }
   }
   offs.push(events.on(WORLD3D_COMMANDS.SAY, ({ textId }) => {
     // La introducción de la zona la presenta esta vista solo la primera vez (D62); la aplicación la pide en cada entrada.
@@ -366,6 +431,7 @@ export function startZoneView({
   }
 
   function startMinigame(zoneId, optionId) {
+    if (isPlayed(zoneId)) return;
     const option = zoneScreens[zoneId]?.options.find((o) => o.id === optionId);
     const lessonId = option?.play?.lessonId;
     closeScreen();
@@ -398,7 +464,7 @@ export function startZoneView({
 
   function openScreen(zoneId, view) {
     const zone = zoneScreens[zoneId];
-    if (!zone || screen) return;
+    if (isPlayed(zoneId) || !zone || screen) return;
     const questionId = zoneContent[zoneId]?.recommendation?.question?.id ?? null;
     world.setScreenOpen(true);
     world.hud.say('');
@@ -475,6 +541,67 @@ export function startZoneView({
         },
       },
     });
+  }
+
+  /**
+   * Tarjeta de aprobación de una zona `played` (007). El juego solo pide abrirla con la elección que armó el
+   * jugador; esta vista pide el borrador a la aplicación (`prepareApproval`, que no guarda nada) y lo muestra.
+   * Aprobar es solo el botón de la tarjeta: devuelve `{ choice, edits }` y la aplicación vuelve a armar la pieza (A4).
+   */
+  let approvalOpening = false;
+  async function openApprovalCard(zoneId, choice) {
+    if (!isPlayed(zoneId) || screen || approvalOpening || !choice || typeof choice.type !== 'string') return;
+    approvalOpening = true;
+    try {
+      const data = chosenForApprovalData(zoneId, { choice });
+      if (data) events.emit(WORLD3D_EVENTS.CHOSEN_FOR_APPROVAL, data); // solo informa
+      const prepared = await zoneFlow.prepareApproval?.(zoneId, choice);
+      if (screen) return;
+      if (!prepared?.ok) {
+        const text = texts.validation[prepared?.reason] ?? texts.aiErrors[prepared?.reason] ?? texts.aiErrors.failed;
+        pixSay(text, { text, keep: true });
+        return;
+      }
+      const confirm = choice.type === 'current';
+      world.setScreenOpen(true);
+      world.hud.say('');
+      screen = openStructuredApproval({
+        container: dom.screens,
+        title: zoneContent[zoneId]?.title ?? pieceNames[zoneId] ?? zoneId,
+        texts,
+        draft: prepared.draft,
+        choice,
+        note: zoneContent[zoneId]?.screen?.note ?? '', // nota fija de la zona (zona 5: la meta no es un resultado asegurado)
+        confirm,
+        changing: isApproved(zoneId),
+        dependents: dependentsOf(zoneId),
+        callbacks: {
+          async onApprove(payload) {
+            const changing = isApproved(zoneId) && payload.choice.type !== 'current';
+            let result = changing ? await zoneFlow.changeZoneChoice(zoneId, payload) : await zoneFlow.approveZoneChoice(zoneId, payload);
+            // Aprobar la misma respuesta de una pieza "por revisar" es confirmarla.
+            if (changing && result?.reason === 'sameChoice') result = await zoneFlow.approveZoneChoice(zoneId, payload);
+            if (!result?.ok) return result ?? { ok: false, reason: 'failed' };
+            if (currentZone === zoneId) world.zoneRuntime.setActiveZone(null);
+            refreshHud();
+            sayChosenAfterClose = true;
+            return { ok: true };
+          },
+          onClose() {
+            screen = null;
+            voice.stop();
+            world.setScreenOpen(false);
+            if (sayChosenAfterClose) {
+              sayChosenAfterClose = false;
+              const key = `${zoneId}.chosen`;
+              if (Object.hasOwn(pixLines, key)) pixSay(key, { keep: true });
+            }
+          },
+        },
+      });
+    } finally {
+      approvalOpening = false;
+    }
   }
 
   // --- Oferta de ayuda (T040) ---
@@ -578,6 +705,7 @@ export function startZoneView({
   return {
     world,
     minigames,
+    zoneGames,
     start() { world.start(); return world.loadModels(); },
     voice,
     destroy() {
@@ -585,7 +713,7 @@ export function startZoneView({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('blur', onAutoPause);
       window.removeEventListener('keydown', onKey);
-      assistScreen?.close(); pauseUi?.close();
+      assistScreen?.close(); pauseUi?.close(); zoneGames.destroy();
       for (const off of offs.splice(0)) off(); presenting?.ui?.close(); presenting = null; dom.overlay.classList.remove('is-presenting'); closeScreen(); voice.destroy(); world.destroy(); },
   };
 }

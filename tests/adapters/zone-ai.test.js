@@ -37,7 +37,8 @@ test('la instrucción de "Otra" pide los campos de la ficha y que no se inventen
 
 test('validateRecommendReason limpia y rechaza lo que no es texto útil', () => {
   assert.deepEqual(validateRecommendReason({ reason: '  Encaja \u0007bien.  ' }), { ok: true, reason: 'Encaja bien.' });
-  for (const bad of [null, {}, { reason: '' }, { reason: 5 }, { reason: 'x'.repeat(401) }]) assert.deepEqual(validateRecommendReason(bad), { ok: false });
+  for (const bad of [null, {}, { reason: '' }, { reason: 5 }]) assert.deepEqual(validateRecommendReason(bad), { ok: false });
+  assert.equal(validateRecommendReason({ reason: 'x'.repeat(401) }).reason.length, 400);
 });
 
 test('validateOtherSheet conserva solo campos conocidos y válidos, y hasta dos ejemplos', () => {
@@ -63,8 +64,8 @@ test('el modo guía arma y lee las dos tareas nuevas con la misma validación', 
   assert.ok(guidePrompt('recommendReason', REASON_REQUEST).ok);
   assert.deepEqual(readGuideAnswer('recommendReason', REASON_REQUEST, 'Listo:\n```json\n{"reason":"Porque sí."}\n```'), { ok: true, reason: 'Porque sí.' });
   assert.equal(readGuideAnswer('otherSheet', OTHER_REQUEST, '{"fields":{"what":"Clases."}}').ok, true);
-  assert.deepEqual(readGuideAnswer('otherSheet', OTHER_REQUEST, 'nada'), { ok: false, reason: 'badAnswer' });
-  assert.deepEqual(readGuideAnswer('otherSheet', OTHER_REQUEST, '{"fields":{"zzz":"x"}}'), { ok: false, reason: 'badAnswer' });
+  assert.deepEqual(readGuideAnswer('otherSheet', OTHER_REQUEST, 'nada'), { ok: false, reason: 'badAnswer', detail: 'noJson' });
+  assert.deepEqual(readGuideAnswer('otherSheet', OTHER_REQUEST, '{"fields":{"zzz":"x"}}'), { ok: false, reason: 'badAnswer', detail: 'missingFields' });
 });
 
 test('la IA de demostración responde las dos tareas y simula fallos', async () => {

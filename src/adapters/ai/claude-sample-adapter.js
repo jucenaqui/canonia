@@ -4,8 +4,8 @@
 // "Pedir otras" no usa la memoria de respuestas, o devolvería las mismas (research R1).
 
 import { AI_MODES, AI_REASONS } from '../../application/ports.js';
-import { buildOptionsPrompt, buildCommentPrompt, buildRecommendPrompt, buildRecommendReasonPrompt, buildOtherSheetPrompt } from './prompts.js';
-import { extractJson, validateOptions, validateRecommendation, validateComment, validateRecommendReason, validateOtherSheet } from './validate.js';
+import { buildOptionsPrompt, buildCommentPrompt, buildRecommendPrompt, buildRecommendReasonPrompt, buildOtherSheetPrompt, buildZoneItemsPrompt } from './prompts.js';
+import { extractJson, validateOptions, validateRecommendation, validateComment, validateRecommendReason, validateOtherSheet, validateZoneItems } from './validate.js';
 import { guidePrompt, readGuideAnswer } from './guide.js';
 
 /** Traduce un error del entorno a un motivo del puerto. */
@@ -29,13 +29,13 @@ export function reasonOf(error, signal) {
  */
 export function createClaudeSampleAdapter({ sample }) {
   /** Pide texto a la IA y lo pasa por `read`. Cualquier fallo vuelve como motivo. */
-  async function ask(prompt, read, { signal, fresh = false, tier = 'quick' } = {}) {
+  async function ask(prompt, read, { signal, fresh = false, tier = 'quick', badReason = AI_REASONS.FAILED } = {}) {
     try {
       if (signal?.aborted) return { ok: false, reason: AI_REASONS.CANCELLED };
       const answer = await sample(prompt, { modelTier: tier, cache: !fresh, signal });
       if (signal?.aborted) return { ok: false, reason: AI_REASONS.CANCELLED };
       const result = read(answer?.text);
-      return result.ok ? result : { ok: false, reason: AI_REASONS.FAILED };
+      return result.ok ? result : { ok: false, reason: badReason };
     } catch (error) {
       return { ok: false, reason: reasonOf(error, signal) };
     }
@@ -70,6 +70,20 @@ export function createClaudeSampleAdapter({ sample }) {
     explainOther(request, { signal } = {}) {
       const fieldIds = (request.sheetFields ?? []).map((f) => f.id);
       return ask(buildOtherSheetPrompt(request), (text) => validateOtherSheet(extractJson(text, 'object'), fieldIds), { signal, fresh: true });
+    },
+
+    /**
+     * Caminos de nicho, personas o metas de las zonas con juego propio (007). Una respuesta que no pasa
+     * la validación vuelve como `badAnswer`; el detector de metas lo pasa la aplicación.
+     */
+    proposeZoneItems(request, { signal, fresh = false } = {}) {
+      let prompt;
+      try {
+        prompt = buildZoneItemsPrompt(request);
+      } catch {
+        return Promise.resolve({ ok: false, reason: AI_REASONS.FAILED });
+      }
+      return ask(prompt, (text) => validateZoneItems(request.kind, extractJson(text, 'array')), { signal, fresh, badReason: AI_REASONS.BAD_ANSWER });
     },
 
     async reviewWorld() {

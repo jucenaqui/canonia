@@ -1,0 +1,38 @@
+[
+  {
+    "mainNiche": "Inteligencia artificial",
+    "subNiche": "Productividad personal con IA",
+    "microNiche": "Apps de IA para organizar tareas, ahorrar tiempo y simplificar actividades cotidianas",
+    "publicLabel": "IA para tu día",
+    "advantage": "Permite crear videos prácticos mostrando cómo las aplicaciones resuelven problemas cotidianos y colaborar con marcas de tecnología.",
+    "risk": "Requiere probar las aplicaciones antes de recomendarlas y aclarar cuándo existe una colaboración pagada.",
+    "recommended": true
+  },
+  {
+    "mainNiche": "Tecnología creativa",
+    "subNiche": "Creación de contenido con IA",
+    "microNiche": "Apps de IA para crear imágenes, videos y diseños sin experiencia previa",
+    "publicLabel": "Creatividad con IA",
+    "advantage": "Permite crear demostraciones visuales atractivas de las herramientas que ofrecen las marcas.",
+    "risk": "Requiere aprender continuamente nuevas herramientas para ofrecer contenido útil y original.",
+    "recommended": false
+  },
+  {
+    "mainNiche": "Educación tecnológica",
+    "subNiche": "Aprendizaje asistido por IA",
+    "microNiche": "Apps de IA para aprender idiomas, desarrollar habilidades y comprender temas nuevos",
+    "publicLabel": "Aprende con IA",
+    "advantage": "Permite enseñar mediante ejemplos sencillos y demostrar el funcionamiento de aplicaciones educativas.",
+    "risk": "Es necesario verificar la información generada por la IA antes de compartirla.",
+    "recommended": false
+  },
+  {
+    "mainNiche": "Estilo de vida digital",
+    "subNiche": "Bienestar y organización cotidiana",
+    "microNiche": "Apps de IA para planificar comidas, organizar el hogar, preparar viajes y gestionar rutinas",
+    "publicLabel": "Vida práctica con IA",
+    "advantage": "Permite integrar productos tecnológicos en historias y situaciones naturales de la vida cotidiana.",
+    "risk": "Abarcar demasiados temas puede dificultar que el público identifique la especialidad del influencer.",
+    "recommended": false
+  }
+]

@@ -77,6 +77,56 @@ export const PIX_LINES = Object.freeze({
   'sponsorships-offer.entry.1': 'Ejemplo dos. Una marca de té te paga una campaña de dos meses, con una publicación por semana. Aquí aprenderás que las marcas pagan por audiencia y por encaje, y que no toda oferta conviene.',
   'sponsorships-offer.end': 'Listo. Esto te llevas: las marcas pagan por audiencia y por encaje, no toda oferta conviene, y una publicación pagada siempre se marca como publicidad. Recuerda que es un ejemplo, no una promesa.',
 
+  // --- Zona 2 · Nicho (007, contenido.md sección 8) ---
+  'niche.intro': 'Esta es la zona del nicho. Flotan nueve señales, una por tema. Recoge las que te llamen la atención y lánzalas al radar. No son chispas: solo me cuentan qué te interesa. Luego, en el yunque, lo hacemos más concreto.',
+  'niche.focus.radar': 'Este es el radar. Las luces muestran cuánto interés hay por el tema, y las torres, cuánta competencia. Es una orientación general, no un dato medido.',
+  'niche.focus.anvil': 'Este es el yunque. Junta una señal con un tema tuyo y baja tres niveles: nicho principal, subnicho y micro nicho, que es un rincón muy concreto del tema.',
+  'niche.anvilDone': 'Mira cómo bajan las torres. Cuanto más concreto es el tema, suele ser más fácil destacar.',
+  'niche.waiting': 'Estoy armando caminos con tu tema y tu fuente de ingreso. Mientras tanto, un dato: un nicho claro te ayuda a decidir qué publicar y qué no.',
+  'niche.pathsReady': 'Listo, ya aparecieron los caminos. Cada uno tiene su ventaja y su riesgo. El de la estrella es mi recomendación, pero puedes subir al que prefieras.',
+  'niche.focus.other': 'Esta terminal es para otro nicho. Si ya tienes el tuyo, escríbelo y partimos de ahí.',
+  'niche.focus.recommend': 'Si no sabes cuál elegir, te ayudo con tu fuente de ingreso y las señales que recogiste. Si aún no tienes ninguna, recoge una primero.',
+  'niche.topicUnclear': 'Ese tema no lo entendí bien. ¿Me lo cuentas con otras palabras?',
+  'niche.publicLabel': 'Antes de aprobar, mira la etiqueta pública: es la forma corta en que tu influencer contará de qué habla. Puedes cambiarla.',
+  'niche.changeWarn': 'Si cambias de nicho, tu audiencia y tu meta quedarán por revisar. No se borra nada.',
+
+  // --- Zona 3 · Audiencia (007, contenido.md sección 8) ---
+  'audience.intro': 'Esta es la plaza de conversaciones. Aquí hay personas que podrían seguir a tu influencer, cada una con un globo que dice lo que busca. Habla con ellas y lleva a tu cápsula a la que quieras ayudar.',
+  'audience.waiting': 'Estoy invitando a la plaza a personas que encajan con tu nicho. Un dato: es más fácil hablarle a una persona concreta que a todo el mundo.',
+  'audience.litNote': 'Las que brillan son las que tu nicho puede ayudar de verdad. Brillar no las elige: eso lo decides tú.',
+  'audience.focus.capsule': 'Esta es tu cápsula. La primera persona que traigas será la principal y, si quieres, puedes sumar una secundaria. Nunca más de dos.',
+  'audience.noPrimary': 'Para aprobar necesito al menos una persona principal en la cápsula.',
+  'audience.mismatch': 'Esta persona no brilla con tu nicho. Puedes llevarla igual, pero quizá no encuentre en tu contenido lo que busca. Tú decides.',
+  'audience.focus.other': 'Esta terminal es para otra persona. Descríbela con tus palabras y aparecerá en la plaza como una más.',
+
+  // --- Zona 4 · Tiempo disponible (007, contenido.md sección 8) ---
+  'timeAvailable.intro': 'Esta es la zona del tiempo. Aquí vale más poco y constante que mucho y abandonar. Si no sabes cuántas horas tienes, la balanza te ayuda a estimarlo. Si ya lo sabes, sube directo a la torre.',
+  'timeAvailable.focus.balance': 'Esta es la balanza de tu semana. Pon tus horas de trabajo, familia, descanso y estudio, y verás cuántas te quedan libres. Nada de esto se guarda ni se envía.',
+  'timeAvailable.balanceResult': 'Según tu balanza, este piso es el que mejor encaja. Es solo una pista: no todo el tiempo libre es para crear, y tú eliges dónde quedarte.',
+  'timeAvailable.balanceZero': 'Con esta semana no te queda tiempo libre para empezar. Revisa los bloques o prueba con el piso de dos horas.',
+  'timeAvailable.floor.2': 'Piso de dos horas a la semana. Dos publicaciones: unos cincuenta minutos para crearlas, cuarenta para editar y escribir el texto, y media hora para responder. Es poco, y se puede sostener.',
+  'timeAvailable.floor.5': 'Piso de cinco horas. Tres publicaciones a la semana: dos horas para crear, hora y media para editar, una hora para responder y media hora para planear.',
+  'timeAvailable.floor.10': 'Piso de diez horas. Cinco publicaciones a la semana: cuatro horas para crear, tres para editar, dos para responder y una para planear y ver qué funcionó.',
+  'timeAvailable.focus.other': 'Si tu cantidad de horas es otra, escríbela aquí y te muestro la rutina del piso más cercano.',
+  'timeAvailable.changeWarn': 'Si cambias tu tiempo, tu meta quedará por revisar. No se borra nada.',
+
+  // --- Zona 5 · Meta a 90 días (007, contenido.md sección 8) ---
+  'goal90Days.intro': 'Última zona: tu meta a noventa días. Por aquí flotan metas; algunas son buenas y otras son trampa. Pásalas por el detector y mira cuáles aguantan.',
+  'goal90Days.focus.detector': 'Este es el detector. Una buena meta tiene un número, una fecha de noventa días, cabe en tu tiempo y va ligada a tu fuente de ingreso.',
+  'goal90Days.broken.number': 'Se rompió: no tiene número. Sin un número no sabrás si la cumpliste.',
+  'goal90Days.broken.date': 'Se rompió: no tiene fecha. Una buena meta dice para cuándo; aquí, en noventa días.',
+  'goal90Days.broken.time': 'Se rompió: pide más publicaciones de las que caben en tu tiempo. Mejor una meta que puedas sostener.',
+  'goal90Days.broken.income': 'Se rompió: no va ligada a tu fuente de ingreso. Busca una que te acerque a ella.',
+  'goal90Days.passed': 'Se iluminó: tiene número y fecha, cabe en tu tiempo y va con tu fuente de ingreso. Recuerda que es una meta, no una promesa.',
+  'goal90Days.waiting': 'Estoy armando tres metas con todo lo que decidiste. Un dato: una meta a noventa días sirve para medir tu avance y ajustar el plan.',
+  'goal90Days.ready': 'Aquí tienes tres metas buenas. La de la estrella es la que te recomiendo, pero puedes elegir cualquiera.',
+  'goal90Days.focus.own': 'En esta terminal puedes escribir tu propia meta. La pasamos por el detector igual que las demás.',
+  'goal90Days.ownBroken': 'Tu meta no cumple todos los criterios. Puedes aprobarla igual; lo anoto en tu ficha para revisarlo con el jefe.',
+
+  // --- Comunes (007, contenido.md sección 8) ---
+  'world.proposalsFailed': 'Esta vez no pude armar las propuestas. Puedes reintentar, usar el modo guía o escribir la tuya.',
+  'world.bossAnnounce': '¡Lo lograste! Tus cinco piezas están listas y el puente a la plaza central está abierto. Prepárate: el jefe de este mundo viene en camino.',
+
   // --- Consejos de PIX (tips.js): "Nuevo consejo de PIX: " + el consejo, generados desde TIPS para no duplicar texto ---
   ...Object.fromEntries(TIPS.map((tip, index) => [`tips.${index}`, `${TIP_PREFIX} ${tip}`])),
 });
