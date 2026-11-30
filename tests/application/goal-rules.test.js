@@ -28,7 +28,7 @@ function piecesFor(source = 'affiliate', floor = 5) {
     timeAvailable: { content: `${floor} horas a la semana`, extras: { floor: String(floor), weeklyPosts: String(weeklyPosts) }, status: 'approved' },
   };
 }
-const ctxFor = (source, floor, extra = {}) => ({ zone, rulesData, pieces: piecesFor(source, floor), proposals: [], input: {}, signals: [], ...extra });
+const ctxFor = (source, floor, extra = {}) => ({ zone, rulesData, pieces: piecesFor(source, floor), proposals: [], input: {}, ...extra });
 const good = (extra = {}) => ({ indicator: 'followers', target: 100, deadlineDays: 90, weeklyPosts: 2, ...extra });
 const aiGoal = (extra = {}) => ({ text: null, incomeLink: null, recommended: false, ...good(), ...extra });
 

@@ -463,14 +463,12 @@ button.more-toggle { background: transparent; }
 .switch-row[aria-checked='true'] .switch-track { background: var(--success); }
 .switch-row[aria-checked='true'] .switch-track::after { transform: translateX(22px); }
 
-/* Zona 2, nicho (007): capa pequeña del juego y pantallas del yunque */
+/* Zona 2, nicho (007): capa pequeña del juego y pantallas de la escalada */
 .zg-stack { position: absolute; top: 118px; left: var(--gutter-left); right: var(--gutter-right); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; z-index: 3; }
 .zg-hand, .zg-toast { background: var(--panel); border: 2px solid var(--cyan-bright); border-radius: var(--radius); padding: 6px 10px; color: var(--ink); font-size: 14px; font-weight: 700; box-shadow: var(--shadow); max-width: 100%; overflow-wrap: anywhere; }
 .zg-toast { display: flex; flex-direction: column; gap: 2px; pointer-events: auto; font-weight: 600; }
 .zg-toast[hidden], .zg-hand[hidden], .zg-stack[hidden] { display: none; }
 .zg-note { font-size: 13px; font-weight: 400; color: var(--muted); }
-.niche-signals button, .niche-chips button { flex: 0 1 auto; padding: 8px 12px; min-height: 44px; font-size: 14px; }
-.niche-ladder { display: flex; gap: 8px; align-items: flex-start; }
 .niche-bars { align-items: flex-end; }
 .niche-rung { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: center; overflow-wrap: anywhere; font-size: 14px; }
 .niche-bar { flex: 1 1 0; min-width: 0; height: 110px; display: flex; align-items: flex-end; }
@@ -534,3 +532,26 @@ button.more-toggle { background: transparent; }
   100% { transform: none; filter: none; clip-path: inset(0); }
 }
 @media (prefers-reduced-motion: reduce) { .zg-toast.is-broken { animation: none; } }
+
+/* Escalada de la especialidad (T063): barra y formularios sobre la torre, tarjeta "Iza tu bandera". */
+.climb-panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--panel); border-top: 2px solid var(--accent); box-shadow: var(--shadow); max-height: 70vh; overflow-y: auto; overflow-wrap: anywhere; }
+/* La barra de tandas va sobre los controles del pulgar, compacta y en una fila (T062: si no, tapaba la palanca y el salto). */
+.climb-panel[data-view="bar"] { left: 8px; right: 8px; bottom: calc(176px + env(safe-area-inset-bottom, 0px)); padding: 6px 10px; gap: 4px; border: 2px solid var(--accent); border-radius: 14px; }
+.climb-panel[data-view="bar"] .climb-label { font-size: 13px; }
+.climb-panel[data-view="bar"] .climb-buttons { flex-wrap: nowrap; gap: 6px; }
+.climb-panel[data-view="bar"] .climb-buttons > button { flex: 1 1 0; min-height: 40px; padding: 4px 6px; font-size: 12.5px; }
+.climb-label { margin: 0; font-weight: 700; font-size: 15px; }
+.climb-buttons > button, .climb-panel .actions button, .climb-ask { min-height: 44px; }
+.climb-buttons > button:disabled { opacity: 0.5; }
+.climb-panel input[type="text"] { min-height: 44px; font-size: 16px; width: 100%; box-sizing: border-box; }
+.flag-levels { gap: 10px; }
+.flag-level { display: flex; flex-direction: column; gap: 4px; }
+.flag-card dd.pros { color: var(--success); }
+.flag-card dd.risks { color: #9A4A0A; }
+.comp-bar { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.comp-segs { display: inline-flex; gap: 3px; }
+.comp-seg { width: 22px; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.15); }
+.comp-high .comp-seg.on { background: #d9534f; }
+.comp-medium .comp-seg.on { background: #d9b25a; }
+.comp-low .comp-seg.on { background: #2f9e68; }
+.comp-unknown .comp-seg { background: transparent; border: 1px dashed #7b5cff; }

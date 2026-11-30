@@ -10,13 +10,16 @@ import { createDemoAiAdapter } from '../../src/adapters/ai/demo-ai-adapter.js';
 import { PIECE_STATUS } from '../../src/domain/piece.js';
 import { CONTENT, SAMPLE_TEXT, NOW } from '../fixtures/world-fixture.js';
 
+/** `world3d` sin `signals` (campo del juego viejo, que se retira en T065): lo demás debe seguir igual. */
+const noSignals = (world) => { const { signals, ...rest } = world; return rest; };
+
 function newSession(store = new MemoryProgressStore()) {
   return new GameSession({ content: CONTENT, store, ai: createDemoAiAdapter(), clock: () => NOW });
 }
 
 test('una partida nueva empieza sin chispas, sin consejos, sin minijuegos y con confianza 60', () => {
   const session = newSession();
-  assert.deepEqual(session.world3d, { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], signals: [], zoneProposals: {}, trust: 60 });
+  assert.deepEqual(noSignals(session.world3d), { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, trust: 60 });
 });
 
 test('chispas, consejos, minijuegos y confianza sobreviven a una recarga', async () => {
@@ -31,7 +34,7 @@ test('chispas, consejos, minijuegos y confianza sobreviven a una recarga', async
   const second = newSession(store);
   assert.deepEqual(await second.loadSavedGame(), { status: 'found' });
   second.continueSavedGame();
-  assert.deepEqual(second.world3d, { sparks: 7, tipsUnlocked: ['tip-hooks'], minigamesDone: ['incomeSource:ugc'], zonesPresented: [], sparksCollected: [], signals: [], zoneProposals: {}, trust: 45 });
+  assert.deepEqual(noSignals(second.world3d), { sparks: 7, tipsUnlocked: ['tip-hooks'], minigamesDone: ['incomeSource:ugc'], zonesPresented: [], sparksCollected: [], zoneProposals: {}, trust: 45 });
 });
 
 test('markZonePresented guarda sin duplicados y sobrevive a una recarga', async () => {
@@ -86,7 +89,7 @@ test('una partida guardada antes del mundo 3D se abre con los valores de partida
   const session = newSession(store);
   assert.deepEqual(await session.loadSavedGame(), { status: 'found' });
   session.continueSavedGame();
-  assert.deepEqual(session.world3d, { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], signals: [], zoneProposals: {}, trust: 60 });
+  assert.deepEqual(noSignals(session.world3d), { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, trust: 60 });
 });
 
 test('datos del mundo 3D con forma inválida hacen la partida ilegible, sin romper nada', async () => {
@@ -110,38 +113,34 @@ test('empezar de nuevo borra lo del mundo 3D', async () => {
 
 const PROPOSALS = {
   niche: {
-    kind: 'nichePaths',
+    kind: 'personas',
     items: [{ id: 'p1', mainNiche: 'Cocina', subNiche: 'Rápida', microNiche: 'Para estudiantes', publicLabel: 'Cocina fácil', advantage: 'a', risk: 'r', recommended: true }],
     basedOn: { pieces: { incomeSource: 'UGC AI para marcas' }, input: { theme: 'cena' } },
   },
 };
 
-test('signals y zoneProposals sobreviven a guardar y recargar', async () => {
+test('zoneProposals sobrevive a guardar y recargar', async () => {
   const store = new MemoryProgressStore();
   const first = newSession(store);
-  first.world3d.signals.push('cooking', 'travel');
   first.world3d.zoneProposals = structuredClone(PROPOSALS);
   await first.saveNow();
   const second = newSession(store);
   assert.deepEqual(await second.loadSavedGame(), { status: 'found' });
   second.continueSavedGame();
-  assert.deepEqual(second.world3d.signals, ['cooking', 'travel']);
   assert.deepEqual(second.world3d.zoneProposals, PROPOSALS);
   assert.deepEqual(second.toSavedGame().world3d.zoneProposals, PROPOSALS);
 });
 
-test('signals y zoneProposals mal formados se leen como [] y {} sin hacer ilegible la partida', async () => {
-  for (const [signals, zoneProposals] of [['no', 'no'], [[1, 2], [1]], [undefined, undefined], [['a', 'a'], null]]) {
+test('zoneProposals mal formado se lee como {} sin hacer ilegible la partida', async () => {
+  for (const zoneProposals of ['no', [1], undefined, null]) {
     const store = new MemoryProgressStore();
     const saved = newSession(store).toSavedGame();
-    saved.world3d.signals = signals;
     saved.world3d.zoneProposals = zoneProposals;
     await store.save(saved);
     const session = newSession(store);
     assert.deepEqual(await session.loadSavedGame(), { status: 'found' });
     session.continueSavedGame();
     assert.deepEqual(session.world3d.zoneProposals, {});
-    assert.deepEqual(session.world3d.signals, Array.isArray(signals) && signals.every((s) => typeof s === 'string') ? [...new Set(signals)] : []);
   }
 });
 
@@ -168,15 +167,107 @@ test('una zona de zoneProposals con forma inválida se descarta sola y las demá
   assert.deepEqual(Object.keys(session.world3d.zoneProposals), ['good']);
 });
 
-test('una partida de antes de 007 (sin signals ni zoneProposals) se abre con [] y {}', async () => {
+test('una partida de antes de 007 (sin zoneProposals) se abre con {}', async () => {
   const store = new MemoryProgressStore();
   const old = newSession(store).toSavedGame();
-  delete old.world3d.signals;
   delete old.world3d.zoneProposals;
   await store.save(old);
   const session = newSession(store);
   assert.deepEqual(await session.loadSavedGame(), { status: 'found' });
   session.continueSavedGame();
-  assert.deepEqual(session.world3d.signals, []);
   assert.deepEqual(session.world3d.zoneProposals, {});
+});
+
+// --- Escalada de la especialidad: forma viva y guardada de zoneProposals.niche (007, T057, E1, E3) ---
+
+const item = (name, extra = {}) => ({ name, competition: 'medium', advantage: 'Es fácil de mostrar.', risk: 'Hay mucha oferta.', recommended: false, source: 'ai', ...extra });
+const climbBlock = () => ({
+  kind: 'nicheBatch',
+  basedOn: { pieces: { incomeSource: 'UGC AI para marcas' }, input: {} },
+  current: 'tech',
+  stalls: {
+    tech: {
+      items: {
+        s1: item('Apps de IA', { recommended: true }), s2: item('IA para estudiar'), s3: item('Gadgets', { source: 'fallback' }),
+        s1m1: item('Apps de IA: desde casa', { competition: 'unknown', publicLabel: 'Apps de IA' }),
+        o1m1: item('Micro de un subnivel propio'),
+      },
+      decks: { sub: [['s1', 's2', 's3']], 'micro:s1': [['s1m1']], 'micro:own:1': [['o1m1']] },
+      ownSubs: { 1: 'Mi subnicho propio' },
+    },
+    lifestyle: { items: { s1: item('Rutinas') }, decks: { sub: [['s1']] } },
+  },
+});
+const savedClimb = () => {
+  const saved = climbBlock();
+  delete saved.stalls.lifestyle;
+  delete saved.stalls.tech.ownSubs;
+  delete saved.stalls.tech.decks['micro:own:1'];
+  delete saved.stalls.tech.items.o1m1;
+  return saved;
+};
+
+test('al guardar solo se conserva el puesto actual, sin ownSubs, sin mazos propios y sin elementos huérfanos; lo vivo no cambia', async () => {
+  const store = new MemoryProgressStore();
+  const first = newSession(store);
+  first.world3d.zoneProposals = { niche: climbBlock() };
+  const live = structuredClone(first.world3d.zoneProposals);
+  assert.deepEqual(first.toSavedGame().world3d.zoneProposals, { niche: savedClimb() });
+  assert.deepEqual(first.world3d.zoneProposals, live);
+  await first.saveNow();
+  const second = newSession(store);
+  assert.deepEqual(await second.loadSavedGame(), { status: 'found' });
+  second.continueSavedGame();
+  assert.deepEqual(second.world3d.zoneProposals, { niche: savedClimb() });
+});
+
+test('el bloque de la escalada con "Otro" conserva ownMain y exige que exista', () => {
+  const session = newSession();
+  const other = { ...climbBlock(), current: 'other', ownMain: 'Cine de terror', stalls: { other: { items: { s1: item('Slashers') }, decks: { sub: [['s1']] } } } };
+  session.world3d.zoneProposals = { niche: other };
+  assert.equal(session.toSavedGame().world3d.zoneProposals.niche.ownMain, 'Cine de terror');
+  session.world3d.zoneProposals = { niche: { ...other, ownMain: undefined } };
+  assert.deepEqual(session.toSavedGame().world3d.zoneProposals, {});
+});
+
+test('una forma inválida de la escalada se descarta sola, sin romper la partida ni las otras zonas', async () => {
+  const bad = (patch) => ({ ...savedClimb(), ...patch });
+  const withTech = (patch) => bad({ stalls: { tech: { ...savedClimb().stalls.tech, ...patch } } });
+  const cases = [
+    bad({ current: 'nope' }),
+    bad({ basedOn: undefined }),
+    bad({ kind: 'nichePaths' }),
+    withTech({ items: { ...savedClimb().stalls.tech.items, s1: item('x'.repeat(121)) } }),
+    withTech({ items: { ...savedClimb().stalls.tech.items, s1: item('Ok', { competition: 'enorme' }) } }),
+    withTech({ items: { ...savedClimb().stalls.tech.items, s1: item('Ok', { source: 'otro' }) } }),
+    withTech({ items: { ...savedClimb().stalls.tech.items, s1: item('Ok', { advantage: 'x'.repeat(141) }) } }),
+    withTech({ items: { ...savedClimb().stalls.tech.items, s1: item('Ok', { publicLabel: 'x'.repeat(41) }) } }),
+    withTech({ decks: { sub: [['s1', 's2', 's3', 's1']] } }),
+    withTech({ decks: { sub: [['s1'], ['s2'], ['s3'], ['s1'], ['s2'], ['s3']] } }),
+    withTech({ decks: { sub: [['s9']] } }),
+    withTech({ decks: { sub: [['s1m1']], 'micro:s1': [['s1']] } }),
+    withTech({ decks: { sub: [[]] } }),
+    withTech({ decks: { sub: 'no' } }),
+  ];
+  for (const niche of cases) {
+    const store = new MemoryProgressStore();
+    const saved = newSession(store).toSavedGame();
+    saved.world3d.zoneProposals = { niche, good: structuredClone(PROPOSALS.niche) };
+    await store.save(saved);
+    const session = newSession(store);
+    assert.deepEqual(await session.loadSavedGame(), { status: 'found' });
+    session.continueSavedGame();
+    assert.deepEqual(Object.keys(session.world3d.zoneProposals), ['good'], JSON.stringify(niche).slice(0, 120));
+  }
+});
+
+test('los signals guardados en partidas anteriores se ignoran sin error (D80)', async () => {
+  const store = new MemoryProgressStore();
+  const saved = newSession(store).toSavedGame();
+  saved.world3d.signals = ['cooking', 'travel'];
+  await store.save(saved);
+  const session = newSession(store);
+  assert.deepEqual(await session.loadSavedGame(), { status: 'found' });
+  session.continueSavedGame();
+  assert.deepEqual(session.toSavedGame().world3d.signals ?? [], []);
 });

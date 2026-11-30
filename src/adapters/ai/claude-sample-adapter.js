@@ -83,7 +83,7 @@ export function createClaudeSampleAdapter({ sample }) {
       } catch {
         return Promise.resolve({ ok: false, reason: AI_REASONS.FAILED });
       }
-      return ask(prompt, (text) => validateZoneItems(request.kind, extractJson(text, 'array')), { signal, fresh, badReason: AI_REASONS.BAD_ANSWER });
+      return ask(prompt, (text) => validateZoneItems(request.kind, extractJson(text, 'array'), { request, mode: 'direct' }), { signal, fresh, badReason: AI_REASONS.BAD_ANSWER });
     },
 
     async reviewWorld() {

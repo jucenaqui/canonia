@@ -451,3 +451,38 @@ test('texto libre elige la voz local aunque haya otra remota mejor; una frase fi
   assert.equal(await voice.say('a.b', { text: 'libre' }), false);
   assert.equal(sp.speech.spoken.length, 1);
 });
+
+// --- Escalada de la especialidad (007 T059/T060, contenido.md sección 8, grupos A y B) ---
+
+const CLIMB_KEYS = ['intro', 'stall', 'base', 'waiting', 'edges', 'sub', 'micro', 'summit', 'options', 'allSeen', 'own', 'down', 'recommend', 'approved'];
+const STALL_IDS = ['tech', 'lifestyle', 'fashionBeauty', 'fitnessWellness', 'travel', 'gaming', 'financeBusiness', 'entertainment', 'artPhoto'];
+
+test('escalada: las 14 frases niche.climb.* y las 9 niche.stall.* existen, son cortas, sin cifras ni promesas, y la aplicación puede pedirlas', () => {
+  for (const key of CLIMB_KEYS) {
+    const full = `niche.climb.${key}`;
+    const text = PIX_LINES[full];
+    assert.ok(text, `falta ${full}`);
+    assert.ok(text.length >= 40 && text.length <= 330, `${full}: ${text.length} caracteres`);
+    assert.doesNotMatch(text, /\d/, `${full}: lleva cifras`);
+    assert.doesNotMatch(text, /garantiz|seguro que|ganar[áa]s|vas a ganar|ingresos? asegurad|dinero (fácil|rápido)/i, `${full}: promete resultados`);
+    assert.equal(zoneText(full), text, `${full}: la aplicación no puede pedirla`);
+  }
+  for (const id of STALL_IDS) {
+    const full = `niche.stall.${id}`;
+    const text = PIX_LINES[full];
+    assert.ok(text, `falta ${full}`);
+    assert.ok(text.length >= 40 && text.length <= 330, `${full}: ${text.length} caracteres`);
+    assert.doesNotMatch(text, /\d/, `${full}: lleva cifras`);
+    assert.doesNotMatch(text, /garantiz|seguro que|ganar[áa]s|vas a ganar|ingresos? asegurad|dinero (fácil|rápido)/i, `${full}: promete resultados`);
+    assert.match(full, /^[A-Za-z0-9.-]+$/, `${full}: clave no apta como nombre de archivo`);
+  }
+  // Las notas de fitness y finanzas llevan el aviso de F11 (nada de indicaciones médicas ni asesoría).
+  assert.match(PIX_LINES['niche.stall.fitnessWellness'], /no da indicaciones médicas/);
+  assert.match(PIX_LINES['niche.stall.financeBusiness'], /no puede dar asesoría financiera profesional/);
+  // La jerga se explica la primera vez (FR-053): "subnicho" en base y "micro nicho" en sub.
+  assert.match(PIX_LINES['niche.climb.base'], /subnichos, partes más pequeñas del tema/);
+  assert.match(PIX_LINES['niche.climb.sub'], /micro nichos, rincones muy concretos del tema/);
+  assert.match(PIX_LINES['niche.climb.edges'], /no un dato medido/);
+  assert.match(PIX_LINES['niche.climb.approved'], /Bandera arriba/);
+});
+

@@ -8,7 +8,8 @@
 
 import { WORLD3D_EVENTS, WORLD3D_COMMANDS, chosenForApprovalData } from '../../application/events.js';
 import { createWorld3d } from './world.js';
-import { openZoneScreen, openStructuredApproval } from '../screens/zone.js';
+import { openZoneScreen, openStructuredApproval, openFlagCard } from '../screens/zone.js';
+import { openClimbPanel } from '../screens/climb.js';
 import { createZoneGames } from './zone-games.js';
 import { createOtherGuideBridge } from './guide-bridge.js';
 import { openSheetScreen } from '../screens/sheet.js';
@@ -16,7 +17,10 @@ import { openWorldPauseScreen } from '../screens/pause.js';
 import { openAssistScreen } from '../screens/assist.js';
 import { createAssist, recordFailure, noteProgress, startEasier, tickEasier, setAssistEnabled, assistTuning } from './assist-math.js';
 import { areaOf, buildRoute, nextSafeSpot, spawnPoint } from './route-math.js';
-import { createSpokenSet, createFocusMemory, shouldSayPlayed, shouldPresentZone, introMode } from './zone-math.js';
+import {
+  createSpokenSet, createFocusMemory, shouldSayPlayed, shouldPresentZone, introMode,
+  annexAt, failurePolicy, validPlacement, addSolid, removeSolid,
+} from './zone-math.js';
 import { openIntroScreen } from '../screens/intro.js';
 import { createMinigameRegistry, choiceStateOf } from './minigame-registry.js';
 import { createPixVoice, modeFromLocation } from './pix-voice.js';
@@ -160,8 +164,11 @@ export function startZoneView({
     if (result?.ok) { world.hud.setSparks(result.sparks); world.hud.flashLoss(result.lost); }
     // Tres fallos seguidos desde el mismo sitio seguro: PIX ofrece ayuda en lugar del consuelo de siempre (T040).
     const safe = world.body.safe;
-    const failure = recordFailure(assist, { area: areaOf(layout, safe.x, safe.z), x: safe.x, z: safe.z, reason });
-    if (failure.offer && offerAssist(safe)) { onFail(reason); return; }
+    // En el anexo de la torre (007, D80) un golpe del dron quita chispas pero no cuenta para la ayuda.
+    if (failurePolicy(layout.zoneAnnexes, safe, reason).countsForAssist) {
+      const failure = recordFailure(assist, { area: areaOf(layout, safe.x, safe.z), x: safe.x, z: safe.z, reason });
+      if (failure.offer && offerAssist(safe)) { onFail(reason); return; }
+    }
     const now = Date.now();
     if (now - lastFailSay > 8000) { lastFailSay = now; pixSay(reason === 'enemy' ? 'world.enemy' : 'world.fell'); }
     onFail(reason);
@@ -200,7 +207,18 @@ export function startZoneView({
 
   const world = createWorld3d({
     canvas: dom.canvas, overlay: dom.overlay, layout, modelsPath, onProgress, onModelSettled,
-    onFrame(dt) { if (tickEasier(assist, dt)) world.setTuning(null); },
+    onFrame(dt, info) {
+      if (tickEasier(assist, dt)) world.setTuning(null);
+      // Mientras el cuerpo está en el anexo de una zona (la torre), el juego de esa zona recibe el cuadro (007, T073).
+      const annex = info ? annexAt(layout.zoneAnnexes, info.body.x, info.body.z) : null;
+      if (annex) zoneGames.frame(annex.zoneId, { dt, time: info.time, body: info.body, actionPressed: info.actionPressed });
+      else if (info) world.setFullJump(false); // el salto completo es solo de la torre
+    },
+    interceptFall(body) {
+      // Solo si el último sitio seguro está en el anexo: el juego decide dónde queda (sin fallo, chispas ni ayuda; D80).
+      const annex = annexAt(layout.zoneAnnexes, world.body.safe.x, world.body.safe.z);
+      return annex ? zoneGames.fall(annex.zoneId, body) : null;
+    },
     collectedSparks: session.world3d.sparksCollected ?? [],
     onFail: handleFailure,
     onSpark: handleSpark,
@@ -221,11 +239,20 @@ export function startZoneView({
           if (isPlayed(zoneId)) zoneGames.enter(zoneId);
           greetZone(zoneId);
         },
-        onFocus({ zoneId, id, text }) {
+        onFocus({ zoneId, id, kind, text }) {
+          if (isPlayed(zoneId)) { try { zoneGames.get(zoneId)?.onFocus?.({ id, kind }); } catch { /* un juego que falla no tumba el mundo */ } }
           if (Date.now() < keepUntil) return;
-          const key = pixKey.focus(zoneId, id);
+          // Zona 2 (escalada): cada puesto tiene su nota (niche.stall.<id>) y la recomendación, su frase propia.
+          const key = kind === 'stall' ? pixKey.stall(zoneId, id) : (zoneId === 'niche' && kind === 'recommend' ? 'niche.climb.recommend' : pixKey.focus(zoneId, id));
           if (!focusMemory.shouldSay(key)) return; // el mismo objeto del último foco no se repite (D62)
-          if (Object.hasOwn(pixLines, key)) pixSay(key); else world.hud.say(text);
+          if (Object.hasOwn(pixLines, key)) {
+            const said = pixSay(key);
+            // La primera vez que se acerca a un puesto, tras su nota, PIX explica cómo subir.
+            if (kind === 'stall' && !spoken.has('niche.climb.stall') && Object.hasOwn(pixLines, 'niche.climb.stall')) {
+              spoken.add('niche.climb.stall');
+              said.then((heard) => { if (heard) pixSay('niche.climb.stall', { keep: true }); }).catch(() => {});
+            }
+          } else world.hud.say(text);
         },
         onAction(info) {
           const { zoneId, id, kind } = info;
@@ -241,6 +268,8 @@ export function startZoneView({
   refs.hero = world.hero;
 
   // --- Juegos de las zonas `played` (007): reciben callbacks que solo informan o piden abrir la tarjeta ---
+  const NICHE_FAILED = Object.freeze({ ok: false, reason: 'failed', canGuide: false, canOwn: true });
+  const safeNiche = async (call) => { try { return (await call()) ?? NICHE_FAILED; } catch { return NICHE_FAILED; } };
   for (const zone of layout.zones) {
     if (!isPlayed(zone.id) || !zoneGames.has(zone.id)) continue;
     zoneGames.start(zone.id, {
@@ -250,34 +279,50 @@ export function startZoneView({
       content: zoneContent[zone.id] ?? null,
       runtime: world.zoneRuntime,
       say: (idOrText, options = {}) => pixSay(idOrText, { keep: true, ...options }),
-      requestApproval: (choice) => { openApprovalCard(zone.id, choice); },
-      reportSignal: (signalId) => {
-        try { events.emit(WORLD3D_EVENTS.SIGNAL_COLLECTED ?? 'signalCollected', { zoneId: zone.id, signalId }); } catch { /* el evento aún no existe en la aplicación */ }
-      },
+      requestApproval: (choice, options = {}) => { openApprovalCard(zone.id, choice, options); },
+      // Escalada (007): lo fijo de la torre y los puestos, el salto completo de la torre y el panel de la barra de tandas (screens/climb.js).
+      layout: { zone: layout.zones.find((z) => z.id === zone.id) ?? null, nicheTower: layout.nicheTower ?? null, nicheStalls: layout.nicheStalls ?? [] },
+      setFullJump: (value) => world.setFullJump(value),
+      openClimbPanel: (data, callbacks) => openClimbPanel(dom.screens, data, callbacks, { texts }),
       requestProposals: async (input, options) => (await zoneProposals?.requestProposals?.(zone.id, input, options)) ?? { ok: false, reason: 'failed', canGuide: false, canOwn: true },
       checkGoal: async (goalRef) => (await zoneFlow.checkGoal?.(zone.id, goalRef)) ?? { ok: false, reason: 'failed' },
       setScreenOpen: (open) => world.setScreenOpen(open),
+      // Torre de la zona 2 (007, T073, contrato E8): escenario, colocar al personaje y el rótulo del botón de acción.
+      stage: {
+        scene: world.scene, loader: world.loader, addFadeable: world.addFadeable,
+        addSolid: (box) => addSolid(world.boxes, box),
+        removeSolid: (box) => removeSolid(world.boxes, box),
+      },
+      placePlayer: (point, options = {}) => {
+        const spot = validPlacement({ ...point, yaw: options.yaw });
+        if (spot) world.placeAt(spot, { yaw: spot.yaw });
+      },
+      setAction: (label) => world.controls.setAction(typeof label === 'string' ? label : null),
+      // Escalada: llaman a los casos de uso y nunca lanzan (si no hay `zoneProposals`, devuelven el fallo de siempre).
+      requestNicheBatch: (deck, options) => safeNiche(() => zoneProposals?.requestNicheBatch?.(deck, options)),
+      nicheBatchAt: (stallId, deckKey, index) => { try { return zoneProposals?.nicheBatchAt?.(stallId, deckKey, index) ?? NICHE_FAILED; } catch { return NICHE_FAILED; } },
+      readNicheBatchGuideAnswer: (deck, raw) => safeNiche(() => zoneProposals?.readNicheBatchGuideAnswer?.(deck, raw)),
+      recommendStall: (input) => safeNiche(() => zoneProposals?.recommendStall?.(input)),
       // Zona 3 (audiencia): si PIX está presentando o hay una tarjeta (el juego espera para hablar) y lo ya aprobado, solo lectura.
       isBusy: () => Boolean(presenting || screen || held),
       approvedExtras: () => (isApproved(zone.id) ? { ...pieceOf(zone.id).extras } : null),
       // Zona 5 (meta): el texto aprobado, y la fuente y el tiempo aprobados (solo lectura).
       approvedText: () => (isApproved(zone.id) ? pieceOf(zone.id).content : null),
       goalContext: () => zoneFlow.goalContext?.(zone.id) ?? null,
-      // Zona 2 (nicho): señales ya recogidas y lecturas de las reglas de la aplicación (sin duplicarlas en el juego).
-      initialSignals: [...(session.world3d.signals ?? [])],
       // Modo guía de las propuestas: pregunta para copiar y lectura de lo pegado (como "Otra" de la zona 1).
-      guideBridge: ({ guide, input }) => ({
+      guideBridge: ({ guide, input, deck = null }) => ({
         async getGuidePrompt() {
           try { return session.ai?.guidePrompt?.(guide.kind, guide.request) ?? { ok: false, reason: 'failed' }; } catch { return { ok: false, reason: 'failed' }; }
         },
         async submitGuideAnswer(_id, rawText) {
+          if (deck) {
+            const batchResult = await safeNiche(() => zoneProposals?.readNicheBatchGuideAnswer?.(deck, rawText));
+            return batchResult.ok ? { ...batchResult, options: batchResult.batch ?? [] } : batchResult;
+          }
           const result = (await zoneProposals?.readProposalsGuideAnswer?.(zone.id, input, rawText)) ?? { ok: false, reason: 'failed' };
           return result.ok ? { ok: true, options: result.items } : result;
         },
       }),
-      recommendSignal: (answer) => zoneFlow.recommendNiche?.(zone.id, answer) ?? null,
-      ladderOf: (signalId, topic) => zoneFlow.nicheLadder?.(zone.id, signalId, topic) ?? null,
-      radarOf: (signalId) => zoneFlow.nicheRadar?.(zone.id, signalId) ?? null,
     });
   }
 
@@ -364,7 +409,9 @@ export function startZoneView({
   }
   for (const name of [WORLD3D_COMMANDS.OPEN_BRIDGE, WORLD3D_COMMANDS.LIGHT_ZONE, WORLD3D_COMMANDS.MARK_RECOMMENDED, WORLD3D_COMMANDS.SET_CHOSEN]) {
     offs.push(events.on(name, (data) => {
-      world.zoneRuntime.applyCommand(name, data); refreshHud();
+      // Zona 2: lo guardado es el choiceId "<puesto>/<sub>/<micro>" (A8); se enciende el puesto.
+      const shown = name === WORLD3D_COMMANDS.SET_CHOSEN && data?.zoneId === 'niche' && typeof data.optionId === 'string' ? { ...data, optionId: data.optionId.split('/')[0] } : data;
+      world.zoneRuntime.applyCommand(name, shown); refreshHud();
       if (name === WORLD3D_COMMANDS.SET_CHOSEN || name === WORLD3D_COMMANDS.LIGHT_ZONE) zoneGames.command(name, data);
     }));
   }
@@ -549,7 +596,7 @@ export function startZoneView({
    * Aprobar es solo el botón de la tarjeta: devuelve `{ choice, edits }` y la aplicación vuelve a armar la pieza (A4).
    */
   let approvalOpening = false;
-  async function openApprovalCard(zoneId, choice) {
+  async function openApprovalCard(zoneId, choice, options = {}) {
     if (!isPlayed(zoneId) || screen || approvalOpening || !choice || typeof choice.type !== 'string') return;
     approvalOpening = true;
     try {
@@ -565,7 +612,11 @@ export function startZoneView({
       const confirm = choice.type === 'current';
       world.setScreenOpen(true);
       world.hud.say('');
-      screen = openStructuredApproval({
+      // Zona 2: la tarjeta "Iza tu bandera" (se dibuja desde `extras`); "Probar otro camino" devuelve al jugador a la cima.
+      const isFlag = zoneId === 'niche' && (choice.type === 'climb' || choice.type === 'own');
+      let retry = false;
+      const openCard = isFlag ? openFlagCard : openStructuredApproval;
+      screen = openCard({
         container: dom.screens,
         title: zoneContent[zoneId]?.title ?? pieceNames[zoneId] ?? zoneId,
         texts,
@@ -576,6 +627,7 @@ export function startZoneView({
         changing: isApproved(zoneId),
         dependents: dependentsOf(zoneId),
         callbacks: {
+          onRetry() { retry = true; },
           async onApprove(payload) {
             const changing = isApproved(zoneId) && payload.choice.type !== 'current';
             let result = changing ? await zoneFlow.changeZoneChoice(zoneId, payload) : await zoneFlow.approveZoneChoice(zoneId, payload);
@@ -591,9 +643,10 @@ export function startZoneView({
             screen = null;
             voice.stop();
             world.setScreenOpen(false);
+            if (retry) { try { options.onRetry?.(); } catch { /* el juego falló: el mundo sigue */ } }
             if (sayChosenAfterClose) {
               sayChosenAfterClose = false;
-              const key = `${zoneId}.chosen`;
+              const key = zoneId === 'niche' && Object.hasOwn(pixLines, 'niche.climb.approved') ? 'niche.climb.approved' : `${zoneId}.chosen`;
               if (Object.hasOwn(pixLines, key)) pixSay(key, { keep: true });
             }
           },

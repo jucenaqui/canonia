@@ -10,7 +10,9 @@
 
 import { THREE } from './three.js';
 import { placeModel } from './assets.js';
-import { zoneAt, nearestObject, actionLabel, focusLine, solidBox, ringRadius } from './zone-math.js';
+import { buildStall, buildModelSign, buildHologram, MODEL_STALL } from './stall-model.js';
+import { stallVariantFromSearch, applyStallVariant } from './stall-variant.js';
+import { zoneAt, annexAt, nearestObject, actionLabel, focusLine, solidBox, ringRadius } from './zone-math.js';
 
 const GOLD = 0xd9b25a;
 const CYAN = 0x19c6e6;
@@ -19,7 +21,7 @@ const GREY = 0x9aa3c2;
 const VIOLET = 0x7b5cff;
 
 /** Giro que lleva el frente de cada modelo hacia +z. Se ajusta al ver cada modelo (como en decor.js). */
-const FRONT = { maquina: -Math.PI / 2, terminal: 0 }; // maquina: su pantalla mira a +x en el modelo (revisado en pantalla); terminal: es redonda
+const FRONT = { maquina: -Math.PI / 2, terminal: 0, puesto: -Math.PI / 2 }; // puesto: su mostrador mira a +x en el modelo; maquina: su pantalla mira a +x en el modelo (revisado en pantalla); terminal: es redonda
 
 const glow = (color, intensity = 1.2) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, metalness: 0.3, roughness: 0.35 });
 
@@ -81,6 +83,7 @@ function starMesh() {
 export function createZoneRuntime({ scene, loader, layout, boxes, controls, world, content, texts, addFadeable = () => {}, callbacks = {} }) {
   const root = new THREE.Group();
   scene.add(root);
+  const stallVariant = stallVariantFromSearch(typeof location === 'undefined' ? '' : location.search);
   const mats = { off: glow(GREY, 0.25), on: glow(CYAN, 1.4), chosen: glow(GOLD, 1.6) };
 
   /** @type {{ zoneId: string, spec: object, top: number, holder: THREE.Group, ring: THREE.Mesh, star: THREE.Mesh, state: string, placeholder: THREE.Object3D | null }[]} */
@@ -112,6 +115,7 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
 
   /** Nombre del cartel: el que declara el objeto (zonas con juego propio) o el de la zona 1. */
   function nameOf(zoneId, spec) {
+    if (typeof spec.label === 'string') return spec.label; // letrero corto (los puestos de la zona 2); el nombre oficial lo dice PIX al acercarse
     if (typeof spec.name === 'string') return spec.name;
     const zone = content[zoneId];
     if (spec.kind === 'option') return zone?.options?.find((o) => o.id === spec.id)?.name;
@@ -121,22 +125,24 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
   }
 
   /** Crea un objeto de la zona (007: los declara el contenido y, en el juego, también las propuestas). */
-  function createObject(zoneId, spec) {
+  function createObject(zoneId, rawSpec) {
+    const spec = applyStallVariant(rawSpec, stallVariant); // ?puesto=codigo|modelo (solo cambia los puestos de nicho)
     const zone = zoneRects.get(zoneId);
     if (!zone) return null;
     if (typeof spec.name !== 'string' && !content[zoneId]) return null; // sin nombre ni contenido de zona: no se coloca
     const entry = { x: zone.x, z: zone.z + zone.d / 2 };
     const holder = new THREE.Group();
     holder.position.set(spec.x, zone.top, spec.z);
-    // De cara a la entrada de la zona, donde llega el personaje.
-    holder.rotation.y = Math.atan2(entry.x - spec.x, entry.z - spec.z);
+    // De cara a la entrada de la zona, donde llega el personaje, o a `faceTo` si el contenido lo declara (p. ej. el centro de un arco).
+    const faceTo = spec.faceTo ?? entry;
+    holder.rotation.y = Math.atan2(faceTo.x - spec.x, faceTo.z - spec.z);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(ringRadius(spec), 0.05, 8, 48), mats.off);
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.03;
     if (!spec.decor) holder.add(ring); // `decor: true`: solo adorno (luces, torres): sin aro, sin cartel y sin foco
     // Reserva: se retira cuando el modelo carga (si no carga, se queda la forma).
-    const placeholder = shapeOf(spec);
+    const placeholder = spec.kind === 'stall' ? buildStall({ color: spec.color, label: spec.label ?? spec.name, icon: spec.icon }) : shapeOf(spec);
     holder.add(placeholder);
-    if (!spec.decor) {
+    if (!spec.decor && spec.kind !== 'stall') { // los puestos llevan su propio letrero (código y modelo)
       const label = labelSprite(nameOf(zoneId, spec) ?? '', { width: spec.kind === 'option' ? 2.8 : 2.4 });
       label.position.y = spec.height + 0.7;
       holder.add(label);
@@ -216,6 +222,15 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
     if (typeof object.spec.tint === 'number') tintModel(model, object.spec.tint); // color propio (p. ej. cada persona de la plaza)
     if (object.placeholder) { object.holder.remove(object.placeholder); object.placeholder = null; }
     object.holder.add(model);
+    if (object.spec.kind === 'stall') { // el modelo trae el panel vacío: se le pone el letrero del puesto, un poco por delante
+      const sign = buildModelSign({ color: object.spec.color, label: object.spec.label ?? object.spec.name, icon: object.spec.icon });
+      sign.position.set(0, MODEL_STALL.signY, MODEL_STALL.signFront); // medido sobre el modelo cargado (el frente ya mira a +z)
+      object.holder.add(sign);
+      const holo = buildHologram({ color: object.spec.color, icon: object.spec.icon });
+      holo.position.set(0, MODEL_STALL.holoY, 0);
+      object.holder.add(holo);
+      object.holo = holo.userData.spin;
+    }
     addFadeable(model);
   }
 
@@ -238,8 +253,8 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
       const object = createObject(zoneId, spec);
       if (!object) continue;
       added.push(spec.id);
-      if (spec.model) {
-        loader.load(spec.model)
+      if (object.spec.model) { // el del objeto ya con la variante (puesto nuevo), no el del contenido
+        loader.load(object.spec.model)
           .then((gltf) => { if (gltf && objects.includes(object) && object.placeholder) attachModel(object, gltf); })
           .catch(() => {});
       }
@@ -327,8 +342,10 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
   let lastTime = 0;
   function update(time, body, actionPressed) {
     const zone = zoneAt(layout.zones, body.x, body.z);
-    if ((zone?.id ?? null) !== inZone) {
-      inZone = zone?.id ?? null;
+    // Un anexo (la torre de la zona 2, 007) cuenta como su zona: pasar de la plataforma a la torre y volver no es entrar otra vez.
+    const countedZone = zone?.id ?? annexAt(layout.zoneAnnexes, body.x, body.z)?.zoneId ?? null;
+    if (countedZone !== inZone) {
+      inZone = countedZone;
       if (inZone) callbacks.onZoneEntered?.(inZone);
     }
     if (paused || !zone || body.y < zone.top - 0.6) setFocus(null);
@@ -338,6 +355,7 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
     for (const object of objects) {
       const near = object === focused;
       object.ring.scale.setScalar(near ? 1 + Math.sin(time * 5) * 0.05 : 1);
+      if (object.holo) object.holo.rotation.y = time * 0.7; // holograma del puesto: gira despacio
       if (object.star.visible) { object.star.rotation.y = time * 1.6; object.star.position.y = object.spec.height + 1.5 + Math.sin(time * 2) * 0.08; }
     }
     // Guía: se ve solo si hay una zona en curso y el jugador está fuera de ella; se apaga con un fundido al entrar.

@@ -236,22 +236,6 @@ const INPUT_LABELS = {
 };
 
 const ZONE_ITEM_TASKS = {
-  nichePaths: {
-    task: 'Propón de 2 a 4 caminos de nicho distintos entre sí. Cada camino baja de lo general a lo específico: nicho principal, subnicho y micro nicho.',
-    shape: {
-      mainNiche: 'nicho principal, de 1 a 4 palabras (máximo 40 caracteres)',
-      subNiche: 'subnicho, más específico (máximo 60 caracteres)',
-      microNiche: 'micro nicho, aún más específico (máximo 80 caracteres)',
-      publicLabel: 'etiqueta pública de 2 a 4 palabras (máximo 30 caracteres)',
-      advantage: 'una ventaja, en lenguaje simple (máximo 200 caracteres)',
-      risk: 'un riesgo, en lenguaje simple (máximo 200 caracteres)',
-      recommended: true,
-    },
-    rules: [
-      '- Exactamente uno de los caminos debe tener "recommended": true; los demás, false.',
-      '- Los caminos deben ser coherentes con la fuente de ingreso aprobada y con las señales de interés, si las hay.',
-    ],
-  },
   personas: {
     task: 'Propón de 4 a 6 personas distintas que podrían formar la audiencia de este nicho. Algunas encajan bien con el nicho y la fuente de ingreso y otras no tanto: eso se dice en "fit" y "fitReason".',
     shape: {
@@ -294,18 +278,76 @@ const ZONE_ITEM_TASKS = {
   },
 };
 
+/** Escalada (D80): datos propios de cada tipo; todo texto va marcado como dato. */
+function climbData(request) {
+  const input = request.input ?? {};
+  const lines = [];
+  const income = request.pieces?.incomeSource;
+  if (income) lines.push(`Fuente de ingreso aprobada: ${asData(income)}`);
+  if (request.kind === 'stallRecommend') {
+    lines.push(`Respuesta de la persona: ${asData(input.answer ?? '')}`);
+    const visited = (input.visited ?? []).map(asData);
+    if (visited.length > 0) lines.push(`Puestos que ya visitó: ${visited.join(', ')}`);
+    lines.push(`Identificadores válidos (stallId): ${(input.stallIds ?? []).map(asData).join(', ')}`);
+  } else {
+    lines.push(`Nicho principal: ${asData(input.mainNiche ?? '')}`);
+    if (input.level === 'micro') lines.push(`Subnicho: ${asData(input.subNiche ?? '')}`);
+    const exclude = (input.exclude ?? []).slice(0, 20).map(asData);
+    if (exclude.length > 0) {
+      lines.push('Opciones que ya vio o escribió y no debes repetir:');
+      for (const text of exclude) lines.push(`- ${text}`);
+    }
+  }
+  return ['<datos>', ...lines, '</datos>'].join('\n');
+}
+
 function zoneItemsData(request) {
+  if (request.kind === 'nicheBatch' || request.kind === 'stallRecommend') return climbData(request);
   const lines = [];
   const pieces = Object.entries(request.pieces ?? {});
   if (pieces.length > 0) {
     lines.push('Decisiones que la persona ya aprobó:');
     for (const [id, content] of pieces) lines.push(`- ${PIECE_LABELS[id] ?? asData(id)}: ${asData(content)}`);
   }
-  const signals = request.signals ?? [];
-  if (signals.length > 0) lines.push(`Nichos que le llamaron la atención: ${signals.map(asData).join(', ')}`);
   for (const [key, value] of Object.entries(request.input ?? {})) lines.push(`${INPUT_LABELS[key] ?? asData(key)}: ${asData(value)}`);
   return lines.length === 0 ? '' : ['<datos>', ...lines, '</datos>'].join('\n');
 }
+
+/** Tareas de la escalada: dependen de la petición (nivel y cantidad). */
+const CLIMB_TASKS = {
+  nicheBatch(request) {
+    const micro = request.input?.level === 'micro';
+    const count = Number.isInteger(request.input?.count) ? request.input.count : 3;
+    const groups = Math.max(1, Math.ceil(count / 3));
+    return {
+      task: micro
+        ? `Propón ${count} micro nichos distintos para el subnicho indicado. Cada uno baja más en detalle que el subnicho: un tipo de contenido o de público muy concreto.`
+        : `Propón ${count} subnichos distintos para el nicho principal indicado. Cada uno es más concreto que el nicho principal.`,
+      shape: {
+        name: micro ? 'micro nicho (de 3 a 120 caracteres)' : 'subnicho (de 3 a 80 caracteres)',
+        competition: 'high, medium o low: tu orientación sobre cuánta gente hace lo mismo',
+        advantage: 'una ventaja, en lenguaje simple (de 3 a 140 caracteres)',
+        risk: 'un riesgo, en lenguaje simple (de 3 a 140 caracteres)',
+        ...(micro ? { publicLabel: 'etiqueta pública de 2 a 4 palabras (máximo 40 caracteres)' } : {}),
+        recommended: true,
+      },
+      rules: [
+        '- Las opciones deben ser realmente distintas entre sí y de las que aparecen en la lista de opciones ya vistas.',
+        `- Deben ser más concretas que ${micro ? 'el subnicho' : 'el nicho principal'} y coherentes con la fuente de ingreso aprobada.`,
+        '- No des consejo médico, financiero ni legal profesional; no inventes títulos ni datos de personas reales.',
+        `- Deja una sola opción recomendada ("recommended": true) por cada grupo de tres (${groups} en total); las demás, false.`,
+        '- "competition" es tu orientación, no un dato medido. No pidas ni escribas cifras de seguidores ni de dinero.',
+      ],
+    };
+  },
+  stallRecommend() {
+    return {
+      task: 'Elige UN puesto de la lista de identificadores válidos que encaje con la respuesta de la persona y explica por qué en una frase.',
+      shape: { stallId: 'uno de los identificadores válidos, copiado exacto', reason: 'por qué encaja, en una frase (de 3 a 160 caracteres)' },
+      rules: ['- Devuelve exactamente un elemento. No cambies el identificador.'],
+    };
+  },
+};
 
 const SAFE_CONTENT = '- No propongas nada inapropiado, peligroso o dañino; todo debe ser apto para todo público.';
 
@@ -315,7 +357,7 @@ const SAFE_CONTENT = '- No propongas nada inapropiado, peligroso o dañino; todo
  * @param {{ forGuide?: boolean }} [options]
  */
 export function buildZoneItemsPrompt(request, { forGuide = false } = {}) {
-  const spec = ZONE_ITEM_TASKS[request.kind];
+  const spec = ZONE_ITEM_TASKS[request.kind] ?? CLIMB_TASKS[request.kind]?.(request);
   if (!spec) throw new Error(`Tipo de propuesta desconocido: ${request.kind}`);
   return [
     ...zoneIntro(forGuide),

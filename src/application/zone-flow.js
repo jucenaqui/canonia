@@ -31,7 +31,7 @@
 // cambios). No usan `options`, `criteria`, `sheetFields` ni `recommendation`. Traen, además:
 // @property {'catalog'|'played'} [zoneKind]
 // @property {string} [rules]             Id de sus reglas en `application/zones/` ('niche', 'audience', 'time', 'goal').
-// @property {'nichePaths'|'personas'|'goals'|null} [proposalKind]  Qué pide a la IA (null: zona sin propuestas).
+// @property {'nicheBatch'|'personas'|'goals'|null} [proposalKind]  Qué pide a la IA (null: zona sin propuestas).
 // @property {object} [rulesData]         Datos fijos para las reglas, copiados del contenido por main.js (A2).
 //                                        `rulesData.niches: [{ id, name }]` son las señales oficiales (D71).
 // @property {string[]} [proposalPieces]  Piezas aprobadas que alimentan las propuestas (si falta: las dependencias).
@@ -75,8 +75,8 @@ import { validateContent, PIECE_ORIGIN, PIECE_STATUS } from '../domain/piece.js'
 import { AI_MODES, AI_REASONS } from './ports.js';
 import { WORLD3D_EVENTS, WORLD3D_COMMANDS } from './events.js';
 import { validateExtras } from './gate-flow.js';
-import { ZONE_RULES, rulesOf, nicheList } from './zones/index.js';
-import { isPlayedZone, currentProposals, zoneContext } from './zone-proposals.js';
+import { ZONE_RULES, rulesOf } from './zones/index.js';
+import { isPlayedZone, currentProposals, currentClimb, zoneContext } from './zone-proposals.js';
 
 const LEVEL_POINTS = Object.freeze({ low: 0, medium: 1, high: 2 });
 const LEVEL_WORDS = Object.freeze({ low: 'baja', medium: 'media', high: 'alta' });
@@ -240,6 +240,8 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true, 
   function playedState(zone, gate) {
     const { piece, text, optionId } = currentOf(zone, gate);
     const saved = currentProposals(session, zone, gate);
+    // Escalada (zona 2): las tandas las pide el juego al llegar a cada piso; aquí solo dónde se quedó (E2).
+    const climbBlock = zone.rules === 'niche' ? currentClimb(session, zone, gate) : null;
     return {
       zoneId: zone.zoneId,
       zoneKind: 'played',
@@ -251,7 +253,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true, 
       mode: session.aiMode,
       proposalKind: zone.proposalKind ?? null,
       proposals: saved ? { kind: saved.kind, items: saved.items.map((item) => ({ ...item })), fromCache: true } : null,
-      signals: [...session.world3d.signals],
+      ...(zone.rules === 'niche' ? { climb: climbBlock ? { current: climbBlock.current, ownMain: climbBlock.ownMain ?? null } : null } : {}),
     };
   }
 
@@ -585,29 +587,6 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true, 
       return { ...result, explanationFailed: explained.reason ?? AI_REASONS.FAILED, ...(switchedToGuide ? { switchedToGuide: true } : {}) };
     },
 
-    /**
-     * El jugador recogió una señal de nicho (signalCollected, D71). La anota como contexto de las
-     * propuestas; no suma chispas y NO aprueba nada.
-     * @returns {Promise<{ ok: true, signals: string[], duplicate: boolean } | { ok: false, reason: 'unknownSignal' }>}
-     */
-    async collectSignal(signalId) {
-      const known = new Set();
-      for (const zone of Object.values(zoneContent)) {
-        for (const niche of nicheList(zone.rulesData)) known.add(niche.id);
-      }
-      if (typeof signalId !== 'string' || !known.has(signalId)) return { ok: false, reason: 'unknownSignal' };
-      const list = session.world3d.signals;
-      if (list.includes(signalId)) return { ok: true, signals: [...list], duplicate: true };
-      list.push(signalId);
-      await session.saveNow();
-      return { ok: true, signals: [...list], duplicate: false };
-    },
-
-    /** Lecturas puras de la zona del nicho para la vista (no guardan ni aprueban). */
-    recommendNiche(zoneId, answer) { return nicheRead(zoneId, 'recommend', answer); },
-    nicheLadder(zoneId, signalId, topic) { return nicheRead(zoneId, 'ladder', signalId, topic); },
-    nicheRadar(zoneId, signalId) { return nicheRead(zoneId, 'reading', signalId); },
-
     /** Zona de la meta: fuente de ingreso y tiempo aprobados, para la vista. No guarda ni aprueba. */
     goalContext(zoneId) { return nicheRead(zoneId, 'context'); },
 
@@ -786,7 +765,6 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true, 
       events.on(WORLD3D_EVENTS.OPTION_INSPECTED, safe(({ zoneId, optionId }) => flow.inspectOption(zoneId, optionId))),
       events.on(WORLD3D_EVENTS.MINIGAME_FINISHED, safe(({ zoneId, optionId, lessonId, trustDelta }) => flow.recordMinigame(zoneId, optionId, { lessonId, trustDelta }))),
       events.on(WORLD3D_EVENTS.RECOMMENDATION_ASKED, safe(({ zoneId, answers }) => flow.recommendOption(zoneId, answers))),
-      events.on(WORLD3D_EVENTS.SIGNAL_COLLECTED, safe(({ signalId }) => flow.collectSignal(signalId))),
     );
   }
 

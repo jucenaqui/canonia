@@ -13,7 +13,6 @@
 //     pieces,               // { [pieceId]: { content, extras, status } } de las OTRAS piezas aprobadas del mundo
 //     proposals,            // elementos vigentes de la zona, con su id p1…, o [] (basedOn al día)
 //     input,                // lo del juego con lo que se pidieron las propuestas vigentes, o {}
-//     signals,              // ids de los nichos oficiales recogidos
 //   }
 //
 //   prepare(ctx, choice, edits?) → { ok: true, draft: { content, extras, origin, warnings, editable } }
@@ -25,12 +24,10 @@
 //   refineProposals?(ctx, items, input) → items   (filtra o completa lo que llegó de la IA; A10)
 //   fallbackItems?(ctx, input) → items            (respaldo del contenido cuando no hay IA)
 
-import { NICHE_RULES, nicheList } from './niche-rules.js';
+import { NICHE_RULES } from './niche-rules.js';
 import { AUDIENCE_RULES } from './audience-rules.js';
 import { TIME_RULES } from './time-rules.js';
 import { GOAL_RULES } from './goal-rules.js';
-
-export { nicheList };
 
 /** Reglas por id de las cuatro zonas con juego propio. */
 export const ZONE_RULES = Object.freeze({ niche: NICHE_RULES, audience: AUDIENCE_RULES, time: TIME_RULES, goal: GOAL_RULES });

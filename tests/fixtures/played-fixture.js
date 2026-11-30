@@ -15,7 +15,7 @@ export const NICHE_ZONE = {
   zoneId: 'niche',
   zoneKind: 'played',
   rules: 'niche',
-  proposalKind: 'nichePaths',
+  proposalKind: 'personas', // genérico: el flujo se prueba con reglas de mentira; la escalada real tiene su propio tipo (nicheBatch)
   question: '¿En qué nicho se va a mover?',
   instruction: 'Propón caminos de nicho.',
   nextZoneId: 'audience',

@@ -78,17 +78,36 @@ export const PIX_LINES = Object.freeze({
   'sponsorships-offer.end': 'Listo. Esto te llevas: las marcas pagan por audiencia y por encaje, no toda oferta conviene, y una publicación pagada siempre se marca como publicidad. Recuerda que es un ejemplo, no una promesa.',
 
   // --- Zona 2 · Nicho (007, contenido.md sección 8) ---
-  'niche.intro': 'Esta es la zona del nicho. Flotan nueve señales, una por tema. Recoge las que te llamen la atención y lánzalas al radar. No son chispas: solo me cuentan qué te interesa. Luego, en el yunque, lo hacemos más concreto.',
-  'niche.focus.radar': 'Este es el radar. Las luces muestran cuánto interés hay por el tema, y las torres, cuánta competencia. Es una orientación general, no un dato medido.',
-  'niche.focus.anvil': 'Este es el yunque. Junta una señal con un tema tuyo y baja tres niveles: nicho principal, subnicho y micro nicho, que es un rincón muy concreto del tema.',
-  'niche.anvilDone': 'Mira cómo bajan las torres. Cuanto más concreto es el tema, suele ser más fácil destacar.',
-  'niche.waiting': 'Estoy armando caminos con tu tema y tu fuente de ingreso. Mientras tanto, un dato: un nicho claro te ayuda a decidir qué publicar y qué no.',
-  'niche.pathsReady': 'Listo, ya aparecieron los caminos. Cada uno tiene su ventaja y su riesgo. El de la estrella es mi recomendación, pero puedes subir al que prefieras.',
   'niche.focus.other': 'Esta terminal es para otro nicho. Si ya tienes el tuyo, escríbelo y partimos de ahí.',
-  'niche.focus.recommend': 'Si no sabes cuál elegir, te ayudo con tu fuente de ingreso y las señales que recogiste. Si aún no tienes ninguna, recoge una primero.',
   'niche.topicUnclear': 'Ese tema no lo entendí bien. ¿Me lo cuentas con otras palabras?',
   'niche.publicLabel': 'Antes de aprobar, mira la etiqueta pública: es la forma corta en que tu influencer contará de qué habla. Puedes cambiarla.',
   'niche.changeWarn': 'Si cambias de nicho, tu audiencia y tu meta quedarán por revisar. No se borra nada.',
+
+  // --- Zona 2 · Escalada de la especialidad (007, T060; contenido.md sección 8, grupos A y B; D77 a D80) ---
+  // Las frases de arriba (señales, radar, yunque) siguen hasta T066. Pendiente de aprobación del dueño (Z2-6).
+  'niche.climb.intro': 'Esta es la zona del nicho. Cada puesto es un tema grande. Acércate al que te llame la atención y sube a su torre. Cuanto más subas, más concreto y más tuyo será el tema.',
+  'niche.climb.stall': 'Si este tema te gusta, pulsa Subir. En la torre no queda nada decidido: puedes bajar y volver a los puestos cuando quieras.',
+  'niche.climb.base': 'Este es el piso del tema grande: mira cuánta gente hay. Enfrente tienes tres subnichos, partes más pequeñas del tema. Salta al que te guste.',
+  'niche.climb.waiting': 'Estoy preparando opciones con tu tema y tu fuente de ingreso. Un dato: un nicho claro te ayuda a decidir qué publicar y qué no.',
+  'niche.climb.edges': 'El color del borde muestra la competencia: rojo es mucha, amarillo, media, y verde, poca. Es una orientación general, no un dato medido.',
+  'niche.climb.sub': 'Subiste a un subnicho: aquí hay menos gente. Enfrente tienes micro nichos, rincones muy concretos del tema. Salta al que más te guste.',
+  'niche.climb.micro': 'Estás en un micro nicho. Aquí suele ser más fácil destacar, aunque el público es más pequeño. Arriba te espera la cima.',
+  'niche.climb.summit': 'Llegaste a la cima. Desde aquí se ve tu especialidad completa. Si te convence, iza tu bandera. Si no, déjate caer y prueba otro camino.',
+  'niche.climb.options': '¿Ninguna te convence? Pide otras opciones, vuelve a las anteriores o escribe la tuya.',
+  'niche.climb.allSeen': 'Ya viste todas las opciones que preparé para este piso. Puedes repasarlas o escribir la tuya.',
+  'niche.climb.own': 'Esta plataforma es tu idea. Su competencia no está medida: piénsala con calma antes de decidir.',
+  'niche.climb.down': 'Bajaste un piso. Desde aquí puedes probar otro camino.',
+  'niche.climb.recommend': 'Te ayudo a elegir un puesto con tu fuente de ingreso y los temas que ya miraste. Solo te pregunto una cosa.',
+  'niche.climb.approved': '¡Bandera arriba! Tu especialidad quedó aprobada y ya se abrió el puente a la zona de audiencia.',
+  'niche.stall.tech': 'Inteligencia artificial y tecnología: mucho interés, y todavía quedan rincones poco cubiertos.',
+  'niche.stall.lifestyle': 'Lifestyle: un tema muy amplio, con mucho público y muchísimas cuentas. Pide un enfoque claro.',
+  'niche.stall.fashionBeauty': 'Moda y belleza: mucho interés y mucha competencia. Funciona mejor con un estilo o un público muy definidos.',
+  'niche.stall.fitnessWellness': 'Fitness y wellness: mucha demanda y muchas cuentas. Ojo: un influencer virtual no da indicaciones médicas.',
+  'niche.stall.travel': 'Viajes: interés constante y mucha competencia. Un tipo de viaje concreto ayuda a destacar.',
+  'niche.stall.gaming': 'Gaming: una comunidad enorme y muy activa, con mucha competencia. Un juego o un estilo concreto ayuda.',
+  'niche.stall.financeBusiness': 'Finanzas y negocios: interés estable. Ojo: un influencer virtual no puede dar asesoría financiera profesional.',
+  'niche.stall.entertainment': 'Entretenimiento: mucho público y muchísimas cuentas. Un formato propio marca la diferencia.',
+  'niche.stall.artPhoto': 'Arte, fotografía y estética visual: interés estable, con espacio para un estilo propio.',
 
   // --- Zona 3 · Audiencia (007, contenido.md sección 8) ---
   'audience.intro': 'Esta es la plaza de conversaciones. Aquí hay personas que podrían seguir a tu influencer, cada una con un globo que dice lo que busca. Habla con ellas y lleva a tu cápsula a la que quieras ayudar.',
@@ -134,6 +153,7 @@ export const PIX_LINES = Object.freeze({
 /** Claves de las frases que dependen de una zona, un objeto, una opción o un minijuego. */
 export const pixKey = Object.freeze({
   focus: (zoneId, id) => `${zoneId}.focus.${id}`,
+  stall: (zoneId, stallId) => `${zoneId}.stall.${stallId}`, // nota de un puesto de la zona 2 (007)
   sheet: (zoneId, optionId) => `${zoneId}.sheet.${optionId}`,
   entry: (lessonId, example) => `${lessonId}.entry.${example}`,
   end: (lessonId) => `${lessonId}.end`,

@@ -9,7 +9,7 @@ import { buildOptionsPrompt, buildOtherSheetPrompt, buildRecommendReasonPrompt, 
 import { ANSWER_PROBLEMS, extractJson, listProblem, validateOptions, validateOtherSheet, validateRecommendReason, validateZoneItems } from './validate.js';
 
 /** Tipos de propuesta de las zonas con juego propio (007): una sola fuente, `GUIDE_KINDS`. */
-const ZONE_ITEM_KINDS = [GUIDE_KINDS.NICHE_PATHS, GUIDE_KINDS.PERSONAS, GUIDE_KINDS.GOALS];
+const ZONE_ITEM_KINDS = [GUIDE_KINDS.NICHE_BATCH, GUIDE_KINDS.PERSONAS, GUIDE_KINDS.GOALS];
 
 /**
  * @param {'options'|'review'|'otherSheet'|'recommendReason'} kind
@@ -34,7 +34,7 @@ export const MAX_PASTED = 20000;
 /**
  * Un rechazo es `{ ok: false, reason: 'badAnswer', detail }`; `detail` (`ANSWER_PROBLEMS`) dice si no
  * había un bloque legible, si faltaban campos o si venían pocas opciones.
- * @param {'options'|'review'|'otherSheet'|'recommendReason'|'nichePaths'|'personas'|'goals'} kind
+ * @param {'options'|'review'|'otherSheet'|'recommendReason'|'nicheBatch'|'personas'|'goals'} kind
  * @param {object} request La misma petición con la que se armó la pregunta.
  * @param {unknown} rawText Lo que pegó el jugador.
  */
@@ -59,8 +59,9 @@ export function readGuideAnswer(kind, request, rawTextIn) {
       extrasWanted: request.extrasWanted ?? [],
       fixedChoices: request.fixedChoices ?? null,
     };
-    const result = isZone ? validateZoneItems(kind, value) : validateOptions(value, rules);
-    return result.ok ? result : bad(listProblem(kind, value, rules));
+    const zoneRules = { request, mode: 'guide' };
+    const result = isZone ? validateZoneItems(kind, value, zoneRules) : validateOptions(value, rules);
+    return result.ok ? result : bad(listProblem(kind, value, isZone ? zoneRules : rules));
   } catch {
     return bad();
   }

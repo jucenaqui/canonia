@@ -3,7 +3,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NICHE_ZONE } from '../../src/content/world-1/zone-niche.js';
+import {
+  NICHE_ZONE, NICHE_STALLS, NICHE_FALLBACK_ANGLES, NICHE_LEVEL_TEXTS, NICHE_COMPETITORS, NICHE_COMPETITION_STYLE,
+} from '../../src/content/world-1/zone-niche.js';
 import { AUDIENCE_ZONE } from '../../src/content/world-1/zone-audience.js';
 import { TIME_ZONE } from '../../src/content/world-1/zone-time.js';
 import { GOAL_ZONE, GOAL_INDICATORS, GOAL_TRAPS, GOAL_EXAMPLES, GOAL_FALLBACKS, OWN_SOURCE } from '../../src/content/world-1/zone-goal.js';
@@ -19,7 +21,6 @@ const OFFICIAL_NICHES = [
   'Inteligencia artificial y tecnología', 'Lifestyle', 'Moda y belleza', 'Fitness y wellness', 'Viajes', 'Gaming',
   'Finanzas y negocios', 'Entretenimiento', 'Arte, fotografía y estética visual',
 ];
-const LEVELS = ['low', 'medium', 'high'];
 const SOURCES = [...INCOME_ZONE.options.map((o) => o.id), OWN_SOURCE];
 const FLOORS = [2, 5, 10];
 
@@ -35,31 +36,122 @@ function strings(value, out = []) {
 
 // --- Zona 2 · nicho ---
 
-test('los nueve nichos oficiales de F01 están exactos y en orden, con lecturas en tres niveles', () => {
-  const { signals } = NICHE_ZONE.rulesData;
-  assert.deepEqual(signals.map((s) => s.name), OFFICIAL_NICHES);
-  assert.equal(new Set(signals.map((s) => s.id)).size, 9);
-  for (const s of signals) {
-    assert.ok(LEVELS.includes(s.interest), `${s.id}: interés`);
-    assert.ok(LEVELS.includes(s.competition), `${s.id}: competencia`);
+// --- Zona 2 · escalada de la especialidad (D77 a D80, contenido.md sección 2) ---
+
+const SHORT_NAMES = ['IA y tecnología', 'Lifestyle', 'Moda y belleza', 'Fitness y wellness', 'Viajes', 'Gaming', 'Finanzas y negocios', 'Entretenimiento', 'Arte y fotografía'];
+const STALL_LEVELS = {
+  tech: ['high', 'medium'], lifestyle: ['high', 'high'], fashionBeauty: ['high', 'high'], fitnessWellness: ['high', 'high'], travel: ['medium', 'high'],
+  gaming: ['high', 'high'], financeBusiness: ['medium', 'medium'], entertainment: ['high', 'high'], artPhoto: ['medium', 'medium'],
+};
+
+test('escalada: nueve puestos con el nombre oficial exacto, el nombre corto del letrero y sus lecturas', () => {
+  assert.equal(NICHE_STALLS.length, 9);
+  assert.deepEqual(NICHE_STALLS.map((s) => s.name), OFFICIAL_NICHES);
+  assert.deepEqual(NICHE_STALLS.map((s) => s.short), SHORT_NAMES);
+  assert.equal(new Set(NICHE_STALLS.map((s) => s.id)).size, 9);
+  assert.equal(new Set(NICHE_STALLS.map((s) => s.color)).size, 9, 'cada letrero tiene su color');
+  for (const s of NICHE_STALLS) {
+    assert.deepEqual([s.interest, s.competition], STALL_LEVELS[s.id], `${s.id}: lecturas`);
+    assert.ok(s.icon, `${s.id}: ícono del letrero`);
+    assert.ok(s.short.length <= 20, `${s.id}: el nombre corto cabe en el letrero`);
   }
-  // Ningún tema amplio tiene competencia baja: lo bajo aparece al bajar en el yunque.
-  assert.ok(signals.every((s) => s.competition !== 'low'));
+  assert.ok(NICHE_STALLS.every((s) => s.competition !== 'low'), 'ningún tema amplio tiene competencia baja');
 });
 
-test('cada señal trae su escalera de ejemplo, sus cuatro temas y su nota del radar; las torres bajan en cada paso', () => {
-  const { signals, ladders, ladderHeights } = NICHE_ZONE.rulesData;
-  const { topics, radarNotes } = NICHE_ZONE.screen;
-  assert.ok(ladderHeights.main > ladderHeights.sub && ladderHeights.sub > ladderHeights.micro && ladderHeights.micro > 0);
-  for (const s of signals) {
-    const ladder = ladders[s.id];
-    assert.equal(ladder.main, s.name, `${s.id}: el nivel principal es el nicho oficial`);
-    assert.ok(ladder.sub && ladder.micro, `${s.id}: faltan niveles`);
-    assert.ok(ladder.publicLabel.length >= 2 && ladder.publicLabel.length <= 40, `${s.id}: etiqueta pública`);
-    assert.equal(topics[s.id].length, 4, `${s.id}: temas`);
-    assert.ok(radarNotes[s.id], `${s.id}: nota del radar`);
+test('escalada: las etiquetas de nivel, los rótulos y la leyenda fija del puesto', () => {
+  const { levelLabels, interestLabel, competitionLabel, radarLegend } = NICHE_ZONE.screen;
+  assert.deepEqual(levelLabels, { low: 'Bajo', medium: 'Medio', high: 'Alto' });
+  assert.equal(interestLabel, 'Interés');
+  assert.equal(competitionLabel, 'Competencia');
+  assert.equal(radarLegend, 'Orientación general, no es un dato medido.');
+});
+
+test('escalada: once objetos, nueve puestos en el orden de la tabla 2.1 con su nombre oficial al acercarse, "Otro" y "Recomiéndame"', () => {
+  const objects = WORLD_1_LAYOUT.nicheStalls;
+  assert.equal(objects.length, 11);
+  assert.deepEqual(objects.filter((o) => o.kind === 'stall').map((o) => o.stallId), NICHE_STALLS.map((s) => s.id));
+  assert.equal(objects.filter((o) => o.kind === 'other').length, 1);
+  assert.equal(objects.filter((o) => o.kind === 'recommend').length, 1);
+  for (const o of objects.filter((x) => x.kind === 'stall')) {
+    const stall = NICHE_STALLS.find((s) => s.id === o.stallId);
+    assert.equal(o.name, stall.name, `${o.id}: el nombre oficial se ve al acercarse`);
+    assert.equal(o.label, stall.short, `${o.id}: el nombre corto es el del letrero`);
+    assert.equal(o.action, 'Subir');
+    assert.equal(o.choosable, true, `${o.id}: se enciende al aprobar (setChosen)`);
+    assert.equal(o.id, stall.id, 'el id del objeto es el del puesto (setChosen recibe el stallId)');
   }
-  assert.deepEqual(Object.keys(ladders).sort(), signals.map((s) => s.id).sort());
+});
+
+test('escalada: seis subnichos de respaldo por puesto en dos tandas de tres, sin repetirse, y nueve ángulos en tres tandas', () => {
+  for (const s of NICHE_STALLS) {
+    assert.equal(s.fallbackSubs.length, 2, `${s.id}: dos tandas`);
+    assert.ok(s.fallbackSubs.every((batch) => batch.length === 3), `${s.id}: tandas de tres`);
+    const all = s.fallbackSubs.flat();
+    assert.equal(new Set(all.map((n) => n.toLowerCase())).size, 6, `${s.id}: seis distintos`);
+    assert.ok(all.every((n) => n.length >= 3 && n.length <= 80));
+  }
+  assert.equal(NICHE_FALLBACK_ANGLES.length, 3);
+  assert.ok(NICHE_FALLBACK_ANGLES.every((batch) => batch.length === 3));
+  assert.equal(new Set(NICHE_FALLBACK_ANGLES.flat()).size, 9, 'nueve ángulos distintos');
+  assert.deepEqual([...NICHE_FALLBACK_ANGLES[0]], ['para empezar de cero', 'en pocos minutos al día', 'desde casa']);
+  assert.deepEqual([...NICHE_FALLBACK_ANGLES[2]], ['con poco presupuesto', 'en compañía', 'paso a paso']);
+  // "Otro" no tiene subnichos de respaldo (E14): no es uno de los nueve puestos.
+  assert.equal(NICHE_STALLS.find((s) => s.id === 'other'), undefined);
+});
+
+test('escalada: ventaja y riesgo tipo por nivel, con los cinco casos', () => {
+  assert.deepEqual(Object.keys(NICHE_LEVEL_TEXTS).sort(), ['high', 'low', 'medium', 'unknownMicro', 'unknownOwn']);
+  assert.equal(NICHE_LEVEL_TEXTS.high.advantage, 'Es un tema que mucha gente reconoce.');
+  assert.equal(NICHE_LEVEL_TEXTS.high.risk, 'Hay muchas cuentas parecidas.');
+  assert.equal(NICHE_LEVEL_TEXTS.low.risk, 'El público es más pequeño.');
+  assert.equal(NICHE_LEVEL_TEXTS.unknownOwn.advantage, 'Es tu idea: suena a ti.');
+  assert.match(NICHE_LEVEL_TEXTS.unknownMicro.risk, /compruébala antes de decidir/);
+  for (const v of Object.values(NICHE_LEVEL_TEXTS)) assert.ok(v.advantage.length <= 140 && v.risk.length <= 140);
+});
+
+test('escalada: competidores por nivel de la tabla (6 y 3, 4 y 2, sin y 1, 3 y 0) y colores de borde', () => {
+  assert.deepEqual({ ...NICHE_COMPETITORS.base }, { high: 6, medium: 4, low: 0, unknown: 3 });
+  assert.deepEqual({ ...NICHE_COMPETITORS.tier }, { high: 3, medium: 2, low: 1, unknown: 0 });
+  assert.equal(NICHE_COMPETITION_STYLE.high.color, 0xd9534f);
+  assert.equal(NICHE_COMPETITION_STYLE.medium.color, 0xd9b25a);
+  assert.equal(NICHE_COMPETITION_STYLE.low.color, 0x2f9e68);
+  assert.equal(NICHE_COMPETITION_STYLE.unknown.color, 0x7b5cff);
+  assert.deepEqual(['high', 'medium', 'low', 'unknown'].map((k) => NICHE_COMPETITION_STYLE[k].label), ['Competencia alta', 'Competencia media', 'Competencia baja', 'Competencia sin medir']);
+  assert.ok(6 + 3 * 3 + 3 * 3 <= 24, 'como mucho 24 a la vez');
+});
+
+test('escalada: la aplicación recibe los puestos en rulesData y el tipo de propuesta es nicheBatch', () => {
+  const content = WORLD_1_ZONE_CONTENT.niche;
+  assert.equal(content.proposalKind, 'nicheBatch');
+  assert.equal(content.rulesData.stalls.length, 9);
+  assert.deepEqual(content.rulesData.stalls.map((s) => s.id), NICHE_STALLS.map((s) => s.id));
+  for (const s of content.rulesData.stalls) {
+    assert.deepEqual(Object.keys(s).sort(), ['competition', 'fallbackSubs', 'id', 'interest', 'name', 'short']);
+  }
+  assert.deepEqual(content.rulesData.fallback.microAngles, NICHE_FALLBACK_ANGLES.map((b) => [...b]));
+  assert.deepEqual(Object.keys(content.rulesData.fallback.levelTexts).sort(), Object.keys(NICHE_LEVEL_TEXTS).sort());
+  assert.deepEqual(content.rulesData.niches.map((n) => n.id), NICHE_STALLS.map((s) => s.id));
+});
+
+test('escalada: los textos de pantalla de la torre no prometen nada y llevan los rótulos del contenido', () => {
+  const climb = NICHE_ZONE.screen.climb;
+  const texts = strings(climb);
+  assert.ok(texts.length > 30);
+  for (const text of texts) assert.doesNotMatch(text, PROMISE, text);
+  assert.equal(NICHE_ZONE.screen.recommend.question, 'Para recomendarte bien me falta un dato: ¿qué pesa más para ti al empezar?');
+  assert.equal(climb.recommendFooter, 'Es una recomendación, no una decisión: puedes elegir cualquier otro puesto.');
+  assert.equal(climb.bar.more, 'Ver otras opciones');
+  assert.equal(climb.bar.previous, 'Anteriores');
+  assert.equal(climb.bar.own, 'Escribir la mía');
+  assert.equal(climb.actions.climb, 'Subir');
+  assert.equal(climb.actions.down, 'Bajar un piso');
+  assert.equal(climb.actions.flag, 'Izar mi bandera');
+  assert.equal(climb.actions.portal, 'Volver a los puestos');
+  assert.equal(climb.own.tag, 'Tu idea');
+  assert.equal(climb.own.tooShort, 'Escribe al menos 3 letras');
+  assert.equal(climb.waiting, 'Preparando opciones…');
+  assert.equal(climb.status.base, 'Piso 1 · {name} · {count} competidores');
+  assert.equal(climb.card.title, 'Iza tu bandera');
 });
 
 // --- Zona 3 · audiencia ---
@@ -175,7 +267,7 @@ test('las cuatro zonas están registradas como "played", con su siguiente zona y
     if (nextZoneId !== 'plaza') assert.ok(WORLD_1_LAYOUT.bridges.some((b) => b.to === nextZoneId && b.opensAfter === id), `puente de ${id}`);
   }
   assert.deepEqual([WORLD_1_ZONE_CONTENT.niche.rules, WORLD_1_ZONE_CONTENT.audience.rules, WORLD_1_ZONE_CONTENT.timeAvailable.rules, WORLD_1_ZONE_CONTENT.goal90Days.rules], ['niche', 'audience', 'time', 'goal']);
-  assert.deepEqual([WORLD_1_ZONE_CONTENT.niche.proposalKind, WORLD_1_ZONE_CONTENT.audience.proposalKind, WORLD_1_ZONE_CONTENT.timeAvailable.proposalKind, WORLD_1_ZONE_CONTENT.goal90Days.proposalKind], ['nichePaths', 'personas', null, 'goals']);
+  assert.deepEqual([WORLD_1_ZONE_CONTENT.niche.proposalKind, WORLD_1_ZONE_CONTENT.audience.proposalKind, WORLD_1_ZONE_CONTENT.timeAvailable.proposalKind, WORLD_1_ZONE_CONTENT.goal90Days.proposalKind], ['nicheBatch', 'personas', null, 'goals']);
 });
 
 test('la zona 1 sigue siendo de catálogo y el contenido de la meta lleva el id y el nombre de las cinco fuentes', () => {
@@ -187,7 +279,7 @@ test('la zona 1 sigue siendo de catálogo y el contenido de la meta lleva el id 
 test('los datos de las reglas llegan a la aplicación como copia: cambiarlos no toca el contenido', () => {
   const copy = WORLD_1_ZONE_CONTENT.niche.rulesData;
   assert.notEqual(copy, NICHE_ZONE.rulesData);
-  assert.deepEqual(copy.signals.map((s) => s.id), NICHE_ZONE.rulesData.signals.map((s) => s.id));
+  assert.deepEqual(copy.stalls.map((s) => s.id), NICHE_STALLS.map((s) => s.id));
 });
 
 // --- Sin promesas ---
@@ -206,8 +298,6 @@ test('ningún texto fijo de las zonas 2 a 5 promete resultados ni habla de diner
 // --- Frases de PIX ---
 
 const NEW_KEYS = [
-  'niche.intro', 'niche.focus.radar', 'niche.focus.anvil', 'niche.anvilDone', 'niche.waiting', 'niche.pathsReady',
-  'niche.focus.other', 'niche.focus.recommend', 'niche.topicUnclear', 'niche.publicLabel', 'niche.changeWarn',
   'audience.intro', 'audience.waiting', 'audience.litNote', 'audience.focus.capsule', 'audience.noPrimary', 'audience.mismatch', 'audience.focus.other',
   'timeAvailable.intro', 'timeAvailable.focus.balance', 'timeAvailable.balanceResult', 'timeAvailable.balanceZero',
   'timeAvailable.floor.2', 'timeAvailable.floor.5', 'timeAvailable.floor.10', 'timeAvailable.focus.other', 'timeAvailable.changeWarn',
@@ -216,10 +306,12 @@ const NEW_KEYS = [
   'world.proposalsFailed', 'world.bossAnnounce',
 ];
 
-test('están las 40 frases nuevas de PIX con sus claves exactas, y la ya grabada se reutiliza', () => {
-  assert.equal(NEW_KEYS.length, 40);
+test('están las 29 frases nuevas de PIX con sus claves exactas, y la ya grabada se reutiliza', () => {
+  assert.equal(NEW_KEYS.length, 29);
   for (const key of NEW_KEYS) assert.ok(PIX_LINES[key], `falta ${key}`);
-  const played = Object.keys(PIX_LINES).filter((k) => /^(niche|audience|timeAvailable|goal90Days)\./.test(k) || /^world\.(proposalsFailed|bossAnnounce)$/.test(k));
+  // Las 23 de la escalada (niche.climb.* y niche.stall.*, T060) las comprueba su propia prueba en pix-voice.test.js.
+  const played = Object.keys(PIX_LINES).filter((k) => /^(niche|audience|timeAvailable|goal90Days)\./.test(k) || /^world\.(proposalsFailed|bossAnnounce)$/.test(k))
+    .filter((k) => !/^niche\./.test(k)); // las de la zona 2 son de la escalada y las comprueba pix-voice.test.js
   assert.deepEqual([...played].sort(), [...NEW_KEYS].sort(), 'hay claves de más');
   assert.ok(PIX_LINES['incomeSource.recommended'], 'incomeSource.recommended ya existía y se reutiliza');
 });
@@ -240,7 +332,7 @@ test('las frases nuevas son cortas, sin cifras, sin promesas y con clave apta co
 });
 
 test('cada objeto con voz de las zonas 2 a 5 tiene su frase de acercarse, y las demás zonas piden frases que existen', () => {
-  const focusIds = { niche: ['radar', 'anvil', 'other', 'recommend'], audience: ['capsule', 'other'], timeAvailable: ['balance', 'other'], goal90Days: ['detector', 'own'] };
+  const focusIds = { audience: ['capsule', 'other'], timeAvailable: ['balance', 'other'], goal90Days: ['detector', 'own'] };
   for (const [zoneId, ids] of Object.entries(focusIds)) {
     for (const id of ids) {
       assert.ok(WORLD_1_LAYOUT.zoneObjects[zoneId].some((o) => o.id === id), `${zoneId}: falta el objeto ${id}`);
@@ -250,8 +342,8 @@ test('cada objeto con voz de las zonas 2 a 5 tiene su frase de acercarse, y las 
   }
 });
 
-test('las señales llegan a la aplicación como rulesData.niches y la meta declara las piezas que la alimentan', () => {
-  assert.deepEqual(WORLD_1_ZONE_CONTENT.niche.rulesData.niches, OFFICIAL_NICHES.map((name, i) => ({ id: NICHE_ZONE.rulesData.signals[i].id, name })));
+test('los puestos llegan a la aplicación como rulesData.niches y la meta declara las piezas que la alimentan', () => {
+  assert.deepEqual(WORLD_1_ZONE_CONTENT.niche.rulesData.niches, OFFICIAL_NICHES.map((name, i) => ({ id: NICHE_STALLS[i].id, name })));
   assert.deepEqual(WORLD_1_ZONE_CONTENT.goal90Days.proposalPieces, ['incomeSource', 'niche', 'audience', 'timeAvailable']);
 });
 

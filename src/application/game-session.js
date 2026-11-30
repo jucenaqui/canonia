@@ -57,12 +57,12 @@ export const INITIAL_TRUST = 60;
  * `zonesPresented`: zonas cuya presentación de PIX ya se vio (D62); si falta o viene mal, vacío.
  * `sparksCollected`: ids de las chispas ya recogidas (T037, no reaparecen); lectura tolerante.
  * `tipsUnlocked` guarda un id por consejo (`tip-<índice>`); su longitud es cuántos hay desbloqueados.
- * `signals`: ids de los nichos oficiales recogidos (007, D71); `zoneProposals`: propuestas de la IA ya
- * recibidas por zona, con lo que las originó (`basedOn`). Los dos se leen sin lanzar (007, A12).
+ * `zoneProposals`: propuestas de la IA ya
+ * recibidas por zona, con lo que las originó (`basedOn`). Se lee sin lanzar (007, A12).
  * Nada de esto aprueba ni cambia piezas.
  */
 function newWorld3dState() {
-  return { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], signals: [], zoneProposals: {}, trust: INITIAL_TRUST };
+  return { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, trust: INITIAL_TRUST };
 }
 
 /** Valida y copia el estado del mundo 3D guardado. Lanza si la forma no es válida. */
@@ -75,9 +75,9 @@ function readWorld3dState(saved) {
   if (typeof trust !== 'number' || trust < 0 || trust > 100) throw new Error('Confianza inválida');
   const zonesPresented = isIdList(saved.zonesPresented) ? [...new Set(saved.zonesPresented)] : [];
   const sparksCollected = isIdList(saved.sparksCollected) ? [...new Set(saved.sparksCollected)] : [];
-  const signals = isIdList(saved.signals) ? [...new Set(saved.signals)] : [];
+  // Las `signals` de partidas guardadas con el juego viejo se ignoran (D80).
   const zoneProposals = readProposalsState(saved.zoneProposals);
-  return { sparks, tipsUnlocked: [...tipsUnlocked], minigamesDone: [...minigamesDone], zonesPresented, sparksCollected, signals, zoneProposals, trust };
+  return { sparks, tipsUnlocked: [...tipsUnlocked], minigamesDone: [...minigamesDone], zonesPresented, sparksCollected, zoneProposals, trust };
 }
 
 /**

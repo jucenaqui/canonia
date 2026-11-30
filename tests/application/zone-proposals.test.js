@@ -37,7 +37,7 @@ test('pide caminos a la IA, les pone ids p1, p2 y los guarda con su basedOn, sin
   assert.deepEqual(result.items.map((i) => i.id), result.items.map((_, i) => `p${i + 1}`));
   assert.equal(calls.length, 1);
   assert.deepEqual(session.world3d.zoneProposals.niche.basedOn, { pieces: { incomeSource: 'UGC AI para marcas' }, input: { theme: 'cenas rápidas' } });
-  assert.equal(session.world3d.zoneProposals.niche.kind, 'nichePaths');
+  assert.equal(session.world3d.zoneProposals.niche.kind, 'personas');
   const shown = commandsNamed(commands, WORLD3D_COMMANDS.SHOW_PROPOSALS);
   assert.equal(shown.length, 1);
   assert.deepEqual(shown[0], { zoneId: 'niche', items: result.items, fromCache: false });
@@ -52,18 +52,16 @@ test('los ids de las propuestas los pone la aplicación, nunca la IA (ajuste A6)
   assert.deepEqual(result.items.map((i) => i.id), ['p1', 'p2']);
 });
 
-test('la petición lleva piezas aprobadas, nombres de señales (no ids) y la entrada como datos, y nunca más', async () => {
+test('la petición lleva piezas aprobadas y la entrada como datos, y nunca más', async () => {
   const { ai, calls } = spyAi();
-  const { proposals, session, zoneFlow } = setupPlayed({ ai });
+  const { proposals, session } = setupPlayed({ ai });
   approveDirect(session, ['incomeSource']);
   session.world3d.sparks = 99;
-  await zoneFlow.collectSignal('cooking');
   await proposals.requestProposals('niche', { theme: 'cenas', ignorado: 5, largo: 'x'.repeat(900) });
   const request = calls[0].args[0];
-  assert.deepEqual(Object.keys(request).sort(), ['input', 'instruction', 'kind', 'pieces', 'signals', 'worldId']);
-  assert.equal(request.kind, 'nichePaths');
+  assert.deepEqual(Object.keys(request).filter((k) => k !== 'signals').sort(), ['input', 'instruction', 'kind', 'pieces', 'worldId']); // `signals` es del juego viejo (T065)
+  assert.equal(request.kind, 'personas');
   assert.equal(request.worldId, 'world-1');
-  assert.deepEqual(request.signals, ['Cocina']);
   assert.deepEqual(request.pieces, { incomeSource: 'UGC AI para marcas' });
   assert.equal(request.input.theme, 'cenas');
   assert.equal(request.input.ignorado, undefined);
@@ -174,8 +172,8 @@ test('si la IA directa no está disponible, la partida pasa al modo guía y devu
   assert.equal(result.ok, false);
   assert.equal(result.switchedToGuide, true);
   assert.equal(session.aiMode, AI_MODES.GUIDE);
-  assert.equal(result.guide.kind, 'nichePaths');
-  assert.equal(result.guide.request.kind, 'nichePaths');
+  assert.equal(result.guide.kind, 'personas');
+  assert.equal(result.guide.request.kind, 'personas');
   assert.equal(result.canGuide, true);
   assert.equal(result.canOwn, true);
   assert.equal(commandsNamed(commands, WORLD3D_COMMANDS.PROPOSALS_FAILED).length, 1);
@@ -225,20 +223,27 @@ test('en modo guía devuelve la pregunta para copiar, sin llamar a la IA directa
   const result = await proposals.requestProposals('niche', {});
   assert.equal(calls.length, 0);
   assert.equal(result.ok, false);
-  assert.equal(result.guide.kind, 'nichePaths');
+  assert.equal(result.guide.kind, 'personas');
   assert.equal(result.canGuide, true);
   const prompt = ai.guidePrompt(result.guide.kind, result.guide.request);
   assert.equal(prompt.ok, true);
 });
 
+const PASTED_ITEMS = [
+  { name: 'Mamá ocupada', balloon: 'Me falta tiempo.', fit: true, fitReason: 'Quiere recetas cortas.' },
+  { name: 'Viajero curioso', balloon: 'Quiero comer local.', fit: false, fitReason: 'Su interés es otro.' },
+  { name: 'Estudiante de cocina', balloon: 'Quiero cocinar rápido.', fit: true, fitReason: 'Encaja con el tiempo disponible.' },
+  { name: 'Oficinista con prisa', balloon: 'No tengo tiempo de cocinar.', fit: true, fitReason: 'Busca ideas simples.' },
+];
+
 test('la respuesta pegada se valida, se guarda y se muestra como las demás', async () => {
   const { ai } = spyAi(createDemoAiAdapter({ mode: AI_MODES.GUIDE }));
   const { proposals, session, commands } = setupPlayed({ ai });
-  const pasted = `Claro:\n${FENCE}json\n${JSON.stringify(PATH_ITEMS)}\n${FENCE}`;
+  const pasted = `Claro:\n${FENCE}json\n${JSON.stringify(PASTED_ITEMS)}\n${FENCE}`;
   const result = await proposals.readProposalsGuideAnswer('niche', {}, pasted);
   assert.equal(result.ok, true);
-  assert.deepEqual(result.items.map((i) => i.id), ['p1', 'p2']);
-  assert.equal(session.world3d.zoneProposals.niche.items.length, 2);
+  assert.deepEqual(result.items.map((i) => i.id), ['p1', 'p2', 'p3', 'p4']);
+  assert.equal(session.world3d.zoneProposals.niche.items.length, 4);
   assert.equal(commandsNamed(commands, WORLD3D_COMMANDS.SHOW_PROPOSALS).length, 1);
   assert.equal(statusOf(session, 'niche'), 'pending');
 });
@@ -246,7 +251,7 @@ test('la respuesta pegada se valida, se guarda y se muestra como las demás', as
 test('una respuesta pegada inválida o con promesas se descarta sin mostrarse ni guardarse', async () => {
   const { ai } = spyAi(createDemoAiAdapter({ mode: AI_MODES.GUIDE }));
   const { proposals, session, commands } = setupPlayed({ ai });
-  const promise = PATH_ITEMS.map((item) => ({ ...item, advantage: 'Vas a ganar mucho.' }));
+  const promise = PASTED_ITEMS.map((item) => ({ ...item, fitReason: 'Vas a ganar mucho.' }));
   for (const raw of ['', 'hola', '[]', '{"a":1}', JSON.stringify(promise), null, undefined, 'x'.repeat(30000)]) {
     const result = await proposals.readProposalsGuideAnswer('niche', {}, raw);
     assert.equal(result.ok, false);

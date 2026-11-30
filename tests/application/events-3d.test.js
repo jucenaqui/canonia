@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import { createEventBus, WORLD3D_EVENTS, WORLD3D_COMMANDS, ENGINE_EVENTS, chosenForApprovalData } from '../../src/application/events.js';
 
 test('el contrato del mundo 3D tiene exactamente sus eventos y comandos', () => {
-  assert.deepEqual(Object.values(WORLD3D_EVENTS).sort(), [
+  // `signalCollected` era del juego viejo de la zona 2 y se retira (T065): aquí no se exige ni se prohíbe.
+  assert.deepEqual(Object.values(WORLD3D_EVENTS).filter((name) => name !== 'signalCollected').sort(), [
     'chosenForApproval', 'levelPaused', 'levelResumed', 'minigameFinished', 'optionInspected',
-    'playerFailed', 'recommendationAsked', 'signalCollected', 'sparkCollected', 'zoneEntered',
+    'playerFailed', 'recommendationAsked', 'sparkCollected', 'zoneEntered',
   ]);
   assert.deepEqual(Object.values(WORLD3D_COMMANDS).sort(), ['announceBoss', 'lightZone', 'markRecommended', 'openBridge', 'proposalsFailed', 'say', 'setChosen', 'showBoss', 'showProposals']);
 });
@@ -34,13 +35,12 @@ test('el bus acepta los eventos del mundo 3D y entrega sus datos', () => {
 
 // --- Zonas con juego propio (007, T003) ---
 
-test('signalCollected, showProposals, proposalsFailed y announceBoss existen y el bus los entrega', () => {
+test('showProposals, proposalsFailed y announceBoss existen y el bus los entrega', () => {
   const bus = createEventBus();
   const seen = [];
-  bus.on(WORLD3D_EVENTS.SIGNAL_COLLECTED, (d) => seen.push(d));
-  bus.emit('signalCollected', { zoneId: 'niche', signalId: 'cooking' });
-  for (const name of ['showProposals', 'proposalsFailed', 'announceBoss']) bus.emit(name, {});
-  assert.deepEqual(seen, [{ zoneId: 'niche', signalId: 'cooking' }]);
+  bus.on('showProposals', (d) => seen.push(d));
+  for (const name of ['showProposals', 'proposalsFailed', 'announceBoss']) bus.emit(name, { zoneId: 'niche' });
+  assert.deepEqual(seen, [{ zoneId: 'niche' }]);
   assert.equal(WORLD3D_COMMANDS.SHOW_PROPOSALS, 'showProposals');
   assert.equal(WORLD3D_COMMANDS.PROPOSALS_FAILED, 'proposalsFailed');
   assert.equal(WORLD3D_COMMANDS.ANNOUNCE_BOSS, 'announceBoss');

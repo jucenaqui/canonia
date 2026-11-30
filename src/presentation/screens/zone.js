@@ -9,6 +9,7 @@
 
 import { h, button, screen, replace } from './dom.js';
 import { createGuidePanel } from './guide.js';
+import { NICHE_CLIMB_TEXT, NICHE_COMPETITION_STYLE, NICHE_STALLS } from '../../content/world-1/zone-niche.js';
 
 /**
  * @typedef {object} ZoneCallbacks
@@ -444,6 +445,166 @@ export function openStructuredApproval({ container, title, texts, draft, choice,
       h('div', { class: 'row actions' }, [
         button(confirm ? st.confirm : texts.buttons.approve, approve, 'primary'),
         button(t.keepExploring, close),
+      ]),
+    ];
+    if (state.busy) parts.push(h('p', { class: 'thinking', attrs: { role: 'status' }, text: t.working }));
+    if (state.message) parts.push(h('p', { class: 'error', attrs: { role: 'alert' }, text: state.message }));
+    replace(body, ...parts);
+    if (state.busy) for (const control of body.querySelectorAll('button, input')) control.disabled = true;
+  }
+
+  render();
+  return { root, close };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tarjeta "Iza tu bandera" de la escalada (007, T063; D77 a D80). Misma regla que la tarjeta estructurada:
+// no llama a la aplicación; "Aprobar" entrega `{ choice, edits }` y la aplicación vuelve a armar la pieza (A4).
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Segmentos llenos de la barra de competencia (de 3). `unknown` no llena ninguno: se lee "sin medir". */
+export const COMPETITION_SEGMENTS = Object.freeze({ low: 1, medium: 2, high: 3, unknown: 0 });
+
+/**
+ * Modelo de la tarjeta: tres niveles con su competencia, ventaja, riesgo, etiqueta y aviso de "sin medir".
+ * Pura: usa el borrador (`extras`, lo que la aplicación guardaría), no las opciones guardadas (FR-020d).
+ * @param {{ content?: string, extras?: Record<string, string>, warnings?: (string | { id?: string })[] }} draft
+ */
+export function flagCardModel(draft, text = NICHE_CLIMB_TEXT, stalls = NICHE_STALLS) {
+  const x = draft.extras ?? {};
+  const known = (level) => (level in COMPETITION_SEGMENTS ? level : 'unknown');
+  const stall = stalls.find((s) => s.id === x.stallId) ?? null;
+  const mainLevel = known(x.mainCompetition ?? stall?.competition ?? 'unknown');
+  const level = (key, name, competition) => ({
+    key,
+    label: text.card.labels[key],
+    name: String(name ?? ''),
+    competition: known(competition),
+    competitionLabel: NICHE_COMPETITION_STYLE[known(competition)].label,
+    segments: COMPETITION_SEGMENTS[known(competition)],
+  });
+  const levels = [
+    level('mainNiche', x.mainNiche, mainLevel),
+    level('subNiche', x.subNiche, x.subCompetition),
+    level('microNiche', x.microNiche, x.microCompetition),
+  ].filter((l) => l.name.trim() !== '');
+  const unmeasured = (draft.warnings ?? []).some((w) => (typeof w === 'string' ? w : w?.id) === 'unmeasured');
+  return {
+    levels,
+    advantage: String(x.pathAdvantage ?? ''),
+    risk: String(x.pathRisk ?? ''),
+    publicLabel: String(x.publicLabel ?? ''),
+    unmeasured,
+  };
+}
+
+/** Revisa la etiqueta pública editada (2 a 40). Vacía devuelve ok con valor vacío: no se envía cambio. */
+export function checkPublicLabel(raw, text = NICHE_CLIMB_TEXT) {
+  const value = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  if (value === '') return { ok: true, value: '' };
+  if (value.length < text.other.labelMin) return { ok: false, reason: 'labelTooShort', value };
+  return { ok: true, value: value.slice(0, text.other.labelMax) };
+}
+
+/** Barra de competencia: tres segmentos y su rótulo escrito (no depende solo del color). */
+function competitionBar(level) {
+  const segs = [0, 1, 2].map((i) => h('span', { class: `comp-seg${i < level.segments ? ' on' : ''}` }));
+  return h('div', { class: `comp-bar comp-${level.competition}`, attrs: { role: 'img', 'aria-label': level.competitionLabel } }, [
+    h('span', { class: 'comp-segs' }, segs),
+    h('span', { class: 'comp-text', text: level.competitionLabel }),
+  ]);
+}
+
+/**
+ * @param {object} options
+ * @param {HTMLElement} options.container Capa de pantallas.
+ * @param {object} options.texts Textos comunes (content/es.js).
+ * @param {{ content?: string, extras?: Record<string, string>, origin?: string, warnings?: (string | { id?: string })[], editable?: string[] }} options.draft Borrador de `prepareApproval`.
+ * @param {object} options.choice La elección que se aprobará (ZoneChoice).
+ * @param {boolean} [options.changing]
+ * @param {string[]} [options.dependents]
+ * @param {{ onApprove?: (result: { choice: object, edits?: Record<string, string> }) => (void | { ok: boolean, reason?: string } | Promise<void | { ok: boolean, reason?: string }>), onRetry?: () => void, onClose?: () => void }} options.callbacks
+ *   `onRetry`: "Probar otro camino" (cierra sin aprobar y devuelve al jugador a la cima).
+ * @param {object} [options.climbText] Por defecto NICHE_CLIMB_TEXT.
+ */
+export function openFlagCard({ container, texts, draft, choice, changing = false, dependents = [], callbacks, climbText = NICHE_CLIMB_TEXT }) {
+  const c = climbText.card;
+  const t = texts.zone;
+  const model = flagCardModel(draft, climbText);
+  const editable = (draft.editable ?? ['publicLabel']).includes('publicLabel');
+  const state = { busy: false, message: '', label: model.publicLabel };
+
+  const body = h('div', { class: 'zone-body flag-card' });
+  const root = screen(c.title, [
+    h('header', { class: 'gate-header' }, [
+      h('p', { class: 'eyebrow', text: t.eyebrow }),
+      h('h2', { text: c.title }),
+    ]),
+    body,
+  ], 'gate-screen zone-screen flag-screen');
+  container.append(root);
+
+  function close() {
+    if (!root.isConnected) return;
+    root.remove();
+    callbacks.onClose?.();
+  }
+
+  function retry() {
+    if (!root.isConnected) return;
+    root.remove();
+    callbacks.onRetry?.();
+    callbacks.onClose?.();
+  }
+
+  async function approve() {
+    const checked = checkPublicLabel(state.label, climbText);
+    if (editable && !checked.ok) { state.message = c.labelTooShort; render(); return; }
+    state.busy = true; state.message = ''; render();
+    let result;
+    try {
+      const edits = {};
+      if (editable && checked.value && checked.value !== model.publicLabel) edits.publicLabel = checked.value; // solo lo que cambió
+      result = await callbacks.onApprove?.(Object.keys(edits).length ? { choice, edits } : { choice });
+    } catch { result = { ok: false, reason: 'failed' }; }
+    state.busy = false;
+    if (!root.isConnected) return;
+    if (result && result.ok === false) {
+      state.message = texts.validation[result.reason] ?? texts.aiErrors[result.reason] ?? texts.aiErrors.failed;
+      render();
+      return;
+    }
+    close();
+  }
+
+  function levelRow(level) {
+    return h('div', { class: 'flag-level' }, [
+      h('span', { class: 'label', text: level.label }),
+      h('strong', { class: 'card-title', text: level.name }), // texto de la IA o del jugador: plano
+      competitionBar(level),
+    ]);
+  }
+
+  function render() {
+    const parts = [
+      h('div', { class: 'approve-card flag-levels' }, model.levels.map(levelRow)),
+      model.advantage ? h('div', { class: 'sheet-row' }, [h('dt', { text: c.labels.advantage }), h('dd', { class: 'pros', text: model.advantage })]) : null,
+      model.risk ? h('div', { class: 'sheet-row' }, [h('dt', { text: c.labels.risk }), h('dd', { class: 'risks', text: model.risk })]) : null,
+      editable ? h('label', { class: 'field' }, [
+        h('span', { class: 'label', text: c.labels.publicLabel }),
+        h('input', {
+          type: 'text', value: state.label, maxLength: climbText.other.labelMax,
+          on: { input: (e) => { state.label = e.target.value; } },
+        }),
+        h('span', { class: 'hint', text: c.publicLabelHelp }),
+      ]) : null,
+      model.unmeasured ? h('p', { class: 'warning', attrs: { role: 'note' }, text: c.unmeasured }) : null,
+      changing ? h('p', { class: 'warning', text: t.changeWarning }) : null,
+      changing && dependents.length ? h('p', { class: 'hint' }, [h('strong', { text: `${t.changeDependents} ` }), dependents.join(', ')]) : null,
+      h('p', { class: 'hint', text: c.footer }),
+      h('div', { class: 'row actions' }, [
+        button(c.approve, approve, 'primary'),
+        button(c.retry, retry),
       ]),
     ];
     if (state.busy) parts.push(h('p', { class: 'thinking', attrs: { role: 'status' }, text: t.working }));

@@ -6,7 +6,7 @@
 
 import { h } from '../../screens/dom.js';
 import { openPersonaSheet, openCapsuleScreen, openOwnPersonaScreen } from '../../screens/persona.js';
-import { openGuideScreen } from '../../screens/anvil.js';
+import { openGuideScreen } from '../../screens/guide-screen.js';
 import { createAudienceLogic, AUDIENCE_DECOR } from './audience-logic.js';
 
 const LIT_COLOR = 0xd9b25a;

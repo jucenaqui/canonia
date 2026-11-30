@@ -141,3 +141,16 @@ test('el comprobador acepta las importaciones permitidas', () => {
   ]);
   assert.deepEqual(violations, []);
 });
+
+test('la escalada (games/climb-*) no importa application ni domain, y sí puede usar el contenido y las matemáticas del mundo', () => {
+  const violations = findViolations([
+    { file: 'presentation/world3d/games/climb-logic.js', source: "import { a } from '../../../application/zone-flow.js';" },
+    { file: 'presentation/world3d/games/climb-game.js', source: "import { b } from '../../../domain/piece.js';" },
+    { file: 'presentation/world3d/games/climb-game.js', source: "import { c } from '../../../application/zone-proposals.js';" },
+  ]);
+  assert.equal(violations.length, 3);
+  assert.deepEqual(findViolations([
+    { file: 'presentation/world3d/games/climb-logic.js', source: "import { a } from '../../../content/world-1/zone-niche.js';" },
+    { file: 'presentation/world3d/games/climb-game.js', source: "import { b } from './climb-logic.js';\nimport { c } from '../zone-math.js';\nimport * as T from 'three';" },
+  ]), []);
+});

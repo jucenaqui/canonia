@@ -69,7 +69,8 @@ test('un minijuego de una zona u opción desconocida se rechaza sin tocar nada',
   assert.equal((await zoneFlow.recordMinigame('nope', 'ugc', { lessonId: 'x', trustDelta: 5 })).ok, false);
   assert.equal((await zoneFlow.recordMinigame('incomeSource', 'nope', { lessonId: 'x', trustDelta: 5 })).ok, false);
   assert.equal((await zoneFlow.recordMinigame('incomeSource', 'ugc', { lessonId: 'x', trustDelta: Number.NaN })).ok, false);
-  assert.deepEqual(session.world3d, { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], signals: [], zoneProposals: {}, trust: 60 });
+  const { signals, ...world } = session.world3d; // `signals` es del juego viejo y se retira (T065)
+  assert.deepEqual(world, { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, trust: 60 });
 });
 
 // --- Entrar e inspeccionar ---

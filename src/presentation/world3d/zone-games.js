@@ -4,6 +4,8 @@
 // función que apruebe (ajuste A3): fijar una pieza es exclusivo del botón "Aprobar" de screens/zone.js.
 // Este archivo no importa la aplicación ni el dominio.
 
+import { validPlacement } from './zone-math.js';
+
 /**
  * @typedef {object} ZoneGameContext Lo que recibe un juego al arrancar.
  * @property {string} zoneId
@@ -12,16 +14,28 @@
  * @property {object | null} content Contenido de la zona (ZoneContent), solo lectura.
  * @property {{ addObjects: Function, removeObjects: Function, setChosen: Function, markRecommended: Function }} runtime Objetos de la zona.
  * @property {(idOrText: string, options?: object) => void} say PIX dice una frase fija (por clave) o un texto.
- * @property {(choice: object) => void} requestApproval El jugador quiere aprobar: la vista pide el borrador y abre la tarjeta.
- * @property {(signalId: string) => void} reportSignal Se recogió una señal (informa; no aprueba).
+ * @property {(choice: object, options?: { onRetry?: () => void }) => void} requestApproval El jugador quiere aprobar: la vista pide el borrador y abre la tarjeta (`onRetry`: "Probar otro camino" de la bandera).
  * @property {(input: object, options?: { fresh?: boolean }) => Promise<object>} requestProposals Pide propuestas y devuelve el resultado (las pantallas lo usan; el mundo lo actualiza la aplicación con showProposals).
  * @property {(goalRef: object) => Promise<object>} checkGoal Pasa una meta por el detector (puro, no guarda).
  * @property {(open: boolean) => void} setScreenOpen Congela el mundo mientras un panel del juego está abierto.
+ * Solo para la torre de la zona 2 (007, T073, contrato E8):
+ * @property {{ scene: object, loader: object, addFadeable: Function, addSolid: (box: object) => object | null, removeSolid: (box: object) => boolean }} [stage] Escenario: mallas en la escena y cajas de choque en el mundo (las plataformas de la torre no son oclusores ni se desvanecen).
+ * @property {(point: { x: number, y: number, z: number }, options?: { yaw?: number }) => void} [placePlayer] Pone al personaje en un punto (sitio seguro) y mueve la cámara de golpe.
+ * @property {(label: string | null) => void} [setAction] Rótulo del botón de acción mientras el personaje está en el anexo.
+ * @property {(value: boolean) => void} [setFullJump] Salto completo con un toque, solo en la torre (D81); la vista lo apaga fuera del anexo.
+ * @property {{ zone: object | null, nicheTower: object | null, nicheStalls: object[] }} [layout] Lo fijo de la zona 2 (layout.js): zona, torre y puestos.
+ * @property {(data: object, callbacks: object) => ({ root: HTMLElement, update: Function, showBar: Function, showOwn: Function, showOther: Function, showRecommend: Function, showGuide: Function, setRecommendation: Function, close: Function })} [openClimbPanel] Barra de tandas y formularios (screens/climb.js).
+ * @property {(deck: object, options?: { fresh?: boolean }) => Promise<object>} [requestNicheBatch] Escalada: pide una tanda (nunca lanza).
+ * @property {(stallId: string, deckKey: string, index: number) => object} [nicheBatchAt] Escalada: una tanda ya traída.
+ * @property {(deck: object, raw: string) => Promise<object>} [readNicheBatchGuideAnswer] Escalada: lo pegado del modo guía.
+ * @property {(input: { answer: string, visitedStallIds: string[] }) => Promise<object>} [recommendStall] Escalada: recomienda un puesto.
  *
  * @typedef {object} ZoneGame Lo que devuelve un juego.
  * @property {(info: { zoneId: string, id: string, kind: string, spec: object }) => void} [onAction] El jugador pulsó acción junto a un objeto.
  * @property {(zoneId: string) => void} [onEnter] El personaje entró en la zona.
  * @property {(name: string, data: object) => void} [onCommand] Orden de la aplicación al mundo (showProposals, proposalsFailed, announceBoss, setChosen…).
+ * @property {(info: { dt: number, time: number, body: { x: number, y: number, z: number, vy: number, onGround: boolean }, actionPressed: boolean }) => void} [onFrame] Cada cuadro mientras el cuerpo está en el anexo de la zona (la torre).
+ * @property {(body: { x: number, y: number, z: number, vy: number, onGround: boolean }) => ({ x: number, y: number, z: number, yaw?: number } | null)} [onFall] Caída al vacío con el sitio seguro en el anexo: el punto donde ponerlo, o null si no la resuelve (entonces vale la regla de siempre).
  * @property {() => void} [destroy]
  */
 
@@ -32,6 +46,8 @@
  *   start: (zoneId: string, context: ZoneGameContext) => ZoneGame | null,
  *   get: (zoneId: string) => ZoneGame | null,
  *   action: (info: object) => boolean,
+ *   frame: (zoneId: string, info: object) => boolean,
+ *   fall: (zoneId: string, body: object) => { x: number, y: number, z: number, yaw?: number } | null,
  *   enter: (zoneId: string) => void,
  *   command: (name: string, data?: object) => void,
  *   destroy: () => void,
@@ -65,6 +81,18 @@ export function createZoneGames() {
       if (!game?.onAction) return false;
       try { game.onAction(info); } catch { /* un juego que falla no tumba el mundo */ }
       return true;
+    },
+    /** Reparte el cuadro al juego de su zona (solo cuando el cuerpo está en el anexo). Devuelve si lo atendió. */
+    frame(zoneId, info) {
+      const game = running.get(zoneId);
+      if (!game?.onFrame) return false;
+      try { game.onFrame(info); return true; } catch { return false; /* un juego que falla no tumba el mundo */ }
+    },
+    /** Pregunta al juego de la zona dónde poner al personaje tras una caída. Un punto raro o un fallo cuentan como "no resuelta" (null). */
+    fall(zoneId, body) {
+      const game = running.get(zoneId);
+      if (!game?.onFall) return null;
+      try { return validPlacement(game.onFall(body)); } catch { return null; }
     },
     enter(zoneId) {
       try { running.get(zoneId)?.onEnter?.(zoneId); } catch { /* idem */ }

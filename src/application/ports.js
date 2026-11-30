@@ -29,9 +29,14 @@ export const GUIDE_KINDS = Object.freeze({
   OTHER_SHEET: 'otherSheet',
   RECOMMEND_REASON: 'recommendReason',
   // Zonas con juego propio (007): los mismos valores que `request.kind` de `proposeZoneItems`.
-  NICHE_PATHS: 'nichePaths',
+  NICHE_BATCH: 'nicheBatch',
   PERSONAS: 'personas',
   GOALS: 'goals',
+});
+
+/** Tipos de propuesta de zona que NO tienen modo guía (007, E6). */
+export const AI_ITEM_KINDS = Object.freeze({
+  STALL_RECOMMEND: 'stallRecommend',
 });
 
 /** Motivos de error del puerto de guardado. */
@@ -122,11 +127,10 @@ export const SAVED_GAME_VERSION = 1;
 /**
  * Petición de propuestas de una zona con juego propio (007/FR-046). Nunca lleva los bloques de la balanza.
  * @typedef {object} ZoneItemsRequest
- * @property {'nichePaths'|'personas'|'goals'} kind
+ * @property {'nicheBatch'|'stallRecommend'|'personas'|'goals'} kind
  * @property {string} worldId
  * @property {string} instruction
  * @property {Record<string, string>} pieces Solo lo aprobado de las piezas que la zona necesita.
- * @property {string[]} signals Nombres (no ids) de los nichos recogidos.
  * @property {Record<string, string>} input Lo del juego (tema del yunque, respuesta de "Recomiéndame"); siempre dato.
  */
 
@@ -143,8 +147,8 @@ export const SAVED_GAME_VERSION = 1;
  * @property {(request: RecommendReasonRequest, opts?: { signal?: AbortSignal }) => Promise<RecommendReasonResult>} [explainRecommendation] Zonas 3D (006, T022).
  * @property {(request: OtherSheetRequest, opts?: { signal?: AbortSignal }) => Promise<OtherSheetResult>} [explainOther] Zonas 3D (006, T022).
  * @property {(request: ZoneItemsRequest, opts?: { signal?: AbortSignal, fresh?: boolean }) => Promise<{ ok: true, items: object[] } | AiError>} [proposeZoneItems] Zonas 2, 3 y 5 (007).
- * @property {(kind: 'options'|'review'|'otherSheet'|'recommendReason'|'nichePaths'|'personas'|'goals', request: object) => { ok: true, text: string } | { ok: false, reason: 'failed' }} [guidePrompt] Llega con T085.
- * @property {(kind: 'options'|'review'|'otherSheet'|'recommendReason'|'nichePaths'|'personas'|'goals', request: object, rawText: string) => OptionsResult | ReviewResult | OtherSheetResult | RecommendReasonResult} [readGuideAnswer] Llega con T085.
+ * @property {(kind: 'options'|'review'|'otherSheet'|'recommendReason'|'nicheBatch'|'personas'|'goals', request: object) => { ok: true, text: string } | { ok: false, reason: 'failed' }} [guidePrompt] Llega con T085.
+ * @property {(kind: 'options'|'review'|'otherSheet'|'recommendReason'|'nicheBatch'|'personas'|'goals', request: object, rawText: string) => OptionsResult | ReviewResult | OtherSheetResult | RecommendReasonResult} [readGuideAnswer] Llega con T085.
  */
 
 /**

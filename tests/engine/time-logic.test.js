@@ -118,7 +118,7 @@ test('el juego pone los pisos; pisar uno solo pide la tarjeta (no aprueba) y no 
     zoneId: 'timeAvailable', container: null, content: { rulesData: TIME_ZONE.rulesData, screen: TIME_ZONE.screen },
     runtime: { addObjects: (_zone, specs) => added.push(...specs), markRecommended: (_zone, id) => stars.push(id) },
     say: (key) => said.push(key), requestApproval: (choice) => requests.push(choice), setScreenOpen: () => {},
-    requestProposals: forbidden, checkGoal: forbidden, reportSignal: forbidden,
+    requestProposals: forbidden, checkGoal: forbidden,
   });
   assert.deepEqual(added.map((s) => s.id), ['2', '5', '10']);
   game.onAction({ zoneId: 'timeAvailable', id: '5', kind: 'floor', spec: added[1] });

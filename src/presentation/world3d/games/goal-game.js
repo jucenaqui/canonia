@@ -6,7 +6,7 @@
 
 import { h } from '../../screens/dom.js';
 import { openGoalList, openApprovedGoal, openGoalForm, criteriaList } from '../../screens/goal-form.js';
-import { openGuideScreen } from '../../screens/anvil.js';
+import { openGuideScreen } from '../../screens/guide-screen.js';
 import { PIX_LINES } from '../../../content/world-1/pix-lines.js';
 import { createGoalLogic, isGoalDecor } from './goal-logic.js';
 

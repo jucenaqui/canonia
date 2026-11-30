@@ -4,6 +4,7 @@
 
 import { AI_MODES, AI_REASONS } from '../../application/ports.js';
 import { guidePrompt, readGuideAnswer } from './guide.js';
+import { normalizeName } from './validate.js';
 
 /** Banco de ejemplo. Son textos de demostración, no el contenido del Mundo 1 (T067). */
 const BANK = [
@@ -51,17 +52,53 @@ function pickOptions(request) {
   }));
 }
 
+const DEMO_SUBS = ['Para principiantes', 'Con poco presupuesto', 'Para gente con poco tiempo', 'Para familias', 'Para estudiantes', 'Para quien trabaja desde casa', 'Para mayores de 50', 'Para quien vive solo', 'Con ideas de temporada', 'Para quien no tiene experiencia'];
+const DEMO_ANGLES = ['Primeros pasos', 'Errores comunes', 'Rutinas de diez minutos', 'Antes y después de un cambio', 'Preguntas de la audiencia', 'Herramientas sencillas', 'Mitos y verdades', 'Un reto de siete días', 'Casos de personas inventadas'];
+const DEMO_COMPETITION = ['medium', 'low', 'high'];
+
+function trimTo(text, max) {
+  return text.length <= max ? text : text.slice(0, max).replace(/\s+\S*$/, '');
+}
+
+/** Tanda de demostración de la escalada: nombres que no están en `exclude`, con variantes numeradas si se agotan. */
+function demoNicheBatch(request) {
+  const input = request.input ?? {};
+  const micro = input.level === 'micro';
+  const seen = new Set((input.exclude ?? []).map(normalizeName));
+  const count = Math.min(9, Math.max(1, Number.isInteger(input.count) ? input.count : 3));
+  const base = micro ? String(input.subNiche ?? input.mainNiche ?? 'Tema') : String(input.mainNiche ?? 'Tema');
+  const pool = micro ? DEMO_ANGLES.map((angle) => `${base}: ${angle}`) : DEMO_SUBS.map((sub) => `${base} ${sub.charAt(0).toLowerCase()}${sub.slice(1)}`);
+  const items = [];
+  for (let round = 0; items.length < count && round < 20; round += 1) {
+    for (const name of pool) {
+      const candidate = trimTo(round === 0 ? name : `${name} (variante ${round + 1})`, micro ? 120 : 80);
+      const key = normalizeName(candidate);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const index = items.length;
+      items.push({
+        name: candidate,
+        competition: micro ? DEMO_COMPETITION[index % 3] : DEMO_COMPETITION[(index + 1) % 3],
+        advantage: 'Es fácil de mostrar y de entender.',
+        risk: 'Hace falta un estilo propio para destacar.',
+        ...(micro ? { publicLabel: trimTo(base, 40) || 'Mi tema' } : {}),
+        recommended: index % 3 === 0,
+      });
+      if (items.length >= count) break;
+    }
+  }
+  return items;
+}
+
 /** Respuestas de demostración de las zonas con juego propio (007). Textos de ejemplo, sin cifras de dinero. */
 function demoZoneItems(request) {
-  const main = String(request?.signals?.[0] ?? 'Cocina').slice(0, 60);
+  if (request?.kind === 'nicheBatch') return demoNicheBatch(request);
+  if (request?.kind === 'stallRecommend') {
+    const stallId = (request.input?.stallIds ?? [])[0];
+    return typeof stallId === 'string' ? [{ stallId, reason: 'En la demostración, este puesto encaja con lo que contaste.' }] : null;
+  }
   const theme = String(request?.input?.theme ?? '').trim().slice(0, 40);
   switch (request?.kind) {
-    case 'nichePaths':
-      return [
-        { mainNiche: main, subNiche: theme || 'Para principiantes', microNiche: 'Primeros pasos en casa', publicLabel: 'Primeros pasos', advantage: 'Es fácil de mostrar y de entender.', risk: 'Hay mucha gente hablando de lo mismo.', recommended: true },
-        { mainNiche: main, subNiche: 'Con poco presupuesto', microNiche: 'Ideas sencillas de cada semana', publicLabel: 'Ideas sencillas', advantage: 'Da material variado.', risk: 'Hay que cuidar la constancia.', recommended: false },
-        { mainNiche: main, subNiche: 'Para gente con poco tiempo', microNiche: 'Soluciones de diez minutos', publicLabel: 'Diez minutos', advantage: 'Resuelve un problema claro.', risk: 'Cuesta diferenciarse sin un estilo propio.', recommended: false },
-      ];
     case 'personas':
       return [
         { name: 'Lucía', balloon: 'Quiero empezar, pero no sé por dónde.', age: '25 a 34', sex: 'mujer', countries: 'México', interests: 'aprender cosas nuevas', problems: 'poco tiempo', desires: 'resultados simples', spending: 'medio', seeks: 'guías cortas', fit: true, fitReason: 'Busca justo lo que el nicho ofrece.' },

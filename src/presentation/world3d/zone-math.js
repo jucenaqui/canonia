@@ -8,6 +8,63 @@ export function zoneAt(zones, x, z, margin = 0.5) {
   )) ?? null;
 }
 
+// --- Anexos de zona (007, T073; contrato E9): huellas fuera de la plataforma de una zona que cuentan como esa zona ---
+
+/** Anexo (`{ zoneId, x, z, w, d }` del layout) que pisa el punto, o null. Sin anexos, siempre null. */
+export function annexAt(annexes, x, z, margin = 0) {
+  if (!Array.isArray(annexes)) return null;
+  return annexes.find((a) => Math.abs(x - a.x) <= a.w / 2 - margin && Math.abs(z - a.z) <= a.d / 2 - margin) ?? null;
+}
+
+/** Id de la zona que cuenta en un punto: la zona que pisa, o la del anexo que pisa, o null. Volver de un anexo a su zona no cambia de zona. */
+export function zoneIdAt(zones, annexes, x, z) {
+  return zoneAt(zones, x, z)?.id ?? annexAt(annexes, x, z)?.zoneId ?? null;
+}
+
+/** Copia de solo lectura del cuerpo para un juego de zona: lo único que necesita para decidir (posición, velocidad vertical y suelo). */
+export function bodySnapshot(body) {
+  return Object.freeze({ x: body.x, y: body.y, z: body.z, vy: body.vy, onGround: Boolean(body.onGround) });
+}
+
+/** ¿Resuelve el juego de la zona la caída? Sí cuando el último sitio seguro está dentro de un anexo (la torre). */
+export function fallResolvedByGame(annexes, safe) {
+  return Boolean(safe) && annexAt(annexes, safe.x, safe.z) !== null;
+}
+
+/**
+ * Qué cuenta un fallo. Siempre quita chispas (D48, D49), y cuenta para la ayuda (`recordFailure`) salvo un golpe del dron
+ * con el sitio seguro dentro de un anexo (D80). Las caídas dentro de la torre las resuelve el juego antes y no llegan aquí;
+ * una que se escape (red de seguridad) se trata como siempre.
+ */
+export function failurePolicy(annexes, safe, reason) {
+  const inAnnex = fallResolvedByGame(annexes, safe);
+  return { losesSparks: true, countsForAssist: !(inAnnex && reason === 'enemy') };
+}
+
+/** Punto de colocación válido (`x`, `y`, `z` finitos, `yaw` opcional), o null. */
+export function validPlacement(point) {
+  if (!point || typeof point !== 'object') return null;
+  const { x, y, z, yaw } = point;
+  if (![x, y, z].every((v) => Number.isFinite(v))) return null;
+  return Number.isFinite(yaw) ? { x, y, z, yaw } : { x, y, z };
+}
+
+/** Añade una caja de choque a las del mundo (una sola vez). Devuelve la caja, o null si no es una caja. */
+export function addSolid(boxes, box) {
+  const ok = box && ['minX', 'maxX', 'minY', 'maxY', 'minZ', 'maxZ'].every((k) => Number.isFinite(box[k]));
+  if (!ok) return null;
+  if (!boxes.includes(box)) boxes.push(box);
+  return box;
+}
+
+/** Quita una caja de choque de las del mundo. Devuelve si estaba. */
+export function removeSolid(boxes, box) {
+  const i = boxes.indexOf(box);
+  if (i < 0) return false;
+  boxes.splice(i, 1);
+  return true;
+}
+
 /** Radio del aro de luz que rodea a un objeto: lo dibuja zone-runtime y de él sale el alcance. */
 export function ringRadius(object) {
   if (typeof object.reach === 'number' && object.reach > 0) return object.reach; // radio de alcance declarado por el contenido (007)

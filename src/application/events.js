@@ -32,7 +32,6 @@ export const WORLD3D_EVENTS = Object.freeze({
   MINIGAME_FINISHED: 'minigameFinished',       // { zoneId, optionId, lessonId, trustDelta }
   RECOMMENDATION_ASKED: 'recommendationAsked', // { zoneId, answers }
   CHOSEN_FOR_APPROVAL: 'chosenForApproval',    // { zoneId, optionId } | { zoneId, ownText } | { zoneId, choice } (007)
-  SIGNAL_COLLECTED: 'signalCollected',         // { zoneId: 'niche', signalId } (007, D71)
   SPARK_COLLECTED: 'sparkCollected',           // {}
   PLAYER_FAILED: 'playerFailed',               // { reason: 'fall' | 'enemy' }
   LEVEL_PAUSED: ENGINE_EVENTS.LEVEL_PAUSED,

@@ -3,8 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WORLD_1_LAYOUT, boxOf, polar, plazaRailSegments, bridgeRailSegments, zoneRailSegments, railColliderBoxes } from '../../src/content/world-1/layout.js';
-import { reachOf } from '../../src/presentation/world3d/zone-math.js';
+import { reachOf, ringRadius } from '../../src/presentation/world3d/zone-math.js';
 import { PHYSICS3D } from '../../src/presentation/world3d/physics3d.js';
+import { ASSIST } from '../../src/presentation/world3d/assist-math.js';
 
 const pieces = ['incomeSource', 'niche', 'audience', 'timeAvailable', 'goal90Days'];
 
@@ -321,11 +322,15 @@ function bridgesOf(zone) {
   });
 }
 
-for (const zoneId of PLAYED) {
-  const zone = WORLD_1_LAYOUT.zones.find((z) => z.id === zoneId);
-  const objects = WORLD_1_LAYOUT.zoneObjects[zoneId];
+const OBJECT_SETS = [
+  ...PLAYED.map((id) => [id, WORLD_1_LAYOUT.zoneObjects[id], id]),
+  ['niche', WORLD_1_LAYOUT.nicheStalls, 'niche (escalada, 11 objetos)'], // 007 T060: lo que sustituye a las señales en T062
+];
 
-  test(`zona ${zoneId}: hay objetos, con id único, dentro de la zona, separados y sin tapar puentes ni centro`, () => {
+for (const [zoneId, objects, tag] of OBJECT_SETS) {
+  const zone = WORLD_1_LAYOUT.zones.find((z) => z.id === zoneId);
+
+  test(`zona ${tag}: hay objetos, con id único, dentro de la zona, separados y sin tapar puentes ni centro`, () => {
     assert.ok(objects?.length > 0, 'la zona no declara objetos');
     assert.equal(new Set(objects.map((o) => o.id)).size, objects.length, 'ids repetidos');
     for (const o of objects) {
@@ -346,7 +351,7 @@ for (const zoneId of PLAYED) {
     for (const o of objects) assert.ok(Math.hypot(o.x - zone.x, o.z - zone.z) >= 2.5 + objectRadius(o), `${o.id} tapa el centro de la zona`);
   });
 
-  test(`zona ${zoneId}: desde la entrada se llega a cada objeto y a la salida sin que ninguno cierre el paso`, () => {
+  test(`zona ${tag}: desde la entrada se llega a cada objeto y a la salida sin que ninguno cierre el paso`, () => {
     const R = PHYSICS3D.RADIUS;
     const solids = objects.filter((o) => o.solid).map((o) => ({ minX: o.x - o.solid, maxX: o.x + o.solid, minZ: o.z - o.solid, maxZ: o.z + o.solid }));
     const rails = railColliderBoxes(zoneRailSegments(zone, WORLD_1_LAYOUT.bridges));
@@ -371,11 +376,12 @@ for (const zoneId of PLAYED) {
   });
 }
 
-test('los modelos que aún no existen (radar, torre, detector) van marcados optional; los que existen, no', () => {
+test('los modelos que aún no existen (detector; y radar o torre si algún objeto los usa) van marcados optional; los que existen, no', () => {
   const all = PLAYED.flatMap((id) => WORLD_1_LAYOUT.zoneObjects[id]);
   for (const model of ['radar', 'torre', 'detector']) {
     const used = all.filter((o) => o.model === model);
-    assert.ok(used.length > 0, `falta un objeto con ${model}`);
+    if (model === 'detector') assert.ok(used.length > 0, `falta un objeto con ${model}`); // radar y torre del juego viejo se retiran en T066
+
     assert.ok(used.every((o) => o.optional === true), `${model} debe ser optional`);
     assert.ok(used.every((o) => o.shape), `${model} necesita una forma simple de reserva`);
   }
@@ -390,4 +396,130 @@ test('las zonas 2 a 5 no cambian plataformas ni puentes: siguen donde estaban', 
     ['incomeSource', 0, -11.5, 3.2, 5, 0.25], ['niche', 13, -23, 6, 3.2, 0.75], ['audience', 26, -11, 3.2, 6, 1.25],
     ['timeAvailable', 26, 13, 3.2, 6, 1.5], ['goal90Days', 13, 25, 6, 3.2, 1.25], ['plaza', 0, 12.5, 3.2, 7, 0.3],
   ]);
+});
+
+// --- Escalada de la especialidad: torre, anexo y dron (007 T059/T060, contrato E9 a E12) ---
+
+const TOWER = WORLD_1_LAYOUT.nicheTower;
+const NICHE_ZONE_RECT = WORLD_1_LAYOUT.zones.find((z) => z.id === 'niche');
+const rectBox = (r) => ({ minX: r.x - r.w / 2, maxX: r.x + r.w / 2, minZ: r.z - r.d / 2, maxZ: r.z + r.d / 2 });
+
+/** Todos los rectángulos de la torre en el plano: piso base, tres subnichos, nueve micro nichos y nueve cimas posibles. */
+function towerRects() {
+  const { base, subs, micros, summit } = TOWER;
+  const out = [{ ...base, name: 'base' }];
+  for (const sx of subs.xs) {
+    out.push({ x: base.x + sx, z: base.z + subs.z, w: subs.w, d: subs.d, name: 'sub' });
+    for (const mx of micros.dx) {
+      out.push({ x: base.x + sx + mx, z: base.z + micros.z, w: micros.w, d: micros.d, name: 'micro' });
+      out.push({ x: base.x + sx + mx, z: base.z + summit.z, w: summit.w, d: summit.d, name: 'summit' });
+    }
+  }
+  return out;
+}
+
+test('torre: mismas medidas que la maqueta aprobada (contenido 2.3) y piso base a la altura de la zona', () => {
+  const { base, floorHeight, subs, micros, summit } = TOWER;
+  assert.deepEqual([base.w, base.d], [16, 15]);
+  assert.equal(base.top, NICHE_ZONE_RECT.top, 'el piso base tiene el mismo top que la zona');
+  assert.equal(floorHeight, 1.5);
+  assert.deepEqual([...subs.xs], [-4.8, 0, 4.8]);
+  assert.deepEqual([subs.z, subs.w, subs.d], [-11.8, 4.1, 4.1]);
+  assert.deepEqual([...micros.dx], [-3.5, 0, 3.5]);
+  assert.deepEqual([micros.z, micros.w, micros.d], [-17.6, 2.9, 2.9]);
+  assert.deepEqual([summit.z, summit.w, summit.d], [-23.2, 4.4, 4.4]);
+  assert.ok(TOWER.portal && TOWER.entry, 'portal "Volver a los puestos" y punto de llegada');
+  for (const point of [TOWER.portal, TOWER.entry]) {
+    assert.ok(point.x > base.x - base.w / 2 + 1 && point.x < base.x + base.w / 2 - 1 && point.z > base.z - base.d / 2 + 1 && point.z < base.z + base.d / 2 - 1, 'dentro del piso base');
+  }
+  assert.ok(Math.hypot(TOWER.portal.x - TOWER.entry.x, TOWER.portal.z - TOWER.entry.z) >= 3, 'el portal no queda donde se llega');
+});
+
+test('torre: el hueco con la zona es de 6 m o más y mayor que el salto máximo, con y sin el ajuste de la ayuda', () => {
+  const gap = (NICHE_ZONE_RECT.z - NICHE_ZONE_RECT.d / 2) - (TOWER.base.z + TOWER.base.d / 2); // borde norte de la zona (z menor) menos el sur del piso base
+  assert.ok(gap >= 6, `hueco de ${gap} m`);
+  const reach = (jump, coyote) => ((2 * jump) / PHYSICS3D.GRAVITY) * PHYSICS3D.SPEED + coyote * PHYSICS3D.SPEED;
+  const normal = reach(PHYSICS3D.JUMP_SPEED, PHYSICS3D.COYOTE_TIME);
+  const eased = reach(ASSIST.JUMP_SPEED, ASSIST.COYOTE_TIME);
+  assert.ok(eased > normal);
+  assert.ok(gap > eased + 2 * PHYSICS3D.RADIUS, `el salto con ayuda (${eased.toFixed(2)} m) más el radio cruzaría ${gap} m`);
+});
+
+test('torre: queda fuera de todas las zonas, puentes y la sala, y no pisa chispas ni el recorrido del dron de la sala', () => {
+  const rects = towerRects();
+  const others = [
+    ...WORLD_1_LAYOUT.zones, ...WORLD_1_LAYOUT.bridges, ...WORLD_1_LAYOUT.plazaBoxes, WORLD_1_LAYOUT.plaza,
+  ];
+  for (const r of rects) {
+    for (const o of others) assert.ok(!boxesOverlap(rectBox(r), rectBox(o)), `${r.name} en (${r.x}, ${r.z}) pisa ${o.id ?? o.to ?? 'la sala'}`);
+  }
+  for (const spark of WORLD_1_LAYOUT.sparks) {
+    for (const r of rects) assert.ok(!(Math.abs(spark.x - r.x) < r.w / 2 + 1 && Math.abs(spark.z - r.z) < r.d / 2 + 1), `la chispa ${spark.id} cae en la torre`);
+  }
+  for (const enemy of WORLD_1_LAYOUT.enemies.filter((e) => e.id !== 'spam-niche')) {
+    for (const p of enemy.path) for (const r of rects) assert.ok(!(Math.abs(p.x - r.x) < r.w / 2 + 1 && Math.abs(p.z - r.z) < r.d / 2 + 1), `${enemy.id} pasa por la torre`);
+  }
+});
+
+test('torre: los micro nichos de un mismo subnicho no se pisan', () => {
+  for (const s of TOWER.subs.xs) {
+    const xs = TOWER.micros.dx.map((d) => s + d).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] - TOWER.micros.w >= 0.5, 'micro nichos de un subnicho muy juntos');
+  }
+});
+
+test('anexo de zona: la torre entera cae dentro del anexo "niche" y el anexo no pisa ninguna zona ni puente', () => {
+  const annexes = WORLD_1_LAYOUT.zoneAnnexes;
+  assert.equal(annexes.length, 1);
+  const [annex] = annexes;
+  assert.equal(annex.zoneId, 'niche');
+  for (const r of towerRects()) {
+    const a = rectBox(annex); const b = rectBox(r);
+    assert.ok(b.minX >= a.minX && b.maxX <= a.maxX && b.minZ >= a.minZ && b.maxZ <= a.maxZ, `${r.name} en (${r.x}, ${r.z}) queda fuera del anexo`);
+  }
+  for (const zone of WORLD_1_LAYOUT.zones) assert.ok(!boxesOverlap(rectBox(annex), rectBox(zone)), `el anexo pisa la zona ${zone.id}`);
+  for (const bridge of WORLD_1_LAYOUT.bridges) assert.ok(!boxesOverlap(rectBox(annex), rectBox(bridge)), `el anexo pisa el puente a ${bridge.to}`);
+});
+
+test('dron de la torre: recorre solo el piso base y vuela a su altura (D49 sin cambios)', () => {
+  const spam = WORLD_1_LAYOUT.enemies.find((e) => e.id === 'spam-niche');
+  assert.ok(spam, 'falta el dron del piso base');
+  assert.equal(spam.model, 'spam');
+  assert.equal(spam.base, TOWER.base.top + 0.4);
+  const base = rectBox(TOWER.base);
+  for (const p of spam.path) assert.ok(p.x > base.minX + 1 && p.x < base.maxX - 1 && p.z > base.minZ + 1 && p.z < base.maxZ - 1, 'el recorrido sale del piso base');
+  const [a, b] = spam.path;
+  for (const point of [TOWER.entry, TOWER.portal]) {
+    const len2 = ((b.x - a.x) ** 2) + ((b.z - a.z) ** 2) || 1;
+    const t = Math.max(0, Math.min(1, ((point.x - a.x) * (b.x - a.x) + (point.z - a.z) * (b.z - a.z)) / len2));
+    assert.ok(Math.hypot(a.x + (b.x - a.x) * t - point.x, a.z + (b.z - a.z) * t - point.z) >= 2, 'el dron pasa pegado al punto de llegada o al portal');
+  }
+});
+
+test('puestos y modelos de la torre: van con optional y forma simple, para no retener la pantalla de carga (E12)', () => {
+  const stalls = WORLD_1_LAYOUT.nicheStalls.filter((o) => o.kind === 'stall');
+  assert.equal(stalls.length, 9);
+  for (const o of stalls) {
+    assert.equal(o.model, 'maquina', o.id);
+    assert.equal(o.optional, true, `${o.id} debe ser optional`);
+    assert.ok(o.shape, `${o.id} necesita forma simple de reserva`);
+    assert.equal(typeof o.color, 'number');
+  }
+  for (const o of WORLD_1_LAYOUT.nicheStalls.filter((x) => x.kind !== 'stall')) assert.ok(!o.optional, `${o.id} usa un modelo que sí existe`);
+  assert.ok((TOWER.models ?? []).length > 0, 'la torre declara sus modelos');
+  assert.ok(TOWER.models.every((m) => m.optional === true), 'los modelos de la torre son optional');
+});
+
+test('zona 2: los 11 objetos caben en la plataforma con 1,5 m al borde, separados 4,2 m y con los aros de alcance sin solaparse', () => {
+  const zone = WORLD_1_LAYOUT.zones.find((z) => z.id === 'niche');
+  const objects = WORLD_1_LAYOUT.nicheStalls;
+  for (const o of objects) {
+    assert.ok(Math.abs(o.x - zone.x) <= zone.w / 2 - 1.5 && Math.abs(o.z - zone.z) <= zone.d / 2 - 1.5, `${o.id} a menos de 1,5 m del borde`);
+  }
+  for (const [i, a] of objects.entries()) for (const b of objects.slice(i + 1)) {
+    const d = Math.hypot(a.x - b.x, a.z - b.z);
+    const min = a.kind === 'stall' && b.kind === 'stall' ? 4.19 : 3.5; // los dos objetos de la entrada van juntos
+    assert.ok(d >= min, `${a.id} y ${b.id} a ${d.toFixed(2)} m (mínimo ${min})`);
+    assert.ok(d > ringRadius(a) + ringRadius(b), `${a.id} y ${b.id}: los aros se solapan`);
+  }
 });

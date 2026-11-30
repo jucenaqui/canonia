@@ -13,7 +13,7 @@
 
 import { INCOME_ZONE } from './zone-income.js';
 import { WORLD_1_LAYOUT } from './layout.js';
-import { NICHE_ZONE } from './zone-niche.js';
+import { NICHE_ZONE, NICHE_STALLS, NICHE_FALLBACK_ANGLES, NICHE_LEVEL_TEXTS } from './zone-niche.js';
 import { AUDIENCE_ZONE } from './zone-audience.js';
 import { TIME_ZONE } from './zone-time.js';
 import { GOAL_ZONE } from './zone-goal.js';
@@ -107,8 +107,16 @@ export const WORLD_1_PLAYED_ZONES = Object.freeze([NICHE_ZONE, AUDIENCE_ZONE, TI
 export function toPlayedContent(zone) {
   let rulesData = zone.rulesData;
   if (zone.zoneId === GOAL_ZONE.zoneId) rulesData = { ...rulesData, incomeSources: INCOME_ZONE.options.map((o) => ({ id: o.id, name: o.name })) };
-  // Las señales oficiales (D71): ids válidos para collectSignal y nombres para las peticiones de la IA.
-  if (zone.zoneId === NICHE_ZONE.zoneId) rulesData = { ...rulesData, niches: rulesData.signals.map(({ id, name }) => ({ id, name })) };
+  // Los nueve nichos oficiales (D71): ids y nombres para las peticiones de la IA y para validar "Otro".
+  if (zone.zoneId === NICHE_ZONE.zoneId) {
+    rulesData = { ...rulesData, niches: NICHE_STALLS.map(({ id, name }) => ({ id, name })) };
+    // Escalada (D77 a D80, T060): los nueve puestos con sus lecturas y su respaldo sin IA. No cambia proposalKind (eso es T062, E13).
+    rulesData = {
+      ...rulesData,
+      stalls: NICHE_STALLS.map(({ id, name, short, interest, competition, fallbackSubs }) => ({ id, name, short, interest, competition, fallbackSubs: fallbackSubs.map((batch) => [...batch]) })),
+      fallback: { microAngles: NICHE_FALLBACK_ANGLES.map((batch) => [...batch]), levelTexts: NICHE_LEVEL_TEXTS },
+    };
+  }
   return {
     zoneId: zone.zoneId,
     zoneKind: zone.zoneKind,

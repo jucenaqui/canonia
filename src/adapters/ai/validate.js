@@ -291,7 +291,7 @@ export const ITEM_LIMITS = Object.freeze({
   mainNiche: 80, subNiche: 80, microNiche: 120, advantage: 300, risk: 300,
   name: 60, balloon: 120, personaField: 300, fitReason: 300,
   goalText: 300, incomeLink: 300,
-  maxPaths: 4, minPaths: 2, maxPersonas: 6, minPersonas: 4, maxGoals: 5, minGoals: 3, maxRawItems: 10,
+  maxPersonas: 6, minPersonas: 4, maxGoals: 5, minGoals: 3, maxRawItems: 10,
   maxTarget: 1000000, maxDeadlineDays: 365, maxWeeklyPosts: 30,
 });
 
@@ -344,18 +344,6 @@ function toNumber(value) {
   return null;
 }
 
-function cleanPath(item) {
-  if (!isObject(item)) return null;
-  const mainNiche = requiredText(item.mainNiche, ITEM_LIMITS.mainNiche);
-  const subNiche = requiredText(item.subNiche, ITEM_LIMITS.subNiche);
-  const microNiche = requiredText(item.microNiche, ITEM_LIMITS.microNiche);
-  const label = requiredText(item.publicLabel, LIMITS.publicLabel);
-  const advantage = requiredText(item.advantage, ITEM_LIMITS.advantage);
-  const risk = requiredText(item.risk, ITEM_LIMITS.risk);
-  if (!mainNiche || !subNiche || !microNiche || !label || label.length < LIMITS.publicLabelMin || !advantage || !risk) return null;
-  return { mainNiche, subNiche, microNiche, publicLabel: label, advantage, risk, recommended: isRecommended(item.recommended) };
-}
-
 function uniqueBy(items, keyOf) {
   const seen = new Set();
   const result = [];
@@ -374,18 +362,6 @@ function capKeepingRecommended(items, max) {
   const recommended = items.find((i) => i.recommended);
   const others = items.filter((i) => i !== recommended).slice(0, max - (recommended ? 1 : 0));
   return items.filter((i) => i === recommended || others.includes(i));
-}
-
-/**
- * Caminos de nicho: de 2 a 4, distintos, con uno solo recomendado.
- * @returns {{ ok: true, items: object[] } | { ok: false }}
- */
-export function validateNichePaths(value) {
-  const list = rawItems(value);
-  if (!list) return { ok: false };
-  const paths = uniqueBy(list.map(cleanPath).filter(Boolean), (p) => `${p.mainNiche}|${p.subNiche}|${p.microNiche}`);
-  if (paths.length < ITEM_LIMITS.minPaths) return { ok: false };
-  return { ok: true, items: capKeepingRecommended(markOneRecommended(paths), ITEM_LIMITS.maxPaths) };
 }
 
 const PERSONA_OPTIONAL = ['age', 'sex', 'countries', 'interests', 'problems', 'desires', 'spending', 'seeks'];
@@ -450,6 +426,87 @@ export function validateGoals(value) {
   return { ok: true, items: capKeepingRecommended(markOneRecommended(goals), ITEM_LIMITS.maxGoals) };
 }
 
+// --- Escalada de la especialidad (007, D77 a D80): tandas de subnichos y micro nichos. ---
+
+export const NICHE_BATCH_LIMITS = Object.freeze({
+  subName: 80, microName: 120, detail: 140, labelMax: 40, labelMin: 2, nameMin: 3,
+  minDirect: 2, maxDirect: 3, minGuide: 3, maxGuide: 9, maxRaw: 15, reason: 160,
+});
+
+const BATCH_COMPETITION = ['high', 'medium', 'low'];
+
+/** Nombre normalizado para comparar: minúsculas, sin tildes y con espacios simples. */
+export function normalizeName(text) {
+  return String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es').replace(/\s+/g, ' ').trim();
+}
+
+/** Texto limpio entre `min` y `max` caracteres (sin recortar), o null; `undefined` si trae promesa. */
+function strictText(value, min, max) {
+  const text = cleanText(value, max);
+  if (text === null || text.length < min) return null;
+  return containsPromise(text) ? undefined : text;
+}
+
+function cleanBatchItem(item, level) {
+  if (!isObject(item)) return null;
+  const name = strictText(item.name, NICHE_BATCH_LIMITS.nameMin, level === 'micro' ? NICHE_BATCH_LIMITS.microName : NICHE_BATCH_LIMITS.subName);
+  const advantage = strictText(item.advantage, 3, NICHE_BATCH_LIMITS.detail);
+  const risk = strictText(item.risk, 3, NICHE_BATCH_LIMITS.detail);
+  if (!name || !advantage || !risk || !BATCH_COMPETITION.includes(item.competition)) return null;
+  const result = { name, competition: item.competition, advantage, risk, recommended: isRecommended(item.recommended) };
+  if (level === 'micro' && item.publicLabel !== undefined && item.publicLabel !== null) {
+    const label = strictText(item.publicLabel, NICHE_BATCH_LIMITS.labelMin, NICHE_BATCH_LIMITS.labelMax);
+    if (label === undefined) return null; // la etiqueta trae promesa: se descarta la opción
+    if (label) result.publicLabel = label;
+  }
+  return result;
+}
+
+function batchContext(request, mode) {
+  const level = request?.input?.level === 'micro' ? 'micro' : 'sub';
+  const exclude = new Set((Array.isArray(request?.input?.exclude) ? request.input.exclude : []).map(normalizeName));
+  return { level, exclude, guide: mode === 'guide' };
+}
+
+/**
+ * Tandas de la escalada. IA directa: las 3 primeras válidas (con menos de 2, falla). Modo guía: de 3 a 9.
+ * Descarta nombres repetidos dentro de la respuesta y de `request.input.exclude`. No reparte en tandas ni
+ * corrige la estrella: eso es de la aplicación (E5).
+ * @param {unknown} value
+ * @param {{ request?: object, mode?: 'direct'|'guide' }} [context]
+ * @returns {{ ok: true, items: object[] } | { ok: false }}
+ */
+export function validateNicheBatch(value, { request, mode = 'direct' } = {}) {
+  if (!Array.isArray(value) || value.length === 0) return { ok: false };
+  const { level, exclude, guide } = batchContext(request, mode);
+  const seen = new Set(exclude);
+  const items = [];
+  for (const raw of value.slice(0, NICHE_BATCH_LIMITS.maxRaw)) {
+    const item = cleanBatchItem(raw, level);
+    if (!item) continue;
+    const key = normalizeName(item.name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push(item);
+  }
+  const min = guide ? NICHE_BATCH_LIMITS.minGuide : NICHE_BATCH_LIMITS.minDirect;
+  if (items.length < min) return { ok: false };
+  return { ok: true, items: items.slice(0, guide ? NICHE_BATCH_LIMITS.maxGuide : NICHE_BATCH_LIMITS.maxDirect) };
+}
+
+/**
+ * "Recomiéndame" de la escalada: un solo elemento con un `stallId` de `request.input.stallIds`.
+ * @returns {{ ok: true, items: { stallId: string, reason: string }[] } | { ok: false }}
+ */
+export function validateStallRecommend(value, { request } = {}) {
+  if (!Array.isArray(value) || value.length !== 1 || !isObject(value[0])) return { ok: false };
+  const stallIds = Array.isArray(request?.input?.stallIds) ? request.input.stallIds : [];
+  const { stallId } = value[0];
+  const reason = strictText(value[0].reason, 3, NICHE_BATCH_LIMITS.reason);
+  if (typeof stallId !== 'string' || !stallIds.includes(stallId) || !reason) return { ok: false };
+  return { ok: true, items: [{ stallId, reason }] };
+}
+
 /** Por qué una respuesta no sirvió: se muestra al jugador para que sepa qué pedirle a la IA. */
 export const ANSWER_PROBLEMS = Object.freeze({
   NO_JSON: 'noJson',
@@ -460,13 +517,19 @@ export const ANSWER_PROBLEMS = Object.freeze({
 /**
  * Motivo del rechazo de una lista ya leída: pocos elementos (o repetidos o ya vistos), o elementos a
  * los que les faltan campos obligatorios (o que traen promesas).
- * @param {'options'|'nichePaths'|'personas'|'goals'} kind
+ * @param {'options'|'nicheBatch'|'personas'|'goals'} kind
  * @param {unknown[]} list
  * @param {{ extrasWanted?: string[], fixedChoices?: { values: string[] } | null }} [rules]
  */
-export function listProblem(kind, list, { extrasWanted = [], fixedChoices = null } = {}) {
+export function listProblem(kind, list, { extrasWanted = [], fixedChoices = null, request, mode = 'direct' } = {}) {
+  if (kind === 'nicheBatch') {
+    const min = mode === 'guide' ? NICHE_BATCH_LIMITS.minGuide : NICHE_BATCH_LIMITS.minDirect;
+    if (list.length < min) return ANSWER_PROBLEMS.TOO_FEW;
+    const level = request?.input?.level === 'micro' ? 'micro' : 'sub';
+    const valid = list.slice(0, NICHE_BATCH_LIMITS.maxRaw).map((i) => cleanBatchItem(i, level)).filter(Boolean).length;
+    return valid < min ? ANSWER_PROBLEMS.MISSING_FIELDS : ANSWER_PROBLEMS.TOO_FEW;
+  }
   const [min, clean] = {
-    nichePaths: [ITEM_LIMITS.minPaths, cleanPath],
     personas: [ITEM_LIMITS.minPersonas, cleanPersona],
     goals: [ITEM_LIMITS.minGoals, cleanGoal],
     options: [1, (item) => cleanOption(item, {
@@ -480,9 +543,10 @@ export function listProblem(kind, list, { extrasWanted = [], fixedChoices = null
 }
 
 /** Valida las propuestas de una zona según su `kind` (los valores de `GUIDE_KINDS`). */
-export function validateZoneItems(kind, value) {
+export function validateZoneItems(kind, value, { request, mode = 'direct' } = {}) {
   switch (kind) {
-    case 'nichePaths': return validateNichePaths(value);
+    case 'nicheBatch': return validateNicheBatch(value, { request, mode });
+    case 'stallRecommend': return validateStallRecommend(value, { request });
     case 'personas': return validatePersonas(value);
     case 'goals': return validateGoals(value);
     default: return { ok: false };

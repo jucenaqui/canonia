@@ -35,6 +35,7 @@ export function createBody({ x, y, z }) {
     x, y, z, vx: 0, vy: 0, vz: 0, face: Math.PI,
     onGround: false, coyote: 0, jumpBuffer: 0, accumulator: 0, forcedLift: false,
     safe: { x, y, z },
+    fullJump: false, // torre de la zona 2 (D81): un toque da el salto completo (no se corta al soltar)
     tune: null, // ayuda (T040): { coyote, jump } mientras dura "hacerlo más fácil"; null = valores normales
   };
 }
@@ -94,7 +95,7 @@ function step(body, input, boxes, dt) {
   }
   // Un rebote al vencer a un dron (forcedLift) no se corta al soltar el botón de salto.
   if (body.vy <= 0) body.forcedLift = false;
-  if (!input.jumpHeld && body.vy > PHYSICS3D.JUMP_RELEASE_SPEED && !body.forcedLift) body.vy = PHYSICS3D.JUMP_RELEASE_SPEED;
+  if (!input.jumpHeld && body.vy > PHYSICS3D.JUMP_RELEASE_SPEED && !body.forcedLift && !body.fullJump) body.vy = PHYSICS3D.JUMP_RELEASE_SPEED;
   body.vy = Math.max(body.vy - PHYSICS3D.GRAVITY * dt, -PHYSICS3D.MAX_FALL);
 
   moveAxis(body, boxes, 'x', body.vx * dt);

@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setupPlayed, approveDirect, commandsNamed, PATH_ITEMS } from '../fixtures/played-fixture.js';
+import { setupPlayed, approveDirect, commandsNamed, PATH_ITEMS, NICHE_ZONE } from '../fixtures/played-fixture.js';
 import { createDemoAiAdapter } from '../../src/adapters/ai/demo-ai-adapter.js';
 import { WORLD3D_EVENTS, WORLD3D_COMMANDS } from '../../src/application/events.js';
 import { PIECE_STATUS } from '../../src/domain/piece.js';
@@ -15,7 +15,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 /** Deja la zona del nicho con caminos mostrados y la fuente de ingreso aprobada. */
 const pathsAi = () => {
   const demo = createDemoAiAdapter();
-  return { ...demo, proposeZoneItems: (request, opts) => (request.kind === 'nichePaths' ? Promise.resolve({ ok: true, items: PATH_ITEMS.map((i) => ({ ...i })) }) : demo.proposeZoneItems(request, opts)) };
+  return { ...demo, proposeZoneItems: (request, opts) => (request.instruction === NICHE_ZONE.instruction ? Promise.resolve({ ok: true, items: PATH_ITEMS.map((i) => ({ ...i })) }) : demo.proposeZoneItems(request, opts)) };
 };
 
 async function withPaths(options = {}) {
@@ -32,7 +32,6 @@ test('ningún evento de juego aprueba, cambia ni resuelve (SC-003)', async () =>
   const { session, events, items } = await withPaths();
   const before = snapshot(session);
   events.emit(WORLD3D_EVENTS.ZONE_ENTERED, { zoneId: 'niche' });
-  events.emit(WORLD3D_EVENTS.SIGNAL_COLLECTED, { zoneId: 'niche', signalId: 'cooking' });
   events.emit(WORLD3D_EVENTS.CHOSEN_FOR_APPROVAL, { zoneId: 'niche', choice: { type: 'path', proposalId: items[0].id } });
   events.emit(WORLD3D_EVENTS.CHOSEN_FOR_APPROVAL, { zoneId: 'audience', choice: { type: 'capsule', primaryId: 'p1' } });
   events.emit(WORLD3D_EVENTS.CHOSEN_FOR_APPROVAL, { zoneId: 'timeAvailable', choice: { type: 'floor', floor: 5 } });
@@ -42,26 +41,6 @@ test('ningún evento de juego aprueba, cambia ni resuelve (SC-003)', async () =>
   assert.equal(snapshot(session), before);
   assert.equal(statusOf(session, 'niche'), 'pending');
   assert.equal(session.gates.get('niche').status, 'unresolved');
-});
-
-test('recoger una señal la anota y no suma chispas ni aprueba (D71)', async () => {
-  const { zoneFlow, session } = setupPlayed();
-  const result = await zoneFlow.collectSignal('cooking');
-  assert.deepEqual(result, { ok: true, signals: ['cooking'], duplicate: false });
-  assert.deepEqual(await zoneFlow.collectSignal('cooking'), { ok: true, signals: ['cooking'], duplicate: true });
-  assert.deepEqual(await zoneFlow.collectSignal('travel'), { ok: true, signals: ['cooking', 'travel'], duplicate: false });
-  assert.deepEqual(await zoneFlow.collectSignal('ghost'), { ok: false, reason: 'unknownSignal' });
-  for (const bad of [null, undefined, 5, '', {}]) assert.equal((await zoneFlow.collectSignal(bad)).ok, false);
-  assert.equal(session.world3d.sparks, 0);
-  assert.equal(statusOf(session, 'niche'), 'pending');
-});
-
-test('el evento signalCollected llama a collectSignal y se guarda', async () => {
-  const { events, session, store } = setupPlayed();
-  events.emit(WORLD3D_EVENTS.SIGNAL_COLLECTED, { zoneId: 'niche', signalId: 'travel' });
-  await tick();
-  assert.deepEqual(session.world3d.signals, ['travel']);
-  assert.deepEqual((await store.load()).world3d.signals, ['travel']);
 });
 
 // --- prepareApproval ---
@@ -277,7 +256,6 @@ test('entrar en una zona played devuelve su estado propio sin leer options', asy
   assert.equal(result.zone.choiceId, null);
   assert.deepEqual(result.zone.proposals.items, items);
   assert.equal(result.zone.proposals.fromCache, true);
-  assert.deepEqual(result.zone.signals, []);
   assert.equal(session.resume.gateId, 'niche');
   assert.deepEqual(commandsNamed(commands, WORLD3D_COMMANDS.SAY), [{ textId: 'zone.niche.intro', vars: {} }]);
   await zoneFlow.approveZoneChoice('niche', { choice: { type: 'path', proposalId: items[0].id } });

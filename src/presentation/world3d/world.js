@@ -10,12 +10,14 @@ import { createControls } from './controls.js';
 import { clampPitch, PITCH } from './camera-math.js';
 import { createHero } from './hero.js';
 import { createHall } from './decor.js';
+import { createBaseKit } from './round-base.js';
 import { createBody, advance, respawn, moveFromStick } from './physics3d.js';
 import { createZoneRuntime } from './zone-runtime.js';
 import { createHud } from './hud.js';
 import { createSparks } from './sparks.js';
 import { createEnemies } from './enemies.js';
 import { boxOf } from '../../content/world-1/layout.js';
+import { bodySnapshot, validPlacement } from './zone-math.js';
 
 const MATERIALS = () => ({
   top: new THREE.MeshStandardMaterial({ color: 0xf8fbff, metalness: 0.2, roughness: 0.35 }),
@@ -37,7 +39,8 @@ const MATERIALS = () => ({
  * @param {string[]} [options.collectedSparks] Ids de chispas ya recogidas (no se dibujan).
  * @param {(id: string) => void} [options.onSpark] El personaje recogió una chispa.
  * @param {() => void} [options.onEnemyDefeated] El personaje venció a un dron.
- * @param {(dt: number) => void} [options.onFrame] Cada cuadro de juego (no corre en pausa): lo usa la ayuda para contar su tiempo.
+ * @param {(dt: number, info: { time: number, body: { x: number, y: number, z: number, vy: number, onGround: boolean }, actionPressed: boolean }) => void} [options.onFrame] Cada cuadro de juego (no corre en pausa): lo usa la ayuda para contar su tiempo y, en la torre de la zona 2, el juego (007, T073: `body` es una copia de solo lectura).
+ * @param {(body: { x: number, y: number, z: number, vy: number, onGround: boolean }) => ({ x: number, y: number, z: number, yaw?: number } | null)} [options.interceptFall] Se consulta ante una caída al vacío, antes de `onFail`: si devuelve un punto, el personaje se coloca ahí y no hay fallo (la torre, D80).
  * @param {object} [options.zones] Zonas con acción y marcador (Fase 4). Sin esto, el mundo solo se recorre.
  * @param {Record<string, object>} options.zones.content Contenido de pantalla de cada zona por id (p. ej. INCOME_ZONE).
  * @param {object} options.zones.texts Textos comunes (content/es.js).
@@ -47,7 +50,7 @@ const MATERIALS = () => ({
  * @param {() => void} [options.zones.onPause] Botón de pausa del marcador (T041).
  * @param {object} [options.zones.voice] Controles de voz de PIX del marcador (ver hud.js).
  */
-export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress, onModelSettled, onFail = () => {}, collectedSparks = [], onSpark = () => {}, onEnemyDefeated = () => {}, onFrame = () => {}, zones = null }) {
+export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress, onModelSettled, onFail = () => {}, collectedSparks = [], onSpark = () => {}, onEnemyDefeated = () => {}, onFrame = () => {}, interceptFall = () => null, zones = null }) {
   const view = createScene(canvas);
   const { scene } = view;
   const M = MATERIALS();
@@ -95,6 +98,15 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
   for (const rect of layout.plazaBoxes) addPlatform(rect, { visible: false, dress: false });
   const hall = createHall({ scene, loader, layout, occluders: view.occluders, boxes, addFadeable: view.addFadeable });
   const zonePlatforms = new Map(layout.zones.map((zone) => [zone.id, addPlatform(zone, { edge: M.edgeOff })]));
+  // Piso base de la torre de la escalada (007, T060/T073): fijo en el layout; lo de arriba lo construye el juego con `stage`.
+  // Es una base redonda (round-base.js, según puesto-diseno.png); su choque son dos cajas en cruz dentro del disco.
+  const baseKit = createBaseKit();
+  if (layout.nicheTower?.base) {
+    const rect = layout.nicheTower.base;
+    const built = baseKit.build({ x: rect.x, z: rect.z, top: rect.top, w: rect.w, d: rect.d, thickness: 0.8, color: 0x19c6e6 });
+    scene.add(built.group);
+    boxes.push(...built.solids);
+  }
 
   // Puentes: los abiertos desde el inicio, y los demás cuando la aplicación lo pida.
   const openBridges = new Set();
@@ -189,7 +201,12 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
     }
     const move = moveFromStick(input.stick, yaw);
     const { fell } = advance(body, { ...move, jumpHeld: input.jumpHeld, jumpPressed: input.jumpPressed }, boxes, dt);
-    if (fell) { respawn(body); view.snapCamera(); hero.snapPix(); onFail('fall'); }
+    if (fell) {
+      // Un juego de zona (la torre) puede resolver la caída: sin fallo, sin chispas y sin ayuda (007, D80).
+      const spot = validPlacement(interceptFall(bodySnapshot(body)));
+      if (spot) placeAt(spot, { yaw: spot.yaw });
+      else { respawn(body); view.snapCamera(); hero.snapPix(); onFail('fall'); }
+    }
     for (const item of growing) {
       item.t = Math.min(1, item.t + dt * 1.5);
       item.platform.mesh.scale.y = Math.max(0.01, item.t);
@@ -199,10 +216,10 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
     enemies.update(time, dt, body, screenOpen);
     sparks.update(time, dt, body);
     enemies.endFrame(body);
-    onFrame(dt);
+    onFrame(dt, { time, body: bodySnapshot(body), actionPressed: input.actionPressed });
     // Tras un empujón el personaje parpadea mientras es invulnerable.
     hero.group.visible = !enemies.invulnerable || Math.floor(time * 10) % 2 === 0;
-    hall.update(time);
+    hall.update(time); baseKit.tick(time);
     zoneRuntime?.update(time, body, input.actionPressed);
     view.followPlayer(body, yaw, dt, pitch);
     // Después de la cámara: PIX, al hablar, se coloca respecto a donde ya quedó.
@@ -218,11 +235,18 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
   function resume() { paused = false; start(); }
   function onVisibility() { if (document.hidden) stop(); else if (!paused) start(); }
 
-  /** Pone al personaje en un sitio firme (reaparecer al recargar, o "llevarme al siguiente sitio seguro"). */
-  function placeAt({ x, y, z }) {
+  /**
+   * Pone al personaje en un sitio firme (reaparecer al recargar, o "llevarme al siguiente sitio seguro"). Con `yaw` (007, T073)
+   * también gira la cámara de golpe (la torre sube mirando al norte, yaw 0).
+   */
+  function placeAt({ x, y, z }, { yaw: turn } = {}) {
     Object.assign(body, { x, y, z, vx: 0, vy: 0, vz: 0, onGround: true, coyote: 0, jumpBuffer: 0, accumulator: 0, forcedLift: false, safe: { x, y, z } });
+    if (Number.isFinite(turn)) { yaw = turn; pitch = 0; cameraIdle = 0; }
     view.snapCamera(); hero.snapPix();
   }
+
+  /** Torre de la zona 2 (007, D81): con `true`, un toque da el salto completo. Solo lo pone el juego mientras el cuerpo está en el anexo. */
+  function setFullJump(value) { body.fullJump = Boolean(value); }
 
   /** Ayuda "hacerlo más fácil" (T040): más margen al saltar y el dron más lento. `null` = todo normal. */
   function setTuning(tuning) {
@@ -240,8 +264,8 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
   document.addEventListener('visibilitychange', onVisibility);
 
   return {
-    start, stop, pause, resume, placeAt, setTuning, get paused() { return paused; }, loadModels, openBridge, lightZone, body, controls, view,
+    start, stop, pause, resume, placeAt, setTuning, setFullJump, get paused() { return paused; }, loadModels, openBridge, lightZone, body, controls, view,
     scene, loader, boxes, addFadeable: view.addFadeable, zoneRuntime, hud, hero, setScreenOpen, sparks, enemies,
-    destroy() { stop(); document.removeEventListener('visibilitychange', onVisibility); zoneRuntime?.destroy(); sparks.destroy(); enemies.destroy(); hud?.destroy(); controls.destroy(); },
+    destroy() { stop(); document.removeEventListener('visibilitychange', onVisibility); zoneRuntime?.destroy(); baseKit.dispose(); sparks.destroy(); enemies.destroy(); hud?.destroy(); controls.destroy(); },
   };
 }

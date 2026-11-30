@@ -138,8 +138,8 @@ async function boot() {
   });
   const { createZoneGames } = await import('./presentation/world3d/zone-games.js');
   const zoneGames = createZoneGames();
-  const { createNicheGame } = await import('./presentation/world3d/games/niche-game.js');
-  zoneGames.register('niche', createNicheGame); // zona 2 (007): nicho
+  const { createClimbGame } = await import('./presentation/world3d/games/climb-game.js');
+  zoneGames.register('niche', createClimbGame); // zona 2 (007): escalada de la especialidad
   const { createAudienceGame } = await import('./presentation/world3d/games/audience-game.js');
   zoneGames.register('audience', createAudienceGame); // zona 3 (007): audiencia (plaza y cápsula)
   const { createTimeGame } = await import('./presentation/world3d/games/time-game.js');

@@ -2,6 +2,20 @@
 // Una plaza central y cinco zonas en anillo, unidas por puentes que se abren al aprobar cada zona.
 // Datos puros: el mundo 3D los convierte en plataformas. Medidas en metros; y es la altura de la cara superior.
 
+import { NICHE_STALLS } from './zone-niche.js';
+
+/**
+ * Posición de cada puesto de la zona 2, en el orden de NICHE_STALLS: un arco abierto hacia la entrada (el puente del oeste),
+ * del noroeste al sureste por el norte y el este, alternando dos distancias al centro para dar aire (al menos 4,2 m entre centros).
+ * Dejan libres los pasillos de los puentes y el centro, y quedan a más de 1,5 m del borde de la zona.
+ */
+const STALL_SPOTS = [
+  { x: 17.6, z: -27 }, { x: 20.9, z: -29.8 }, { x: 24.6, z: -27.6 }, { x: 28.2, z: -29.9 }, { x: 29.5, z: -25.8 },
+  { x: 33.8, z: -25.6 }, { x: 34.1, z: -21.3 }, { x: 29.9, z: -20.7 }, { x: 29.2, z: -16.5 },
+];
+/** Centro del arco: los puestos y los dos objetos de la entrada miran hacia él. */
+const ARC_CENTER = { x: 24.6, z: -23 };
+
 /**
  * Cubre un círculo con franjas estrechas para chocar con él casi exactamente: cada franja llega
  * hasta el borde del círculo, así que el personaje no se cae donde se ve suelo.
@@ -89,17 +103,6 @@ export const WORLD_1_LAYOUT = Object.freeze({
     // Las zonas se cruzan por los pasillos de sus puentes (4 m de ancho hasta el centro), que quedan libres; los objetos van a los lados.
     // `optional: true`: su modelo aún no existe (o puede faltar) y no retiene la pantalla de carga; mientras tanto se ve una forma simple.
     niche: [
-      { id: 'signal-tech', kind: 'signal', signalId: 'tech', shape: 'orb', color: 0x19c6e6, name: 'Inteligencia artificial y tecnología', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 18.4, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'signal-lifestyle', kind: 'signal', signalId: 'lifestyle', shape: 'orb', color: 0x19c6e6, name: 'Lifestyle', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 20.8, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'signal-fashionBeauty', kind: 'signal', signalId: 'fashionBeauty', shape: 'orb', color: 0x19c6e6, name: 'Moda y belleza', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 23.2, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'signal-fitnessWellness', kind: 'signal', signalId: 'fitnessWellness', shape: 'orb', color: 0x19c6e6, name: 'Fitness y wellness', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 25.6, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'signal-travel', kind: 'signal', signalId: 'travel', shape: 'orb', color: 0x19c6e6, name: 'Viajes', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 28, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'signal-gaming', kind: 'signal', signalId: 'gaming', shape: 'orb', color: 0x19c6e6, name: 'Gaming', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 30.4, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'signal-financeBusiness', kind: 'signal', signalId: 'financeBusiness', shape: 'orb', color: 0x19c6e6, name: 'Finanzas y negocios', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 32.8, z: -30.6, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'signal-entertainment', kind: 'signal', signalId: 'entertainment', shape: 'orb', color: 0x19c6e6, name: 'Entretenimiento', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 20, z: -28.2, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'signal-artPhoto', kind: 'signal', signalId: 'artPhoto', shape: 'orb', color: 0x19c6e6, name: 'Arte, fotografía y estética visual', short: 'Una señal de este tema. Llévala al radar si te interesa.', action: 'Recoger señal', x: 32, z: -28.2, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'radar', kind: 'radar', model: 'radar', optional: true, shape: 'cylinder', color: 0x19c6e6, name: 'Radar', short: 'Lanza aquí las señales para ver el interés y la competencia de cada tema.', action: 'Usar el radar', x: 32.5, z: -24.6, height: 2.2, solid: 1.0 },
-      { id: 'anvil', kind: 'anvil', shape: 'box', color: 0x9aa3c2, name: 'Yunque', short: 'Aquí bajas de tema amplio a un rincón concreto.', action: 'Usar el yunque', x: 31.5, z: -17.6, height: 1.2, solid: 0.9 },
       { id: 'other', kind: 'other', model: 'terminal', name: 'Otro nicho', short: 'Escribe tu propio nicho.', action: 'Escribir mi nicho', x: 19.2, z: -16.8, height: 1.5, solid: 0.5 },
       { id: 'recommend', kind: 'recommend', model: 'maquina-recomendar', name: 'No sé, recomiéndame', short: 'Te ayudo a elegir entre las señales que recogiste.', action: 'Pedir recomendación', x: 22.4, z: -16.4, height: 1.8, solid: 0.8 },
     ],
@@ -123,6 +126,49 @@ export const WORLD_1_LAYOUT = Object.freeze({
       { id: 'trap-postsonly', kind: 'goal', trapId: 'trap-postsonly', shape: 'orb', color: 0xd9b25a, name: 'Publicar 24 veces en 90 días, dos por semana', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: 6, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
     ],
   },
+  /**
+   * Los once objetos de la zona 2 en la escalada (007, T060; D77 a D80): nueve puestos (un nicho oficial cada uno, en el orden
+   * de contenido.md 2.1; fondo de izquierda a derecha y luego el frente), "Otro" y "No sé, recomiéndame". Sustituyen a los
+   * objetos viejos de la zona (señales, radar y yunque), ya retirados (T066).
+   * `id` del puesto = su `stallId` (el que recibe `setChosen`); `label` es el nombre corto del letrero y `name`, el oficial.
+   * `optional: true`: el modelo de las máquinas no debe retener la pantalla de carga (E12); mientras tanto se ve una caja.
+   */
+  nicheStalls: [
+    ...NICHE_STALLS.map((stall, i) => ({
+      id: stall.id, kind: 'stall', stallId: stall.id, choosable: true, model: 'maquina', optional: true, shape: 'box', color: stall.color, tint: stall.color, icon: stall.icon,
+      name: stall.name, label: stall.short, short: 'Un tema grande. Pulsa Subir para ver sus subnichos.', action: 'Subir',
+      ...STALL_SPOTS[i], faceTo: ARC_CENTER, height: 2, solid: 0.8,
+    })),
+    // Aparte, juntos junto a la entrada (esquina suroeste), fuera de los pasillos de los puentes.
+    { id: 'other', kind: 'other', model: 'terminal', name: 'Otro, dime cuál', short: 'Escribe tu propio nicho.', action: 'Escribir mi nicho', x: 18.6, z: -17.8, faceTo: ARC_CENTER, height: 1.5, solid: 0.5 },
+    { id: 'recommend', kind: 'recommend', model: 'maquina-recomendar', name: 'No sé, recomiéndame', short: 'Te ayudo a elegir un puesto.', action: 'Pedir recomendación', x: 22, z: -16.6, faceTo: ARC_CENTER, height: 1.8, solid: 0.8 },
+  ],
+  /**
+   * Torre de la escalada (007, T060; contenido 2.3 y contrato E9): fuera de la plataforma de la zona 2, al norte, con un hueco de
+   * 7,5 m que no se cruza saltando (el salto máximo es de unos 4,75 m, y con la ayuda y el margen del borde, unos 6,4 m).
+   * Lo fijo va aquí: el piso base (mismo `top` que la zona), el punto de llegada, el portal "Volver a los puestos" y los modelos
+   * opcionales. Lo variable (subnichos, micro nichos, cima, carteles, competidores) lo crea y destruye el juego con `stage`.
+   * Las plataformas de arriba se miden respecto al centro del piso base: `x` suma, `z` es el desplazamiento al norte (negativo).
+   */
+  nicheTower: {
+    base: { x: 26, z: -47, w: 16, d: 15, top: 1 },
+    floorHeight: 1.5,
+    subs: { xs: [-4.8, 0, 4.8], z: -11.8, w: 4.1, d: 4.1 },
+    micros: { dx: [-3.5, 0, 3.5], z: -17.6, w: 2.9, d: 2.9 },
+    summit: { z: -23.2, w: 4.4, d: 4.4 },
+    /** Dónde aparece el personaje al subir (mirando al norte, yaw 0). */
+    entry: { x: 26, y: 1, z: -41.8, yaw: 0 },
+    /** Portal "Volver a los puestos": el juego lo muestra y pone el botón de acción cerca de él. */
+    portal: { x: 20.5, z: -43.5, reach: 1.7 },
+    models: [{ name: 'visitante-a', optional: true }, { name: 'visitante-b', optional: true }, { name: 'maquina', optional: true }],
+  },
+  /**
+   * Anexos de zona (007, E9): huellas fuera de la plataforma de una zona que cuentan como esa zona para saludar, el marcador y
+   * el haz de guía. Volver de la torre por el portal no es entrar otra vez. No tienen objetos con foco; `route-math` no los incluye.
+   */
+  zoneAnnexes: [
+    { zoneId: 'niche', x: 26, z: -55.95, w: 22, d: 34 },
+  ],
   /**
    * Chispas repartidas por el mundo (T038, D48). `y` es la altura absoluta del centro: las de 0,9 m sobre el suelo
    * se recogen caminando y las de 1,9 m o más piden un salto. `requiresBridge`: solo se ve si ese puente ya está
@@ -156,6 +202,8 @@ export const WORLD_1_LAYOUT = Object.freeze({
    */
   enemies: [
     { id: 'spam-plaza', model: 'spam', height: 1.1, base: 0.4, speed: 2.1, pause: 0.8, path: [{ x: -4.2, z: 5.5 }, { x: -4.2, z: -5.5 }], respawnSeconds: 60 },
+    // Dron del piso base de la torre (007, D49 sin cambios): recorre solo el piso base, a 0,4 m sobre su suelo (`base` es absoluta).
+    { id: 'spam-niche', model: 'spam', height: 1.1, base: 1.4, speed: 2.1, pause: 0.8, path: [{ x: 21.5, z: -49 }, { x: 30.5, z: -49 }], respawnSeconds: 60 },
   ],
   /**
    * Puentes en orden: el primero va de la plaza a la primera zona y está abierto desde el inicio;
