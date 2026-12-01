@@ -243,6 +243,12 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
     }
   }
 
+  /** Precarga en segundo plano los modelos de una zona (los de sus objetos y los que cargará después). Nunca lanza ni bloquea. */
+  async function preload(zoneId, extra = []) {
+    const names = new Set([...extra, ...objects.filter((o) => o.zoneId === zoneId).map((o) => o.spec.model)].filter(Boolean));
+    for (const name of names) { try { await loader.load(name); } catch { /* sigue con formas simples */ } }
+  }
+
   /**
    * Coloca objetos nuevos en una zona (p. ej. los caminos, personas o metas propuestos) y carga su modelo si lo tienen.
    * Devuelve los ids colocados. Nunca lanza.
@@ -302,8 +308,17 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
   }
 
   /** Columna de luz sobre la zona indicada; null la apaga. */
+  /** Haz sobre un punto suelto (p. ej. la puerta de la torre); null lo quita y vuelve a valer la zona en curso. */
+  let guidePoint = null;
+  function setGuidePoint(point) {
+    guidePoint = point && Number.isFinite(point.x) && Number.isFinite(point.z) ? { x: point.x, y: point.y ?? 0, z: point.z } : null;
+    if (guidePoint) { beam.position.set(guidePoint.x, guidePoint.y, guidePoint.z); beam.visible = beamFade > 0.01; }
+    else setActiveZone(activeZone);
+  }
+
   function setActiveZone(zoneId) {
     activeZone = zoneId;
+    if (guidePoint) return;
     const zone = zoneRects.get(zoneId);
     if (zone) beam.position.set(zone.x, zone.top, zone.z);
     else beamFade = 0;
@@ -361,7 +376,7 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
     // Guía: se ve solo si hay una zona en curso y el jugador está fuera de ella; se apaga con un fundido al entrar.
     const dt = Math.min(0.1, Math.max(0, time - lastTime));
     lastTime = time;
-    const wanted = activeZone && zoneRects.has(activeZone) && inZone !== activeZone ? 1 : 0;
+    const wanted = guidePoint || (activeZone && zoneRects.has(activeZone) && inZone !== activeZone) ? 1 : 0;
     beamFade += (wanted - beamFade) * Math.min(1, dt * 3.5);
     if (Math.abs(wanted - beamFade) < 0.01) beamFade = wanted;
     beam.visible = beamFade > 0;
@@ -376,8 +391,8 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
 
   return {
     group: root,
-    loadModels, update, applyCommand, addObjects, removeObjects,
-    setPlayed, markRecommended, setChosen, setActiveZone,
+    loadModels, preload, update, applyCommand, addObjects, removeObjects,
+    setPlayed, markRecommended, setChosen, setActiveZone, setGuidePoint,
     /** Con una pantalla abierta no hay botón de acción ni acciones. */
     setPaused(value) { paused = value; if (value) setFocus(null); },
     get objects() { return objects.map((o) => o.spec); },

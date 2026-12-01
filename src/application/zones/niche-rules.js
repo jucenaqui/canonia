@@ -400,6 +400,11 @@ export function fallbackBatch(rulesData, { stallId, level, subName, seen = [] })
 
 // --- Pieza de la escalada --------------------------------------------------------------------------
 
+/** D86: el texto del jugador ("Escribir la mía") ya limpio y dentro de rango para el piso, o `null`. Es solo un dato para la IA. */
+export function ownSeedText(value, level) {
+  return typeof value === 'string' ? textIn(value, OWN_MIN, level === 'micro' ? MICRO_MAX : SUB_MAX) : null;
+}
+
 /** Una elección de nivel: `{ id }` (opción guardada) u `{ own: texto }`. Nunca las dos. */
 function readLevelChoice(value, max) {
   if (!isPlain(value)) return null;
@@ -408,7 +413,13 @@ function readLevelChoice(value, max) {
   if (hasId === hasOwn) return null;
   if (hasId) return typeof value.id === 'string' && value.id ? { id: value.id } : null;
   const text = textIn(value.own, OWN_MIN, max);
-  return text ? { own: text } : null;
+  if (!text) return null;
+  // D87: `refined` (opcional) es la lectura de la IA sobre lo que escribió el jugador; si no sirve, se ignora.
+  const r = value.refined;
+  const advantage = isPlain(r) ? clean(r.advantage) : null;
+  const risk = isPlain(r) ? clean(r.risk) : null;
+  if (isPlain(r) && COMPETITION_LEVELS.includes(r.competition) && advantage && risk) return { own: text, refined: { competition: r.competition, advantage, risk } };
+  return { own: text };
 }
 
 const levelFail = (field) => fail('invalidChoice', field);
@@ -421,8 +432,8 @@ function originOf({ hasAi, hasOwn, labelChanged }) {
 /** Arma el borrador de la pieza a partir de los tres niveles ya resueltos (`item` null = texto propio). */
 function buildClimbDraft(ctx, { own, stallId, main, sub, micro, hasOwnMain, startLabel = null, edits }) {
   const ownNotes = notesOf(ctx?.rulesData, 'ownUnknown');
-  const hasAi = [sub.item, micro.item].some((item) => item?.source === 'ai');
-  const hasOwn = hasOwnMain || !sub.item || !micro.item;
+  const hasAi = [sub.item, micro.item].some((item) => item?.source === 'ai') || Boolean(sub.refined) || Boolean(micro.refined);
+  const hasOwn = hasOwnMain || !sub.item || !micro.item || Boolean(sub.refined) || Boolean(micro.refined);
 
   const defaultLabel = startLabel
     ?? (micro.item ? (textIn(micro.item.publicLabel, LABEL_MIN, LABEL_MAX) ?? labelFrom(micro.item.name)) : labelFrom(micro.name));
@@ -439,12 +450,12 @@ function buildClimbDraft(ctx, { own, stallId, main, sub, micro, hasOwnMain, star
   const extras = {
     mainNiche: main, subNiche: sub.name, microNiche: micro.name, publicLabel,
     stallId: own ? OTHER_STALL : stallId,
-    subCompetition: sub.item ? levelOr(sub.item.competition, 'unknown') : 'unknown',
-    microCompetition: micro.item ? levelOr(micro.item.competition, 'unknown') : 'unknown',
+    subCompetition: sub.item ? levelOr(sub.item.competition, 'unknown') : levelOr(sub.refined?.competition, 'unknown'),
+    microCompetition: micro.item ? levelOr(micro.item.competition, 'unknown') : levelOr(micro.refined?.competition, 'unknown'),
     choiceId: own ? 'own' : `${stallId}/${sub.item ? sub.id : 'own'}/${micro.item ? micro.id : 'own'}`,
   };
-  const advantage = micro.item ? clean(micro.item.advantage) : ownNotes.advantage;
-  const risk = micro.item ? clean(micro.item.risk) : ownNotes.risk;
+  const advantage = micro.item ? clean(micro.item.advantage) : micro.refined?.advantage ?? ownNotes.advantage;
+  const risk = micro.item ? clean(micro.item.risk) : micro.refined?.risk ?? ownNotes.risk;
   if (advantage) extras.pathAdvantage = advantage;
   if (risk) extras.pathRisk = risk;
   return {
@@ -453,7 +464,7 @@ function buildClimbDraft(ctx, { own, stallId, main, sub, micro, hasOwnMain, star
       content: [main, sub.name, micro.name].join(SEPARATOR),
       extras,
       origin: originOf({ hasAi, hasOwn, labelChanged: publicLabel !== defaultLabel }),
-      warnings: !sub.item || !micro.item ? ['unmeasured'] : [],
+      warnings: (!sub.item && !sub.refined) || (!micro.item && !micro.refined) ? ['unmeasured'] : [],
       editable: ['publicLabel'],
     },
   };
@@ -495,6 +506,7 @@ function prepareClimb(ctx, choice, edits) {
     microDeckKey = `micro:${subChoice.id}`;
   } else {
     sub.name = subChoice.own;
+    sub.refined = subChoice.refined ?? null;
     const owns = isPlain(stallBlock?.ownSubs) ? Object.entries(stallBlock.ownSubs) : [];
     const found = owns.find(([, value]) => normalizeName(value) === normalizeName(subChoice.own));
     microDeckKey = found ? `micro:own:${found[0]}` : null;
@@ -507,6 +519,7 @@ function prepareClimb(ctx, choice, edits) {
     Object.assign(micro, { item, id: microChoice.id, name: item.name });
   } else {
     micro.name = microChoice.own;
+    micro.refined = microChoice.refined ?? null;
   }
   return buildClimbDraft(ctx, { own: false, stallId, main, sub, micro, hasOwnMain: stallId === OTHER_STALL, edits });
 }

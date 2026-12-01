@@ -98,6 +98,8 @@ export const PIX_LINES = Object.freeze({
   'niche.climb.own': 'Esta plataforma es tu idea. Su competencia no está medida: piénsala con calma antes de decidir.',
   'niche.climb.down': 'Bajaste un piso. Desde aquí puedes probar otro camino.',
   'niche.climb.recommend': 'Te ayudo a elegir un puesto con tu fuente de ingreso y los temas que ya miraste. Solo te pregunto una cosa.',
+  'niche.climb.next': 'El puente a la zona de audiencia ya está abierto: síguelo hacia el sur.',
+  'niche.climb.flagDone': '¡Bandera arriba! Baja de la torre y cruza la puerta para volver a los puestos.',
   'niche.climb.approved': '¡Bandera arriba! Tu especialidad quedó aprobada y ya se abrió el puente a la zona de audiencia.',
   'niche.stall.tech': 'Inteligencia artificial y tecnología: mucho interés, y todavía quedan rincones poco cubiertos.',
   'niche.stall.lifestyle': 'Lifestyle: un tema muy amplio, con mucho público y muchísimas cuentas. Pide un enfoque claro.',

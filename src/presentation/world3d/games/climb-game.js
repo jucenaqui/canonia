@@ -8,12 +8,15 @@
 
 import { THREE } from '../three.js';
 import { placeModel } from '../assets.js';
+import { createWander, stepWander, seedFrom } from '../enemy-math.js';
 import { NICHE_CLIMB_TEXT, NICHE_COMPETITION_STYLE, NICHE_STALLS } from '../../../content/world-1/zone-niche.js';
 import { createBaseKit } from '../round-base.js';
-import { createClimbLogic, CLIMB_TUNING, FLOOR, arrangeOptions, withOwnOption, checkOwnText, fallDetected, createPrefetchCache } from './climb-logic.js';
+import { createClimbLogic, CLIMB_TUNING, FLOOR, arrangeOptions, withOwnOption, checkOwnText, fallDetected, createPrefetchCache, crowdPush, CROWD_PUSH, createDoorway, insideDoorway } from './climb-logic.js';
 
 const GOLD = 0xd9b25a;
 const SWAP_SECONDS = 0.55;
+/** D85: el cartel de la plataforma que se pisa se hace pequeño y baja, para dejar ver los del piso siguiente. */
+const TAG_HERE = { scale: 0.5, y: 1.0 };
 const THICKNESS = { [FLOOR.SUB]: 0.7, [FLOOR.MICRO]: 0.5, [FLOOR.SUMMIT]: 0.7 };
 const NOTICE_MS = 2600;
 const IDLE_HINT_SECONDS = 25;
@@ -140,6 +143,7 @@ export function createClimbGame(ctx) {
   let baseLevel = null;
   let portal = null;
   let approvedMode = false;
+  const portalDoor = createDoorway(); // el portal "Volver a los puestos" se cruza caminando (D84)
   let lastUnder = null; // en la torre aprobada: la última plataforma pisada
 
   // --- Plaza: los puestos (el modelo `puesto` con su letrero y su holograma los pone zone-runtime; aquí no se dibuja nada más) ---
@@ -163,7 +167,7 @@ export function createClimbGame(ctx) {
   status.style.cssText = 'position:absolute;top:60px;left:92px;right:120px;padding:3px 8px;border-radius:12px;background:rgba(30,27,58,.82);color:#fff;font:600 12px/1.25 "Space Grotesk","Segoe UI",sans-serif;text-align:center;pointer-events:none;z-index:15;display:none';
   ctx.container.append(status);
 
-  const barWanted = () => logic.state.stage === 'tower' && (logic.current?.floor === FLOOR.BASE || logic.current?.floor === FLOOR.SUB);
+  const barWanted = () => logic.state.stage === 'approved' || logic.state.stage === 'tower' && (logic.current?.floor === FLOOR.BASE || logic.current?.floor === FLOOR.SUB);
   function syncPanel() {
     if (!panel) return;
     const form = panel.root.dataset.view !== 'bar';
@@ -172,6 +176,7 @@ export function createClimbGame(ctx) {
   }
   const panelData = { level: 'sub', batchIndex: 0, total: 1, busy: false, notice: '', guide: null };
   const panel = ctx.openClimbPanel?.({ ...panelData }, {
+    onChangePath: () => changePath(),
     onMore: () => moreOptions(),
     onPrevious: () => previousOptions(),
     onOwn: (level, text) => ownPlatform(level, text),
@@ -198,17 +203,18 @@ export function createClimbGame(ctx) {
 
   function updateBar(notice = '') {
     const deck = logic.deckOf();
-    if (panel && deck) {
+    if (panel && approvedMode && !deck) panel.update({ busy, notice, guide: guideData, approved: true }); // aprobado desde la cima: sin mazo que mostrar
+    else if (panel && deck) {
       const key = keyOf(deck);
       const d = key ? logic.deck(key) : { index: 0, total: 1 };
-      panel.update({ level: deck.level, batchIndex: d.index, total: Math.max(1, d.total), busy, notice, guide: guideData });
+      panel.update({ level: deck.level, batchIndex: d.index, total: Math.max(1, d.total), busy, notice, guide: guideData, approved: approvedMode });
       clearTimeout(noticeTimer);
       if (notice) noticeTimer = setTimeout(() => { if (!destroyed) panel.update({ notice: '' }); }, NOTICE_MS);
     }
     syncPanel();
   }
   function updateStatus() {
-    const info = approvedMode ? { title: logic.tower?.flag ? `${T.card?.title ?? ''}: ${logic.tower.flag}` : '' } : logic.status();
+    const info = approvedMode ? { title: logic.tower?.flag ? `${T.statusApproved ?? 'Nicho aprobado'}: ${logic.tower.flag}` : '' } : logic.status();
     status.textContent = info?.title ?? '';
     status.style.display = info?.title && logic.state.stage !== 'plaza' ? '' : 'none';
   }
@@ -240,7 +246,12 @@ export function createClimbGame(ctx) {
       holder.add(look);
       holder.position.set(x, vis.top, z);
       vis.group.add(holder);
-      const person = { holder, vis, tx: x, tz: z, wait: Math.random() * 2, speed, phase: i * 1.3 };
+      // Pasea al azar por toda su plataforma (D83), sin salirse del borde: el área es el disco del piso a 0,7 m del canto.
+      const hx = Math.max(0.5, vis.w / 2 - 0.7); const hz = Math.max(0.5, vis.d / 2 - 0.7);
+      const area = { x0: vis.x - hx, x1: vis.x + hx, z0: vis.z - hz, z1: vis.z + hz, round: true };
+      const walk = createWander({ area, start: { x, z }, seed: seedFrom(`${vis.level.floor}-${vis.level.slot}-${i}-${Math.round(vis.x)}`), pause: 1.2 });
+      walk.heading = a;
+      const person = { holder, vis, walk, speed, phase: i * 1.3 };
       crowd.push(person); vis.people.push(person);
     }
   }
@@ -254,6 +265,7 @@ export function createClimbGame(ctx) {
     let kicker = level.floor === FLOOR.SUB ? 'Subnicho' : 'Micro nicho';
     if (data.own) kicker = data.tag ?? 'Tu idea';
     else if (data.recommended) kicker += ` · ${T.stall?.recommended ?? 'Recomendada'}`;
+    if (data.filler) return null; // plataforma de relleno: sin cartel
     const tag = canvasSprite(512, 232, 2.7, (g, w, h) => drawTag(g, w, h, { kicker, name: data.name, competition: data.competition, reading, mine: Boolean(data.own) }));
     tag.sprite.position.set(vis.x, vis.top + (level.floor === FLOOR.SUB ? 1.8 : 1.9), vis.z);
     root.add(tag.sprite);
@@ -343,20 +355,58 @@ export function createClimbGame(ctx) {
     syncGhosts();
   }
 
+  /** En la torre aprobada: ¿es una de las plataformas del camino aprobado (subnicho y micro nicho)? Quedan destacadas. */
+  function onApprovedPath(level) {
+    const top = logic.levelsAt(FLOOR.SUMMIT)[0];
+    return Boolean(top) && (level === top.parent || level === top.parent?.parent) && level.floor !== FLOOR.BASE;
+  }
+
+  /** Las plataformas que ya se vieron del recorrido (tandas guardadas por la aplicación): subnichos del piso y micro nichos del camino. */
+  function savedFill(extras) {
+    const out = { fill: { subs: null, micros: null }, slots: {} };
+    const get = (key, i) => { try { const r = ctx.nicheBatchAt?.(extras.stallId, key, i); return r?.ok && !r.then ? r : null; } catch { return null; } };
+    const search = (key, name) => {
+      const first = get(key, 0);
+      if (!first) return null;
+      let found = null;
+      for (let i = 0; i < Math.max(1, first.total ?? 1) && i < 8; i++) {
+        const r = i ? get(key, i) : first;
+        if (!r) continue;
+        const arranged = arrangeOptions(r.batch);
+        const slot = arranged.findIndex((o) => o && o.name === name);
+        if (slot >= 0) return { arranged, slot };
+        found ??= { arranged, slot: -1 };
+      }
+      return found;
+    };
+    const subs = search('sub', extras.subNiche);
+    if (!subs) return out;
+    out.fill.subs = subs.arranged;
+    if (subs.slot >= 0) {
+      out.slots.sub = subs.slot;
+      const id = subs.arranged[subs.slot]?.id;
+      const micros = id ? search(`micro:${id}`, extras.microNiche) : null;
+      if (micros) { out.fill.micros = micros.arranged; if (micros.slot >= 0) out.slots.micro = micros.slot; }
+    }
+    return out;
+  }
+
   /** Solo se ven los carteles de los pisos de arriba (y el de la cima) y la gente del piso que se pisa y de arriba. */
   function refreshVisibility() {
     const floor = logic.current?.floor ?? FLOOR.BASE;
     for (const vis of visuals.values()) {
       const f = vis.level.floor;
       for (const person of vis.people) person.holder.visible = approvedMode || f >= floor;
-      const selected = !approvedMode && vis.level === logic.current && f !== FLOOR.BASE;
-      vis.built?.setSelected(selected); // la plataforma donde se está parado: halo y cartel un poco más grande
+      const standing = approvedMode ? lastUnder?.level : logic.current;
+      const selected = approvedMode ? onApprovedPath(vis.level) : vis.level === logic.current && f !== FLOOR.BASE;
+      const here = vis.level === standing && f !== FLOOR.BASE && f !== FLOOR.SUMMIT; // D85: la plataforma que se pisa
+      vis.built?.setSelected(selected); // la plataforma donde se está parado: halo
       if (vis.tag) {
         vis.tag.sprite.visible = approvedMode || f === FLOOR.SUMMIT || f >= floor; // la elegida (y sus vecinas) siguen con su cartel
-        const k = selected ? 1.18 : 1;
+        const k = here ? TAG_HERE.scale : 1; // pequeño y bajo: no tapa los carteles del piso siguiente
         vis.tag.size ??= [vis.tag.sprite.scale.x, vis.tag.sprite.scale.y];
         vis.tag.sprite.scale.set(vis.tag.size[0] * k, vis.tag.size[1] * k, 1);
-        if (f !== FLOOR.SUMMIT) vis.tag.sprite.position.y = vis.top + (f === FLOOR.SUB ? 1.8 : 1.9) + (selected ? 0.7 : 0) + vis.group.position.y; // la elegida, más alta: no tapa al personaje
+        if (f !== FLOOR.SUMMIT) vis.tag.sprite.position.y = vis.top + (here ? TAG_HERE.y : f === FLOOR.SUB ? 1.8 : 1.9) + vis.group.position.y;
       }
     }
   }
@@ -377,31 +427,24 @@ export function createClimbGame(ctx) {
   }
 
   function updateCrowd(dt, time, body) {
+    let pushX = 0; let pushZ = 0;
     for (const p of crowd) {
       if (!p.holder.visible) continue;
       const h = p.holder; const vis = p.vis; const b = vis.box;
-      const dx = p.tx - h.position.x; const dz = p.tz - h.position.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.15) {
-        p.wait -= dt;
-        if (p.wait <= 0) {
-          const near = logic.current === vis.level && Math.random() < 0.45; // a veces pasea cerca del personaje: se nota la competencia
-          const m = 0.55;
-          p.tx = near ? body.x + (Math.random() - 0.5) * 2 : vis.x + (Math.random() - 0.5) * (vis.w - m * 2);
-          p.tz = near ? body.z + (Math.random() - 0.5) * 2 : vis.z + (Math.random() - 0.5) * (vis.d - m * 2);
-          p.tx = Math.min(b.maxX - m, Math.max(b.minX + m, p.tx));
-          p.tz = Math.min(b.maxZ - m, Math.max(b.minZ + m, p.tz));
-          const ox = (p.tx - vis.x) / (vis.w * 0.42); const oz = (p.tz - vis.z) / (vis.d * 0.42); const r = Math.hypot(ox, oz);
-          if (r > 1) { p.tx = vis.x + (ox / r) * vis.w * 0.42; p.tz = vis.z + (oz / r) * vis.d * 0.42; } // dentro del disco
-          p.wait = 0.4 + Math.random() * 1.6;
-        }
-      } else {
-        const step = Math.min(dist, p.speed * dt);
-        h.position.x += (dx / dist) * step; h.position.z += (dz / dist) * step;
-        h.rotation.y = Math.atan2(dx, dz);
+      const step = stepWander(p.walk, dt, p.speed);
+      const moving = Math.hypot(step.x - h.position.x, step.z - h.position.z) > 1e-4;
+      h.position.x = step.x; h.position.z = step.z;
+      h.rotation.y = Math.atan2(step.dirX, step.dirZ);
+      h.position.y = vis.top + (moving ? Math.abs(Math.sin(time * 8 + p.phase)) * 0.06 : 0);
+      if (body && b && !ctx.isBusy?.()) { // empuja suave: aparta al personaje sin sacarlo de la plataforma
+        const push = crowdPush(body, h.position, b, vis.top, dt);
+        pushX += push.dx; pushZ += push.dz;
       }
-      h.position.y = vis.top + (dist > 0.15 ? Math.abs(Math.sin(time * 8 + p.phase)) * 0.06 : 0);
     }
+    // La suma de varios competidores tiene tope: el control del jugador siempre gana (nunca lo dejan quieto).
+    const len = Math.hypot(pushX, pushZ); const cap = CROWD_PUSH.MAX_SPEED * dt;
+    if (len > cap && len > 0) { pushX *= cap / len; pushZ *= cap / len; }
+    if (pushX || pushZ) ctx.nudgePlayer?.(pushX, pushZ);
   }
 
   function updateFlags(dt, time) {
@@ -474,7 +517,8 @@ export function createClimbGame(ctx) {
   function climb(id, ownMain) {
     const extras = ctx.approvedExtras?.();
     const sameApproved = extras && extras.stallId === id && (id !== 'other' || extras.mainNiche === ownMain);
-    const base = sameApproved ? logic.restoreApproved(extras) : null;
+    const saved = sameApproved ? savedFill(extras) : null;
+    const base = sameApproved ? logic.restoreApproved(extras, saved.slots, saved.fill) : null;
     if (!base && !logic.enterTower({ stallId: id, ownMain })) return false;
     visited.add(id);
     clearTower();
@@ -482,10 +526,11 @@ export function createClimbGame(ctx) {
     buildBase();
     if (approvedMode) { syncVisuals({ animate: false }); lastUnder = visuals.get(baseLevel); }
     ctx.placePlayer(tower.entry, { yaw: tower.entry.yaw ?? 0 });
+    portalDoor.reset();
     ctx.setFullJump?.(CLIMB_TUNING.oneTapFullJump);
     shown = null; idle = 0; jumped = false;
     updateStatus(); refreshVisibility();
-    if (approvedMode) { updateBar(); sayOnce('niche.climb.approved'); return true; }
+    if (approvedMode) { guideToPortal(); updateBar(); sayOnce('niche.climb.approved'); return true; }
     Promise.resolve(sayOnce('niche.climb.base')).then((spoke) => { if (spoke) return sayOnce('niche.climb.edges'); return false; });
     ensureOptions(); updateBar();
     return true;
@@ -499,17 +544,52 @@ export function createClimbGame(ctx) {
   /** Rehace la torre como aprobada, con la bandera subiendo (cuando la aplicación avisa de la elección). */
   function rebuildApproved() {
     const extras = ctx.approvedExtras?.();
-    if (!extras || !logic.restoreApproved(extras)) return;
-    clearTower();
+    // La torre se queda tal cual (todas sus plataformas, para bajar con seguridad); solo se marca el camino aprobado.
+    if (!extras) return;
+    if (!logic.approveInPlace(extras)) { // el jugador no estaba en la cima: se rehace con lo guardado
+      const saved = savedFill(extras);
+      if (!logic.restoreApproved(extras, saved.slots, saved.fill)) return;
+      clearTower(); buildBase(); syncVisuals({ animate: false });
+    }
     approvedMode = true;
-    buildBase();
-    syncVisuals({ animate: false });
     const summit = logic.levelsAt(FLOOR.SUMMIT)[0];
     lastUnder = visuals.get(summit) ?? null;
+    refreshVisibility();
+    guideToPortal();
     updateStatus(); updateBar();
   }
 
+  /** Con la torre aprobada, el haz de luz guía a la puerta "Volver a los puestos". */
+  function guideToPortal() {
+    const p = tower.portal;
+    if (p) ctx.setGuidePoint?.({ x: p.x, y: tower.base.top, z: p.z });
+  }
+
+  /**
+   * En la torre aprobada: "Probar otro camino". Rehace la torre del mismo puesto para escalar de nuevo; lo aprobado no se toca
+   * hasta que el jugador apruebe otra cima (entonces sigue la regla de cambio, FR-011 y FR-020d).
+   */
+  function changePath() {
+    if (!approvedMode) return;
+    const t = logic.tower;
+    const id = t?.stallId;
+    if (!id) return;
+    const entered = logic.enterTower({ stallId: id, ownMain: id === 'other' ? t.base?.name : undefined });
+    if (!entered) return;
+    clearTower();
+    approvedMode = false;
+    buildBase();
+    ctx.placePlayer(tower.entry, { yaw: tower.entry.yaw ?? 0 });
+    portalDoor.reset();
+    shown = null; idle = 0; jumped = false;
+    updateStatus(); refreshVisibility();
+    ensureOptions(); updateBar();
+  }
+
   function leaveToPlaza() {
+    const wasApproved = approvedMode;
+    portalDoor.reset();
+    ctx.setGuidePoint?.(null);
     logic.leaveTower();
     clearTower();
     approvedMode = false;
@@ -520,6 +600,7 @@ export function createClimbGame(ctx) {
     const z = Math.min(spot.z + 2.2, zoneRect.z + zoneRect.d / 2 - 1.2);
     ctx.placePlayer({ x: spot.x, y: zoneRect.top, z }, { yaw: 0 });
     shown = null;
+    if (wasApproved) { try { ctx.onApprovedReturn?.(); } catch { /* la guía es opcional */ } } // el haz pasa al puente de la zona siguiente
   }
 
   function retryFromSummit() {
@@ -530,7 +611,7 @@ export function createClimbGame(ctx) {
   function placeOn(vis) {
     const z = vis.level.floor === FLOOR.BASE ? vis.z + vis.d / 2 - 2 : vis.z + vis.d / 2 - 0.9; // en su mitad delantera
     ctx.placePlayer({ x: vis.x, y: vis.top, z }, { yaw: 0 });
-    shown = null; jumped = false;
+    shown = null; jumped = false; portalDoor.reset();
   }
 
   // --- Opciones de los pisos: tandas de la aplicación ---
@@ -651,7 +732,7 @@ export function createClimbGame(ctx) {
     const key = keys.get(sig);
     const own = ownAt.get(sig);
     const list = Array.isArray(batch) ? batch.filter(Boolean).slice(0, 3) : [];
-    const arranged = own && own.key === key && own.index === (key ? logic.deck(key).index : 0) ? withOwnOption(list, own.text) : arrangeOptions(list);
+    const arranged = own && own.key === key && own.index === (key ? logic.deck(key).index : 0) ? withOwnOption(list, own.text, ownTagOf(own), own.refined) : arrangeOptions(list);
     logic.setOptions(floor, arranged);
     syncVisuals();
     updateBar(notice);
@@ -688,7 +769,13 @@ export function createClimbGame(ctx) {
     if (plan) reviewAt(deck, sigOf(deck), plan.index, plan.notice);
   }
 
-  /** "Escribir la mía": la plataforma del centro es del jugador; las otras dos se quedan. Vive en el juego hasta aprobar. */
+  const ownTagOf = (own) => (own?.refined ? (T.own.tagFromIdea ?? T.own.tag) : T.own.tag);
+
+  /**
+   * "Escribir la mía": la plataforma del centro es del jugador; las otras dos se quedan. Vive en el juego hasta aprobar.
+   * D86: sale enseguida con lo que escribió; la IA lo convierte en un subnicho (o micro nicho) bien formado y, si llega a
+   * tiempo y el jugador sigue en ese piso, la plataforma pasa a mostrar esa versión. Sin IA o si falla, se queda su texto.
+   */
   function ownPlatform(level, text) {
     const deck = logic.deckOf();
     if (!deck || deck.level !== level) return { ok: false, reason: 'failed' };
@@ -699,12 +786,30 @@ export function createClimbGame(ctx) {
     for (const lv of logic.levelsAt(floor)) shownNow[lv.slot] = lv.data;
     const sig = sigOf(deck);
     const key = keys.get(sig);
-    ownAt.set(sig, { key, index: key ? logic.deck(key).index : 0, text: checked.text });
+    const entry = { key, index: key ? logic.deck(key).index : 0, text: checked.text, refined: null };
+    ownAt.set(sig, entry);
     logic.setOptions(floor, withOwnOption(shownNow, checked.text));
     syncVisuals();
     updateBar();
     ctx.say('niche.climb.own');
+    refineOwn(deck, sig, entry, floor);
     return { ok: true };
+  }
+
+  async function refineOwn(deck, sig, entry, floor) {
+    if (typeof ctx.refineOwnOption !== 'function') return;
+    let result;
+    try { result = await ctx.refineOwnOption(deck, entry.text); } catch { return; }
+    if (destroyed || !result?.ok || !result.item) return;
+    // Vale solo si el jugador sigue en el mismo piso, con ese mismo texto propio y sin haber cambiado de tanda.
+    if (ownAt.get(sig) !== entry || sigOf(logic.deckOf() ?? {}) !== sig || logic.state.stage !== 'tower') return;
+    entry.refined = result.item;
+    const shownNow = [null, null, null];
+    for (const lv of logic.levelsAt(floor)) shownNow[lv.slot] = lv.data;
+    if (!shownNow[1]?.own) return; // la plataforma propia ya no está (otra tanda)
+    logic.setOptions(floor, withOwnOption(shownNow, entry.text, ownTagOf(entry), entry.refined));
+    syncVisuals();
+    updateBar();
   }
 
   function makeGuide(deck, guide) {
@@ -796,7 +901,7 @@ export function createClimbGame(ctx) {
     let under = null;
     if (body.onGround) {
       under = platformUnder(body);
-      if (approvedMode) { if (under) lastUnder = under; }
+      if (approvedMode) { if (under && under !== lastUnder) { lastUnder = under; refreshVisibility(); } }
       else if (under && under.level !== logic.current) {
         const result = logic.land(under.level.floor, under.level.slot);
         if (result.ok) arrived(result);
@@ -823,16 +928,14 @@ export function createClimbGame(ctx) {
     // Botón de acción: portal, bandera o bajar un piso.
     const current = approvedMode ? lastUnder?.level : logic.current;
     const p = tower.portal;
-    const nearPortal = current?.floor === FLOOR.BASE && body.y < tower.base.top + 0.5 && Math.hypot(body.x - p.x, body.z - p.z) <= p.reach + 0.25;
+    if (portalDoor.update(current?.floor === FLOOR.BASE && insideDoorway(body, p, tower.base.top))) { leaveToPlaza(); return; }
     const summit = !approvedMode && current?.floor === FLOOR.SUMMIT ? visuals.get(current) : null;
     const nearFlag = Boolean(summit) && Math.hypot(body.x - summit.x, body.z - (summit.z - 1)) < 2.2;
     let label = null;
-    if (nearPortal) label = T.actions?.portal ?? 'Volver a los puestos';
-    else if (nearFlag) label = T.actions?.flag ?? 'Izar mi bandera';
+    if (nearFlag) label = T.actions?.flag ?? 'Izar mi bandera';
     else if (current && current.floor > FLOOR.BASE) label = T.actions?.down ?? 'Bajar un piso';
     showAction(label);
     if (actionPressed && label) {
-      if (nearPortal) { leaveToPlaza(); return; }
       if (approvedMode) {
         const parent = visuals.get(current.parent);
         if (parent) { placeOn(parent); lastUnder = parent; }

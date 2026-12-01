@@ -219,7 +219,7 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
     onFrame(dt, { time, body: bodySnapshot(body), actionPressed: input.actionPressed });
     // Tras un empujón el personaje parpadea mientras es invulnerable.
     hero.group.visible = !enemies.invulnerable || Math.floor(time * 10) % 2 === 0;
-    hall.update(time); baseKit.tick(time);
+    hall.update(time, dt, body); baseKit.tick(time);
     zoneRuntime?.update(time, body, input.actionPressed);
     view.followPlayer(body, yaw, dt, pitch);
     // Después de la cámara: PIX, al hablar, se coloca respecto a donde ya quedó.
@@ -245,6 +245,9 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
     view.snapCamera(); hero.snapPix();
   }
 
+  /** Desplaza un poco al personaje (el empujón suave de los competidores de la torre, 007). El juego ya lo recortó al borde. */
+  function nudge(dx, dz) { if (Number.isFinite(dx) && Number.isFinite(dz)) { body.x += dx; body.z += dz; } }
+
   /** Torre de la zona 2 (007, D81): con `true`, un toque da el salto completo. Solo lo pone el juego mientras el cuerpo está en el anexo. */
   function setFullJump(value) { body.fullJump = Boolean(value); }
 
@@ -265,7 +268,7 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
 
   return {
     start, stop, pause, resume, placeAt, setTuning, setFullJump, get paused() { return paused; }, loadModels, openBridge, lightZone, body, controls, view,
-    scene, loader, boxes, addFadeable: view.addFadeable, zoneRuntime, hud, hero, setScreenOpen, sparks, enemies,
+    scene, loader, boxes, addFadeable: view.addFadeable, zoneRuntime, hud, hero, setScreenOpen, sparks, enemies, nudge,
     destroy() { stop(); document.removeEventListener('visibilitychange', onVisibility); zoneRuntime?.destroy(); baseKit.dispose(); sparks.destroy(); enemies.destroy(); hud?.destroy(); controls.destroy(); },
   };
 }

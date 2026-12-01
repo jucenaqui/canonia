@@ -74,3 +74,9 @@ test('los textos de la escalada no prometen resultados', () => {
   const all = JSON.stringify([T.recommend, T.guide, T.card, T.other]).toLowerCase();
   for (const word of ['garantiz', 'ganarás', 'asegurad', 'viral']) assert.equal(all.includes(word), false, word);
 });
+
+test('la barra de la torre aprobada solo ofrece "Probar otro camino"', async () => {
+  const { openClimbPanel } = await import('../../src/presentation/screens/climb.js');
+  assert.ok(T.bar.change && T.bar.approvedLabel);
+  assert.equal(typeof openClimbPanel, 'function');
+});

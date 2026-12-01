@@ -196,10 +196,33 @@ export function startZoneView({
   // --- Ayuda y pausa (T040, T041): estado del motor, sin eventos hacia la aplicación ---
   const assist = createAssist({ enabled: assistPref.load() });
   const route = buildRoute(layout);
+  /** La zona a la que apunta el haz de guía: la zona en curso o, si ya está aprobada, la siguiente cuyo puente está abierto. */
+  const guideTarget = (zoneId) => {
+    if (!isApproved(zoneId)) return zoneId;
+    const next = layout.bridges.find((b) => b.opensAfter === zoneId)?.to;
+    return next && layout.zones.some((z) => z.id === next) && isBridgeOpen(next) && !isApproved(next) ? next : null;
+  };
   const isBridgeOpen = (to) => {
     const bridge = layout.bridges.find((b) => b.to === to);
     return Boolean(bridge) && (bridge.opensAfter === null || isApproved(bridge.opensAfter));
   };
+  /** Precarga en segundo plano los modelos de las dos zonas que siguen sin aprobar (la siguiente y la de después). */
+  const preloaded = new Set();
+  const prepared = new Set();
+  function preloadUpcoming() {
+    const upcoming = layout.zones.filter((z) => !isApproved(z.id)).slice(0, 2);
+    for (const zone of upcoming) {
+      if (preloaded.has(zone.id)) continue;
+      preloaded.add(zone.id);
+      world.zoneRuntime?.preload?.(zone.id, layout.zonePreload?.[zone.id]);
+    }
+    // Zonas con juego propio ya alcanzables: el juego adelanta su trabajo (p. ej. pedir las personas a la IA) una sola vez.
+    for (const zone of layout.zones) {
+      if (prepared.has(zone.id) || isApproved(zone.id) || !isPlayed(zone.id) || !isBridgeOpen(zone.id)) continue;
+      prepared.add(zone.id);
+      zoneGames.prepare(zone.id);
+    }
+  }
   let assistScreen = null;
   let pauseUi = null;
   let pauseActive = false;
@@ -233,7 +256,7 @@ export function startZoneView({
       callbacks: {
         onZoneEntered(zoneId) {
           currentZone = zoneId;
-          world.zoneRuntime.setActiveZone(isApproved(zoneId) ? null : zoneId);
+          world.zoneRuntime.setActiveZone(guideTarget(zoneId));
           refreshHud();
           events.emit(WORLD3D_EVENTS.ZONE_ENTERED, { zoneId });
           if (isPlayed(zoneId)) zoneGames.enter(zoneId);
@@ -279,10 +302,18 @@ export function startZoneView({
       content: zoneContent[zone.id] ?? null,
       runtime: world.zoneRuntime,
       say: (idOrText, options = {}) => pixSay(idOrText, { keep: true, ...options }),
+      // Escalada: al cruzar la puerta "Volver a los puestos", el haz de luz apunta al puente de la zona siguiente.
+      onApprovedReturn: () => {
+        const target = guideTarget(zone.id);
+        world.zoneRuntime.setActiveZone(target);
+        if (target && Object.hasOwn(pixLines, 'niche.climb.next')) pixSay('niche.climb.next', { keep: true });
+      },
+      setGuidePoint: (point) => world.zoneRuntime.setGuidePoint(point),
       requestApproval: (choice, options = {}) => { openApprovalCard(zone.id, choice, options); },
       // Escalada (007): lo fijo de la torre y los puestos, el salto completo de la torre y el panel de la barra de tandas (screens/climb.js).
       layout: { zone: layout.zones.find((z) => z.id === zone.id) ?? null, nicheTower: layout.nicheTower ?? null, nicheStalls: layout.nicheStalls ?? [] },
       setFullJump: (value) => world.setFullJump(value),
+      nudgePlayer: (dx, dz) => world.nudge(dx, dz),
       openClimbPanel: (data, callbacks) => openClimbPanel(dom.screens, data, callbacks, { texts }),
       requestProposals: async (input, options) => (await zoneProposals?.requestProposals?.(zone.id, input, options)) ?? { ok: false, reason: 'failed', canGuide: false, canOwn: true },
       checkGoal: async (goalRef) => (await zoneFlow.checkGoal?.(zone.id, goalRef)) ?? { ok: false, reason: 'failed' },
@@ -301,6 +332,7 @@ export function startZoneView({
       // Escalada: llaman a los casos de uso y nunca lanzan (si no hay `zoneProposals`, devuelven el fallo de siempre).
       requestNicheBatch: (deck, options) => safeNiche(() => zoneProposals?.requestNicheBatch?.(deck, options)),
       nicheBatchAt: (stallId, deckKey, index) => { try { return zoneProposals?.nicheBatchAt?.(stallId, deckKey, index) ?? NICHE_FAILED; } catch { return NICHE_FAILED; } },
+      refineOwnOption: (deck, text) => safeNiche(() => zoneProposals?.refineOwnOption?.(deck, text)),
       readNicheBatchGuideAnswer: (deck, raw) => safeNiche(() => zoneProposals?.readNicheBatchGuideAnswer?.(deck, raw)),
       recommendStall: (input) => safeNiche(() => zoneProposals?.recommendStall?.(input)),
       // Zona 3 (audiencia): si PIX está presentando o hay una tarjeta (el juego espera para hablar) y lo ya aprobado, solo lectura.
@@ -412,6 +444,7 @@ export function startZoneView({
       // Zona 2: lo guardado es el choiceId "<puesto>/<sub>/<micro>" (A8); se enciende el puesto.
       const shown = name === WORLD3D_COMMANDS.SET_CHOSEN && data?.zoneId === 'niche' && typeof data.optionId === 'string' ? { ...data, optionId: data.optionId.split('/')[0] } : data;
       world.zoneRuntime.applyCommand(name, shown); refreshHud();
+      preloadUpcoming();
       if (name === WORLD3D_COMMANDS.SET_CHOSEN || name === WORLD3D_COMMANDS.LIGHT_ZONE) zoneGames.command(name, data);
     }));
   }
@@ -443,7 +476,7 @@ export function startZoneView({
 
   function refreshHud() {
     const states = {};
-    for (const zone of layout.zones) states[zone.id] = isApproved(zone.id) ? 'done' : zone.id === currentZone ? 'current' : 'pending';
+    for (const zone of layout.zones) states[zone.id] = isApproved(zone.id) && pieceOf(zone.id).status !== NEEDS_REVIEW ? 'done' : zone.id === currentZone ? 'current' : 'pending';
     world.hud.setProgress(states);
     world.hud.setSparks(session.world3d.sparks);
     world.hud.setReviewCount(session.inventory.list().filter((p) => p.status === NEEDS_REVIEW).length);
@@ -646,7 +679,8 @@ export function startZoneView({
             if (retry) { try { options.onRetry?.(); } catch { /* el juego falló: el mundo sigue */ } }
             if (sayChosenAfterClose) {
               sayChosenAfterClose = false;
-              const key = zoneId === 'niche' && Object.hasOwn(pixLines, 'niche.climb.approved') ? 'niche.climb.approved' : `${zoneId}.chosen`;
+              const nicheKey = ['niche.climb.flagDone', 'niche.climb.approved'].find((k) => Object.hasOwn(pixLines, k));
+              const key = zoneId === 'niche' && nicheKey ? nicheKey : `${zoneId}.chosen`;
               if (Object.hasOwn(pixLines, key)) pixSay(key, { keep: true });
             }
           },
@@ -746,7 +780,7 @@ export function startZoneView({
     const { x, z } = world.body;
     const area = areaOf(layout, x, z);
     noteProgress(assist, { area, x, z });
-    if (area !== lastArea) { lastArea = area; rememberPlace(area); }
+    if (area !== lastArea) { lastArea = area; rememberPlace(area); preloadUpcoming(); }
   }, 500);
   for (const key of session.world3d.minigamesDone) {
     const [zoneId, optionId] = key.split(':');
@@ -759,7 +793,7 @@ export function startZoneView({
     world,
     minigames,
     zoneGames,
-    start() { world.start(); return world.loadModels(); },
+    start() { world.start(); return world.loadModels().finally(preloadUpcoming); },
     voice,
     destroy() {
       clearInterval(watcher);

@@ -462,6 +462,20 @@ function cleanBatchItem(item, level) {
   return result;
 }
 
+/**
+ * D86: texto del jugador que la IA convierte en UNA opción (`input.seed`). Es solo un dato: se limpia, se acota (3 a 80 en
+ * sub y 3 a 120 en micro) y pasa el filtro de promesas. `null` si no hay seed; `undefined` si hay pero no sirve.
+ * @returns {string | null | undefined}
+ */
+export function seedOf(request) {
+  const raw = request?.input?.seed;
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'string') return undefined;
+  const max = request?.input?.level === 'micro' ? NICHE_BATCH_LIMITS.microName : NICHE_BATCH_LIMITS.subName;
+  const text = strictText(raw, NICHE_BATCH_LIMITS.nameMin, max);
+  return text === null ? undefined : text;
+}
+
 function batchContext(request, mode) {
   const level = request?.input?.level === 'micro' ? 'micro' : 'sub';
   const exclude = new Set((Array.isArray(request?.input?.exclude) ? request.input.exclude : []).map(normalizeName));
@@ -488,6 +502,9 @@ export function validateNicheBatch(value, { request, mode = 'direct' } = {}) {
     if (seen.has(key)) continue;
     seen.add(key);
     items.push(item);
+  }
+  if (!guide && request?.input?.seed !== undefined && request?.input?.seed !== null) { // D86: convertir el texto del jugador = una sola opción
+    return items.length >= 1 ? { ok: true, items: items.slice(0, 1) } : { ok: false };
   }
   const min = guide ? NICHE_BATCH_LIMITS.minGuide : NICHE_BATCH_LIMITS.minDirect;
   if (items.length < min) return { ok: false };

@@ -93,10 +93,15 @@ export function checkOwnText(text, max, min = NICHE_CLIMB_TEXT.own.min) {
 /**
  * Pone la plataforma propia en el centro. Las otras dos quedan intactas; con menos de tres opciones, la que estaba al
  * centro pasa a un lado libre (nadie se pierde). Devuelve siempre tres plataformas (`null` donde no hay nada).
+ * D86: con `refined` (la versión que armó la IA a partir del texto) la plataforma muestra ese nombre, su competencia estimada
+ * y su ventaja y riesgo; sin ella queda el texto propio, con la competencia sin medir.
  */
-export function withOwnOption(options, text, ownTag = NICHE_CLIMB_TEXT.own.tag) {
+export function withOwnOption(options, text, ownTag = NICHE_CLIMB_TEXT.own.tag, refined = null) {
   const slots = (Array.isArray(options) && options.length === 3) ? [...options] : arrangeOptions(options);
-  const own = {
+  const own = refined && typeof refined.name === 'string' ? {
+    id: null, own: true, name: clean(refined.name), competition: refined.competition, tag: ownTag, source: 'ai', recommended: false,
+    advantage: refined.advantage, risk: refined.risk, ...(refined.publicLabel ? { publicLabel: refined.publicLabel } : {}),
+  } : {
     id: null, own: true, name: clean(text), competition: 'unknown', tag: ownTag, source: 'own', recommended: false,
     advantage: NICHE_LEVEL_TEXTS.unknownOwn.advantage, risk: NICHE_LEVEL_TEXTS.unknownOwn.risk,
   };
@@ -201,7 +206,13 @@ export function createClimbLogic({
     if (!current || current.floor !== FLOOR.SUMMIT) return null;
     const microLevel = current.parent;
     const subLevel = microLevel.parent;
-    const pick = (level) => (level.data.own ? { own: level.data.name } : { id: level.data.id });
+    // D87: si la IA convirtió lo escrito (source 'ai'), la elección lleva su competencia estimada para guardarla en la pieza.
+    const pick = (level) => {
+      const d = level.data;
+      if (!d.own) return { id: d.id };
+      if (d.source !== 'ai') return { own: d.name };
+      return { own: d.name, refined: { competition: d.competition, advantage: d.advantage, risk: d.risk } };
+    };
     return { type: 'climb', stallId, ...(stallId === 'other' ? { ownMain } : {}), sub: pick(subLevel), micro: pick(microLevel) };
   }
 
@@ -381,15 +392,37 @@ export function createClimbLogic({
     // --- Torre aprobada ---
 
     /** Rehace la torre aprobada desde `extras` (al entrar en la zona ya aprobada o al aprobar). Devuelve el piso base, o `null`. */
-    restoreApproved(extras) {
+    /** Al aprobar en la misma visita: la torre se queda tal cual (todas sus plataformas); solo cambia la etapa. `true` si se pudo. */
+    approveInPlace(extras) {
+      if (stage !== 'tower' || !summit || current !== summit) return false;
+      const tower = towerFromExtras(extras, stalls, competitors);
+      if (!tower) return false;
+      stage = 'approved'; approved = tower;
+      return true;
+    },
+
+    /**
+     * Rehace la torre aprobada desde `extras`. `fill` (`{ subs, micros }`: datos de plataformas vistas, hasta tres por piso) pone
+     * las demás plataformas del recorrido; donde no hay dato queda una plataforma de relleno sin cartel, para bajar con seguridad.
+     */
+    restoreApproved(extras, slots = {}, fill = null) {
       const tower = towerFromExtras(extras, stalls, competitors);
       if (!tower) return null;
       reset();
       stage = 'approved'; approved = tower; stallId = tower.stallId; ownMain = tower.stallId === 'other' ? tower.base.name : null;
       base = makeLevel(FLOOR.BASE, 0, { name: tower.base.name, competition: tower.base.competition, stallId: tower.stallId }, null);
-      const subLevel = makeLevel(FLOOR.SUB, 1, { id: null, name: tower.sub.name, competition: tower.sub.competition }, base);
-      const microLevel = makeLevel(FLOOR.MICRO, 1, { id: null, name: tower.micro.name, competition: tower.micro.competition, publicLabel: tower.flag }, subLevel);
-      subs = [null, subLevel, null]; micros = [null, microLevel, null];
+      const subSlot = [0, 1, 2].includes(slots?.sub) ? slots.sub : 1;
+      const microSlot = [0, 1, 2].includes(slots?.micro) ? slots.micro : 1;
+      const subLevel = makeLevel(FLOOR.SUB, subSlot, { id: null, name: tower.sub.name, competition: tower.sub.competition }, base);
+      const microLevel = makeLevel(FLOOR.MICRO, microSlot, { id: null, name: tower.micro.name, competition: tower.micro.competition, publicLabel: tower.flag }, subLevel);
+      const side = (floor, i, data, parent) => {
+        const ok = data && typeof data.name === 'string' && data.name.trim();
+        const level = makeLevel(floor, i, ok ? data : { name: '', competition: 'unknown', filler: true }, parent);
+        if (!ok) level.competitors = 0;
+        return level;
+      };
+      subs = [0, 1, 2].map((i) => (i === subSlot ? subLevel : fill ? side(FLOOR.SUB, i, fill.subs?.[i], base) : null));
+      micros = [0, 1, 2].map((i) => (i === microSlot ? microLevel : fill ? side(FLOOR.MICRO, i, fill.micros?.[i], subLevel) : null));
       summit = makeLevel(FLOOR.SUMMIT, 0, { name: tower.flag, label: tower.flag, competition: 'unknown' }, microLevel);
       summit.competitors = 0;
       visited.add(base); current = base; // sin arrive(): llegar al piso base borraría los micro nichos y la cima que se acaban de rehacer
@@ -420,4 +453,62 @@ export function createPrefetchCache() {
     take(sig) { const promise = pending.get(sig) ?? null; pending.delete(sig); return promise; },
     clear() { pending.clear(); },
   };
+}
+
+/** Empujón suave de los competidores (contenido.md: "pasean y empujan suave"). Medidas en metros. */
+export const CROWD_PUSH = Object.freeze({
+  REACH: 0.75,        // distancia entre centros a la que el competidor empieza a empujar
+  RATE: 5,            // qué tan rápido se aparta el personaje (1/s): suave, sin salto
+  EDGE: 0.45,         // el empujón nunca lo lleva a menos de esto del borde de la plataforma
+  MAX_SPEED: 1.5,     // tope de la suma de todos los empujones (m/s); caminar es bastante más rápido
+  HEIGHT: 1.4,       // por encima de esta altura sobre el piso (saltando) no lo toca
+});
+
+/**
+ * Cuánto se desplaza el personaje en este cuadro por un competidor que lo toca. Solo en horizontal, en dirección contraria
+ * al competidor, y recortado para que el resultado quede dentro de la plataforma (`box`, con `EDGE` de margen): nunca lo tira
+ * ni le quita chispas. Si ya está pegado al borde, se queda donde está.
+ * @returns {{ dx: number, dz: number }}
+ */
+export function crowdPush(body, person, box, top, dt) {
+  const none = { dx: 0, dz: 0 };
+  if (!(dt > 0) || body.y < top - 0.5 || body.y > top + CROWD_PUSH.HEIGHT) return none;
+  let ax = body.x - person.x; let az = body.z - person.z;
+  const dist = Math.hypot(ax, az);
+  if (dist >= CROWD_PUSH.REACH) return none;
+  if (dist < 1e-3) { ax = 1; az = 0; } else { ax /= dist; az /= dist; }
+  const overlap = CROWD_PUSH.REACH - dist;
+  const move = overlap * Math.min(1, dt * CROWD_PUSH.RATE);
+  const clampAxis = (value, delta, min, max) => {
+    const lo = min + CROWD_PUSH.EDGE; const hi = max - CROWD_PUSH.EDGE;
+    const next = value + delta;
+    if (delta > 0) return value >= hi ? 0 : Math.min(next, hi) - value;
+    return value <= lo ? 0 : Math.max(next, lo) - value;
+  };
+  return { dx: clampAxis(body.x, ax * move, box.minX, box.maxX), dz: clampAxis(body.z, az * move, box.minZ, box.maxZ) };
+}
+
+/**
+ * Puerta que se cruza caminando (D84). Solo se activa al ENTRAR en el hueco viniendo de fuera: quien reaparece o llega
+ * ya dentro no la activa; hay que salir del hueco una vez para que quede lista.
+ */
+export function createDoorway() {
+  let armed = false;
+  return {
+    /** `inside`: el personaje está dentro del hueco en este cuadro. Devuelve true solo en el cuadro en que cruza. */
+    update(inside) {
+      if (!inside) { armed = true; return false; }
+      if (!armed) return false;
+      armed = false;
+      return true;
+    },
+    /** Deja la puerta sin armar (al colocar al personaje, al subir o al bajar). */
+    reset() { armed = false; },
+    get armed() { return armed; },
+  };
+}
+
+/** ¿El personaje está en el hueco de la puerta? `radius` es el medio ancho del hueco; `top` la altura del suelo. */
+export function insideDoorway(body, door, top, radius = 0.75) {
+  return body.y < top + 0.6 && Math.hypot(body.x - door.x, body.z - door.z) <= radius;
 }

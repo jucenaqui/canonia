@@ -37,3 +37,16 @@ test('un objeto declarado por el contenido trae su alcance, su botón y su frase
   assert.equal(focusLine(spec, undefined), 'Ve qué responde el radar.');
   assert.equal(ringRadius({ solid: 1 }), 1.55); // sin `reach`, igual que antes
 });
+
+test('prepare avisa al juego de su zona y un juego que falla no rompe el mundo', () => {
+  const games = createZoneGames();
+  const seen = [];
+  games.register('audience', () => ({ onPrepare: (id) => seen.push(id) }));
+  games.register('time', () => ({ onPrepare() { throw new Error('x'); } }));
+  games.start('audience', {});
+  games.start('time', {});
+  games.prepare('audience');
+  assert.doesNotThrow(() => games.prepare('time'));
+  assert.doesNotThrow(() => games.prepare('inexistente'));
+  assert.deepEqual(seen, ['audience']);
+});

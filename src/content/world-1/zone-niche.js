@@ -84,6 +84,8 @@ export const NICHE_CLIMB_TEXT = Object.freeze({
     more: 'Ver otras opciones',
     previous: 'Anteriores',
     own: 'Escribir la mía',
+    approvedLabel: 'Tu camino está aprobado. Si quieres otro, puedes cambiarlo.',
+    change: 'Probar otro camino',
   }),
   notices: Object.freeze({
     fresh: 'Tres opciones nuevas',
@@ -100,6 +102,7 @@ export const NICHE_CLIMB_TEXT = Object.freeze({
     cancel: 'Cancelar',
     tooShort: 'Escribe al menos 3 letras',
     tag: 'Tu idea',
+    tagFromIdea: 'A partir de tu idea',
     min: 3,
     subMax: 80,
     microMax: 120,
@@ -111,6 +114,7 @@ export const NICHE_CLIMB_TEXT = Object.freeze({
     micro: 'Piso 3 · Micro nicho · {level}',
     summit: 'Cima',
   }),
+  statusApproved: 'Nicho aprobado',
   actions: Object.freeze({ climb: 'Subir', down: 'Bajar un piso', flag: 'Izar mi bandera', portal: 'Volver a los puestos' }),
   stall: Object.freeze({
     sheetLegend: 'Orientación general, no es un dato medido.',

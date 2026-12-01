@@ -235,6 +235,20 @@ test('la cima pide abrir la tarjeta por callback y nunca aprueba', () => {
   assert.equal(logic.state.stage, 'tower', 'abrir la tarjeta no aprueba: la torre sigue sin bandera');
 });
 
+test('D87: la elección de una plataforma "A partir de tu idea" lleva la competencia estimada en "refined"', () => {
+  const { logic, calls } = make();
+  const refined = { name: 'Esmaltes para novatos', competition: 'low', advantage: 'Es fácil de mostrar.', risk: 'Hay mucha oferta.' };
+  logic.enterTower({ stallId: 'other', ownMain: 'Cerámica' });
+  logic.setOptions(FLOOR.SUB, withOwnOption([], 'Esmaltes'));
+  logic.land(FLOOR.SUB, 1);
+  logic.setOptions(FLOOR.MICRO, withOwnOption([], 'esmaltes novatos', 'A partir de tu idea', refined));
+  logic.land(FLOOR.MICRO, 1);
+  logic.land(FLOOR.SUMMIT, 0);
+  logic.pressAction({ nearFlag: true });
+  assert.deepEqual(calls.cards[0].sub, { own: 'Esmaltes' });
+  assert.deepEqual(calls.cards[0].micro, { own: 'Esmaltes para novatos', refined: { competition: 'low', advantage: 'Es fácil de mostrar.', risk: 'Hay mucha oferta.' } });
+});
+
 test('la elección lleva "own" para lo escrito y ownMain para el puesto "Otro"', () => {
   const { logic, calls } = make();
   logic.enterTower({ stallId: 'other', ownMain: 'Cerámica' });
@@ -366,4 +380,93 @@ test('el caché de pedidos adelantados pide una sola vez por mazo y no rechaza n
   assert.equal(cache.has('micro:s1'), false);
   assert.equal(cache.take('micro:s1'), null);
   assert.deepEqual(await cache.ensure('x', async () => { throw new Error('boom'); }), { ok: false, reason: 'failed' });
+});
+
+test('desde la torre aprobada se puede volver a escalar el mismo puesto y elegir otro subnicho (FR-011, FR-020d)', () => {
+  const extras = {
+    mainNiche: 'Viajes', subNiche: 'Escapadas de fin de semana', microNiche: 'Escapadas en tren con mochila', publicLabel: 'Escapadas en tren',
+    stallId: 'travel', subCompetition: 'medium', microCompetition: 'unknown', choiceId: 'travel/s2/s2m1',
+  };
+  const { logic } = make();
+  logic.restoreApproved(extras);
+  assert.equal(logic.state.stage, 'approved');
+  // En aprobada, pisar un subnicho no abre nada: la torre está fija. Por eso existe "Probar otro camino".
+  assert.equal(logic.land(FLOOR.SUB, 0).ok, false, 'otro slot de subnicho no existe en la torre aprobada');
+  // Volver a escalar el mismo puesto, con el nombre y el puesto de la torre aprobada.
+  const t = logic.tower;
+  const base = logic.enterTower({ stallId: t.stallId });
+  assert.equal(logic.state.stage, 'tower');
+  assert.equal(base.data.name, 'Viajes');
+  logic.setOptions(FLOOR.SUB, BATCH);
+  logic.land(FLOOR.SUB, 2);
+  assert.equal(logic.current.floor, FLOOR.SUB);
+  assert.equal(logic.deckOf().level, 'micro', 'al elegir otro subnicho se abre el siguiente nivel');
+  // Con "Otro" el nombre del puesto sale del piso base de la torre aprobada.
+  const own = { ...extras, stallId: 'other', mainNiche: 'Cerámica', choiceId: 'own' };
+  logic.restoreApproved(own);
+  assert.equal(logic.enterTower({ stallId: logic.tower.stallId, ownMain: logic.tower.base.name }).data.name, 'Cerámica');
+});
+
+test('los competidores empujan suave y nunca sacan al personaje de la plataforma', async () => {
+  const { crowdPush, CROWD_PUSH } = await import('../../src/presentation/world3d/games/climb-logic.js');
+  const box = { minX: 0, maxX: 10, minZ: 0, maxZ: 10 };
+  // Lejos: no empuja. Saltando por encima: tampoco.
+  assert.deepEqual(crowdPush({ x: 5, y: 1, z: 5 }, { x: 8, z: 5 }, box, 1, 1 / 60), { dx: 0, dz: 0 });
+  assert.deepEqual(crowdPush({ x: 5, y: 3, z: 5 }, { x: 5.2, z: 5 }, box, 1, 1 / 60), { dx: 0, dz: 0 });
+  // Tocando: lo aparta en dirección contraria, poco a poco.
+  const a = crowdPush({ x: 5, y: 1, z: 5 }, { x: 4.6, z: 5 }, box, 1, 1 / 60);
+  assert.ok(a.dx > 0 && a.dx < 0.1 && a.dz === 0);
+  // Pegado al borde: se queda; nunca lo lleva más allá del margen.
+  const edge = crowdPush({ x: 9.7, y: 1, z: 5 }, { x: 9.3, z: 5 }, box, 1, 0.5);
+  assert.equal(edge.dx, 0);
+  let x = 9; for (let i = 0; i < 600; i++) x += crowdPush({ x, y: 1, z: 5 }, { x: x - 0.3, z: 5 }, box, 1, 1 / 60).dx;
+  assert.ok(x <= box.maxX - CROWD_PUSH.EDGE + 1e-9, 'quedó fuera del margen del borde');
+});
+
+test('la puerta se cruza caminando y no se activa al reaparecer dentro del hueco (D84)', async () => {
+  const { createDoorway, insideDoorway } = await import('../../src/presentation/world3d/games/climb-logic.js');
+  const door = { x: 20.5, z: -43.5 };
+  assert.equal(insideDoorway({ x: 20.5, y: 1, z: -43.5 }, door, 1), true);
+  assert.equal(insideDoorway({ x: 22.5, y: 1, z: -43.5 }, door, 1), false);
+  assert.equal(insideDoorway({ x: 20.5, y: 3, z: -43.5 }, door, 1), false, 'saltando por encima no cruza');
+  const gate = createDoorway();
+  // Aparece dentro del hueco: no se activa, ni quedándose ahí.
+  assert.equal(gate.update(true), false);
+  assert.equal(gate.update(true), false);
+  // Sale y vuelve a entrar: ahora sí, una sola vez.
+  assert.equal(gate.update(false), false);
+  assert.equal(gate.update(true), true);
+  assert.equal(gate.update(true), false);
+  // Al colocar de nuevo al personaje queda sin armar.
+  gate.update(false); gate.reset();
+  assert.equal(gate.update(true), false);
+});
+
+test('D86: la plataforma propia muestra la versión de la IA (nombre, competencia estimada y "a partir de tu idea") y sin ella queda el texto', () => {
+  const refined = { name: 'Recetas rápidas para estudiantes', competition: 'low', advantage: 'Es fácil de mostrar.', risk: 'Hay mucha oferta.' };
+  const slots = withOwnOption(BATCH, 'recetas rapidas', 'A partir de tu idea', refined);
+  assert.equal(slots[1].own, true);
+  assert.equal(slots[1].name, 'Recetas rápidas para estudiantes');
+  assert.equal(slots[1].competition, 'low');
+  assert.equal(slots[1].tag, 'A partir de tu idea');
+  assert.equal(slots[1].source, 'ai');
+  assert.equal(slots[1].advantage, 'Es fácil de mostrar.');
+  assert.equal(slots[0], BATCH[0]);
+  const plain = withOwnOption(BATCH, 'recetas rapidas', 'Tu idea', null);
+  assert.equal(plain[1].name, 'recetas rapidas');
+  assert.equal(plain[1].competition, 'unknown');
+  assert.equal(plain[1].source, 'own');
+  const withLabel = withOwnOption(BATCH, 'x y z', 'Tu idea', { ...refined, publicLabel: 'Recetas rápidas' });
+  assert.equal(withLabel[1].publicLabel, 'Recetas rápidas');
+});
+
+test('la torre aprobada puede conservar los huecos del camino recorrido (la cima no cambia de sitio)', () => {
+  const extras = { stallId: 'travel', mainNiche: 'Viajes', choiceId: 'c', subNiche: 'Sub', microNiche: 'Micro', flag: 'Escapadas en tren', mainCompetition: 'medium', subCompetition: 'low', microCompetition: 'high' };
+  const { logic } = make();
+  logic.restoreApproved(extras, { sub: 0, micro: 2 });
+  assert.equal(logic.levelsAt(FLOOR.SUB)[0].slot, 0);
+  assert.equal(logic.levelsAt(FLOOR.MICRO)[0].slot, 2);
+  assert.equal(logic.levelsAt(FLOOR.SUMMIT).length, 1);
+  logic.restoreApproved(extras);
+  assert.equal(logic.levelsAt(FLOOR.SUB)[0].slot, 1);
 });

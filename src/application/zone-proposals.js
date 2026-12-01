@@ -17,7 +17,7 @@ import { AI_MODES, AI_REASONS, GUIDE_KINDS, AI_ITEM_KINDS } from './ports.js';
 import { WORLD3D_COMMANDS } from './events.js';
 import { ZONE_RULES, rulesOf } from './zones/index.js';
 import {
-  MAX_BATCHES_PER_DECK, BATCH_SIZE, NICHE_RECOMMEND_ANSWERS, describeDeck, excludeNames, fallbackBatch, refineBatch, stallsOf,
+  MAX_BATCHES_PER_DECK, BATCH_SIZE, NICHE_RECOMMEND_ANSWERS, describeDeck, excludeNames, fallbackBatch, refineBatch, stallsOf, ownSeedText,
   recommendStall as recommendStallRule,
 } from './zones/niche-rules.js';
 import { cleanItems, normalizeInput, sameBasis, sameMap } from './proposal-shape.js';
@@ -445,6 +445,49 @@ export function createZoneProposals({ session, zoneContent, events, rules = ZONE
       }
       const reason = typeof result.reason === 'string' ? result.reason : AI_REASONS.FAILED;
       return (await climbFallback(found, pieces, deck, reason, guideExtra)) ?? climbFailure(found, reason, guideExtra);
+    },
+
+    /**
+     * D86: "Escribir la mía". La IA convierte el texto del jugador en UN subnicho (o micro nicho, según el piso) bien formado,
+     * con su competencia estimada. El texto va a la IA solo como dato (`input.seed`). Puro: no guarda, no aprueba y no avisa de
+     * errores: sin IA, en modo guía o si falla, `item` es `null` y la plataforma se queda con lo que escribió (`fromFallback`).
+     * @param {object} deck Igual que `requestNicheBatch`.
+     * @param {string} text Lo que escribió el jugador.
+     * @returns {Promise<{ ok: true, fromFallback: boolean, item: { name: string, competition: string, advantage: string, risk: string, publicLabel?: string } | null } | { ok: false, reason: 'unknownZone'|'invalidDeck'|'invalidOwn'|'cancelled' }>}
+     */
+    async refineOwnOption(deck, text) {
+      const found = nicheFound();
+      if (!found) return { ok: false, reason: 'unknownZone' };
+      const d = describeDeck(rulesDataOf(found), currentClimb(session, found.zone, found.gate), deck);
+      if (!d.ok) return { ok: false, reason: 'invalidDeck' };
+      const seed = ownSeedText(text, d.level);
+      if (!seed) return { ok: false, reason: 'invalidOwn' };
+      const own = { ok: true, fromFallback: true, item: null };
+      if (session.aiMode === AI_MODES.GUIDE || !aiCan('proposeZoneItems')) return own;
+
+      const request = buildNicheRequest(found, climbPieces(session, found.zone, found.gate), d, 1);
+      request.input.seed = seed;
+      const key = `${found.zone.zoneId}:own:${d.deckKey}`;
+      inFlight.get(key)?.abort();
+      const controller = new AbortController();
+      inFlight.set(key, controller);
+      let result;
+      try {
+        result = await session.ai.proposeZoneItems(request, { signal: controller.signal, fresh: true });
+      } catch {
+        result = null;
+      }
+      if (inFlight.get(key) === controller) inFlight.delete(key);
+      if (controller.signal.aborted) return { ok: false, reason: AI_REASONS.CANCELLED };
+      if (!result?.ok || !Array.isArray(result.items)) return own;
+      const [batch] = refineBatch({
+        items: result.items, level: d.level, deckKey: d.deckKey, room: 1, source: 'ai',
+        seen: excludeNames(d.stallBlock, d.deckKey, d.written), usedIds: [],
+      });
+      const first = batch?.[0];
+      if (!first) return own;
+      const { id, source, recommended, ...item } = first;
+      return { ok: true, fromFallback: false, item };
     },
 
     /** Lee lo que el jugador pegó del modo guía (3 a 9 opciones), lo reparte en tandas de 3 y lo agrega al mazo. */

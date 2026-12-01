@@ -493,6 +493,33 @@ test('climb con subnivel y micro propios: origin player, aviso unmeasured y choi
   assert.equal(result.draft.extras.pathAdvantage, RULES_DATA.fallback.levelTexts.unknownOwn.advantage);
 });
 
+test('D87: un nivel propio convertido por la IA guarda su competencia y origin aiEdited', async () => {
+  const { zoneFlow } = await climbReady();
+  const refined = { competition: 'low', advantage: 'Poca gente lo hace así.', risk: 'Puede ser un tema muy chico.' };
+  const result = zoneFlow.prepareApproval('niche', { type: 'climb', stallId: 'tech', sub: { own: 'Mi subnicho propio' }, micro: { own: 'Mi micro nicho propio', refined } });
+  assert.equal(result.ok, true);
+  assert.equal(result.draft.origin, 'aiEdited');
+  assert.equal(result.draft.extras.subCompetition, 'unknown');
+  assert.equal(result.draft.extras.microCompetition, 'low');
+  assert.equal(result.draft.extras.pathAdvantage, refined.advantage);
+  assert.equal(result.draft.extras.pathRisk, refined.risk);
+  assert.deepEqual(result.draft.warnings, ['unmeasured']);
+  const both = zoneFlow.prepareApproval('niche', { type: 'climb', stallId: 'tech', sub: { own: 'Mi subnicho propio', refined }, micro: { own: 'Mi micro nicho propio', refined: { ...refined, competition: 'high' } } });
+  assert.equal(both.draft.extras.subCompetition, 'low');
+  assert.equal(both.draft.extras.microCompetition, 'high');
+  assert.deepEqual(both.draft.warnings, []);
+});
+
+test('D87: un "refined" inválido se ignora y el texto propio queda sin medir', async () => {
+  const { zoneFlow } = await climbReady();
+  for (const refined of [{ competition: 'enorme', advantage: 'a', risk: 'b' }, { competition: 'low' }, 'low', null]) {
+    const result = zoneFlow.prepareApproval('niche', { type: 'climb', stallId: 'tech', sub: { own: 'Mi subnicho propio' }, micro: { own: 'Mi micro nicho propio', refined } });
+    assert.equal(result.ok, true);
+    assert.equal(result.draft.origin, 'player');
+    assert.equal(result.draft.extras.microCompetition, 'unknown');
+  }
+});
+
 test('climb con un subnivel propio y un micro nicho guardado de su mazo (micro:own:<n>)', async () => {
   const { zoneFlow, proposals } = await climbReady();
   const own = await proposals.requestNicheBatch({ stallId: 'tech', level: 'micro', parentOwn: 'Mi subnicho propio' });
@@ -658,4 +685,87 @@ test('los micro nichos de dos subnichos se piden a la vez sin cancelarse entre s
   assert.equal(a.batch.length, 3);
   assert.equal(b.batch.length, 3);
   assert.notEqual(a.deckKey, b.deckKey);
+});
+
+// --- D86: "Escribir la mía" la convierte la IA (refineOwnOption) ---
+
+const refinedAi = (handler) => fakeAi((request, n) => handler(request, n));
+const oneItem = (extra = {}) => ({ ok: true, items: [{ name: 'Recetas rápidas para estudiantes', competition: 'low', advantage: 'Es fácil de mostrar.', risk: 'Hay mucha oferta.', recommended: false, ...extra }] });
+
+test('refineOwnOption pide a la IA UNA opción con el texto del jugador como seed y devuelve su versión', async () => {
+  const bundle = refinedAi((request) => (request.input.seed ? oneItem() : { ok: true, items: batchOf(['A1', 'A2', 'A3']) }));
+  const { proposals, session, commands } = setup(bundle);
+  await proposals.requestNicheBatch(SUB());
+  bundle.calls.length = 0;
+  commands.length = 0;
+  const before = JSON.stringify(session.inventory.toData());
+  const result = await proposals.refineOwnOption(SUB(), '  recetas rápidas para estudiantes ');
+  assert.equal(result.ok, true);
+  assert.equal(result.fromFallback, false);
+  assert.deepEqual(result.item, { name: 'Recetas rápidas para estudiantes', competition: 'low', advantage: 'Es fácil de mostrar.', risk: 'Hay mucha oferta.' });
+  assert.equal(bundle.calls.length, 1);
+  const { request } = bundle.calls[0];
+  assert.equal(request.kind, 'nicheBatch');
+  assert.equal(request.input.seed, 'recetas rápidas para estudiantes');
+  assert.equal(request.input.count, 1);
+  assert.equal(request.input.level, 'sub');
+  assert.equal(request.input.mainNiche, 'Inteligencia artificial y tecnología');
+  assert.equal(JSON.stringify(session.inventory.toData()), before, 'no aprueba nada');
+  assert.equal(commandsNamed(commands, WORLD3D_COMMANDS.PROPOSALS_FAILED).length, 0);
+});
+
+test('refineOwnOption en el piso de micro nichos lleva el subnicho y devuelve la etiqueta pública', async () => {
+  const bundle = refinedAi((request) => (request.input.seed ? oneItem({ name: 'Menús de diez minutos', publicLabel: 'Menús rápidos' }) : { ok: true, items: batchOf(['A1', 'A2', 'A3']) }));
+  const { proposals } = setup(bundle);
+  const subs = await proposals.requestNicheBatch(SUB());
+  const parentId = subs.batch[0].id;
+  const result = await proposals.refineOwnOption(MICRO(parentId), 'menús de diez minutos');
+  assert.equal(result.ok, true);
+  assert.equal(result.item.name, 'Menús de diez minutos');
+  assert.equal(result.item.publicLabel, 'Menús rápidos');
+  const { request } = bundle.calls.at(-1);
+  assert.equal(request.input.level, 'micro');
+  assert.equal(request.input.subNiche, subs.batch[0].name);
+});
+
+test('refineOwnOption: sin IA, en modo guía, con fallo o con respuesta inválida queda el texto propio, sin avisar de error', async () => {
+  for (const make of [
+    () => fakeAi(() => ({ ok: false, reason: 'failed' })),
+    () => fakeAi(() => ({ ok: false, reason: 'unavailable' })),
+    () => fakeAi(() => ({ ok: true, items: [{ name: 'x' }] })),
+    () => fakeAi(() => { throw new Error('boom'); }),
+  ]) {
+    const bundle = make();
+    const { proposals, commands } = setup(bundle);
+    const result = await proposals.refineOwnOption(SUB(), 'recetas rápidas');
+    assert.deepEqual({ ok: result.ok, fromFallback: result.fromFallback, item: result.item }, { ok: true, fromFallback: true, item: null });
+    assert.equal(commandsNamed(commands, WORLD3D_COMMANDS.PROPOSALS_FAILED).length, 0);
+  }
+  const guide = counting();
+  const { proposals, session } = setup(guide);
+  session.aiMode = 'guide';
+  const result = await proposals.refineOwnOption(SUB(), 'recetas rápidas');
+  assert.equal(result.fromFallback, true);
+  assert.equal(guide.calls.length, 0, 'en modo guía no se llama a la IA');
+});
+
+test('refineOwnOption valida el texto y el piso antes de llamar a la IA', async () => {
+  const bundle = counting();
+  const { proposals } = setup(bundle);
+  for (const bad of ['', 'ab', '   ', 'x'.repeat(200), 42, null]) {
+    const result = await proposals.refineOwnOption(SUB(), bad);
+    assert.deepEqual({ ok: result.ok, reason: result.reason }, { ok: false, reason: 'invalidOwn' });
+  }
+  const noDeck = await proposals.refineOwnOption({ stallId: 'nope', level: 'sub' }, 'recetas rápidas');
+  assert.equal(noDeck.ok, false);
+  assert.equal(bundle.calls.length, 0);
+});
+
+test('una respuesta de la IA con un nombre ya visto o con promesas no se muestra: queda el texto propio', async () => {
+  const bundle = refinedAi((request) => (request.input.seed ? oneItem({ name: 'Opción 1a' }) : { ok: true, items: batchOf(['Opción 1a', 'Opción 1b', 'Opción 1c']) }));
+  const { proposals } = setup(bundle);
+  await proposals.requestNicheBatch(SUB());
+  const result = await proposals.refineOwnOption(SUB(), 'recetas rápidas');
+  assert.equal(result.item, null); // el nombre ya estaba en la tanda: se queda lo que escribió
+  assert.equal(result.fromFallback, true);
 });

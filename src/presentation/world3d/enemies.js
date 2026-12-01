@@ -1,11 +1,11 @@
-// Dron de spam (T036, spec 006/FR-029; D49): recorre su camino de ida y vuelta; tocarlo de lado empuja al
+// Dron de spam (T036, spec 006/FR-029; D49): pasea al azar por su plataforma (D83) o, sin área, recorre su camino de ida y vuelta; tocarlo de lado empuja al
 // personaje y cuenta como fallo; caerle encima lo vence (rebote), desaparece y reaparece al minuto.
 // La lógica del contacto está en enemy-math.js. Aquí solo se dibuja y se aplican los efectos al cuerpo.
 
 import { THREE } from './three.js';
 import { placeModel } from './assets.js';
 import {
-  ENEMY, patrolPosition, knockbackFrom, createEnemyState, defeatEnemy, tickEnemy,
+  ENEMY, patrolPosition, createWander, stepWander, steerAway, seedFrom, knockbackFrom, createEnemyState, defeatEnemy, tickEnemy,
   createInvulnerability, startInvulnerability, tickInvulnerability, isInvulnerable, resolveEnemyContact,
 } from './enemy-math.js';
 
@@ -37,6 +37,8 @@ export function createEnemies({ scene, loader, enemies, onHit = () => {}, onDefe
       state: createEnemyState(spec.respawnSeconds ?? ENEMY.RESPAWN),
       pos: { x: spec.path[0].x, y: spec.base, z: spec.path[0].z },
       dir: { dirX: 0, dirZ: 1 },
+      // Con `area` el dron pasea al azar por toda su plataforma (D83); sin ella, va y viene por `path`.
+      wander: spec.area ? createWander({ area: spec.area, start: spec.path[0], seed: seedFrom(spec.id), pause: spec.pause }) : null,
     };
   });
 
@@ -65,7 +67,9 @@ export function createEnemies({ scene, loader, enemies, onHit = () => {}, onDefe
         const alivePrev = item.state.alive;
         tickEnemy(item.state, dt);
         item.clock += dt * speedScale;
-        const p = patrolPosition(item.spec.path, item.spec.speed, item.clock, item.spec.pause);
+        // Tras empujar, el dron se aleja del avatar mientras este es invulnerable: no lo persigue ni lo acorrala.
+        if (item.wander && body && isInvulnerable(invulnerability)) steerAway(item.wander, body, 3);
+        const p = item.wander ? stepWander(item.wander, dt * speedScale, item.spec.speed) : patrolPosition(item.spec.path, item.spec.speed, item.clock, item.spec.pause);
         item.dir = p;
         item.pos.x = p.x; item.pos.z = p.z;
         item.pos.y = item.spec.base + Math.sin(time * 3 + item.spec.path[0].x) * 0.06;
