@@ -11,6 +11,11 @@ import { createAudienceLogic, AUDIENCE_DECOR } from './audience-logic.js';
 
 const LIT_COLOR = 0xd9b25a;
 const QUIET_POLL_MS = 400;
+/** Tras estos milisegundos esperando a la IA, PIX avisa de que tarda (el mundo sigue libre). */
+const SLOW_AFTER_MS = 6000;
+/** Personas de espera: siluetas grises en los primeros sitios de la plaza mientras llegan las propuestas. */
+const WAIT_SPOTS = Object.freeze([{ x: 20, z: -5.5 }, { x: 20, z: -2 }, { x: 31, z: -5.5 }, { x: 31, z: -2.5 }]);
+const WAIT_COLOR = 0x9aa3b8;
 
 /**
  * @param {import('../zone-games.js').ZoneGameContext & {
@@ -33,6 +38,12 @@ export function createAudienceGame(ctx) {
   const shown = new Set();
   let panel = null;
   let inFlight = false;
+  /** El pedido en curso es silencioso (se adelantó antes de que llegara el personaje): sin aviso ni voz de PIX. */
+  let quietAsk = false;
+  /** El fallo guardado vino de un pedido silencioso: al entrar el jugador se reintenta una vez, normal. */
+  let silentFailure = false;
+  /** Ya pasó el tiempo de "tarda más" en el pedido en curso. */
+  let slow = false;
   /** Último pedido sin personas (para ofrecer reintentar o el modo guía desde la cápsula). */
   let failure = null;
   let peopleKey = '';
@@ -46,7 +57,17 @@ export function createAudienceGame(ctx) {
   const toast = h('div', { class: 'zg-toast', hidden: true, attrs: { role: 'status' }, text: text.waiting });
   const stack = h('div', { class: 'zg-stack', hidden: true }, [toast]);
   container.append(stack);
-  const setWaiting = (waiting) => { toast.hidden = !waiting; stack.hidden = !waiting; };
+  const setWaiting = (waiting) => { toast.hidden = !waiting; stack.hidden = !waiting; if (waiting) toast.textContent = text.waiting; };
+
+  /** Siluetas de espera: la plaza no se ve vacía mientras la IA piensa. `sync` o `clearPlaza` las quitan. */
+  function showWaitingPeople() {
+    if (shown.size) return;
+    runtime.addObjects(zoneId, WAIT_SPOTS.map((spot, i) => ({
+      id: `wait-${i}`, kind: 'readout', decor: true, pathRole: AUDIENCE_DECOR, model: i % 2 ? 'visitante-b' : 'visitante-a',
+      shape: 'cylinder', color: WAIT_COLOR, tint: WAIT_COLOR, name: '', x: spot.x, z: spot.z, height: 1.7, solid: 0,
+    })));
+  }
+  const clearWaitingPeople = () => runtime.removeObjects(zoneId, (spec) => spec.pathRole === AUDIENCE_DECOR && String(spec.id).startsWith('wait-'));
 
   const pixText = (line) => { if (line) say(line, { text: line }); };
 
@@ -117,21 +138,49 @@ export function createAudienceGame(ctx) {
     }
   }
 
+  /** Muestra el aviso de espera (y la voz de PIX) de un pedido en curso; si ya tardó, con el texto de "tarda más". */
+  function revealWaiting() {
+    setWaiting(true);
+    if (slow && text.waitingSlow) toast.textContent = text.waitingSlow;
+    whenQuiet(() => {
+      if (!inFlight) return;
+      if (slow) pixText(text.waitingSlow); else say('audience.waiting');
+    });
+  }
+
   /** Pide las personas. La aplicación las muestra con `showProposals`; aquí solo se acompaña la espera y el fallo. */
-  async function askPeople({ fresh = false } = {}) {
+  async function askPeople({ fresh = false, quiet = false } = {}) {
     if (inFlight) return;
     inFlight = true;
+    quietAsk = quiet;
+    slow = false;
     failure = null;
-    setWaiting(true);
-    whenQuiet(() => { if (inFlight) say('audience.waiting'); });
+    silentFailure = false;
+    showWaitingPeople();
+    if (!quiet) revealWaiting();
+    const slowTimer = setTimeout(() => {
+      timers.delete(slowTimer);
+      if (!inFlight || destroyed) return;
+      slow = true;
+      if (quietAsk) return; // sigue en silencio hasta que el jugador entre
+      if (text.waitingSlow) toast.textContent = text.waitingSlow;
+      whenQuiet(() => { if (inFlight) pixText(text.waitingSlow); });
+    }, SLOW_AFTER_MS);
+    timers.add(slowTimer);
     let result;
     try { result = await requestProposals({}, fresh ? { fresh: true } : undefined); } catch { result = { ok: false, reason: 'failed' }; }
     inFlight = false;
+    const wasQuiet = quietAsk;
+    quietAsk = false;
+    clearTimeout(slowTimer);
+    timers.delete(slowTimer);
     if (destroyed) return;
     setWaiting(false);
+    clearWaitingPeople();
     if (result?.ok !== false) return;
     failure = result;
     runtime.markRecommended(zoneId, 'other');
+    if (wasQuiet) { silentFailure = true; return; } // el jugador aún no llegó: se avisa al entrar
     if (result.guide && result.reason === 'guideMode') {
       whenQuiet(() => { pixText(ctx.texts?.aiErrors?.unavailable); openGuide(); });
     }
@@ -219,9 +268,26 @@ export function createAudienceGame(ctx) {
   }
 
   return {
+    /** La zona ya es alcanzable: se adelanta el pedido, en silencio, para que la plaza esté lista al llegar. */
+    onPrepare() {
+      if (failure || inFlight || destroyed) return;
+      if (shown.size > 0 || logic.aiCount) return;
+      askPeople({ quiet: true });
+    },
     onEnter() {
       // Cada visita pide las personas: si nada cambió, la aplicación devuelve las guardadas sin llamar a la IA; si cambió
       // el nicho, pide otras. Tras un fallo no se insiste solo: reintentar lo decide el jugador desde la cápsula.
+      if (inFlight) { quietAsk = false; revealWaiting(); return; } // el pedido adelantado sigue: ahora sí se avisa
+      if (failure && silentFailure) {
+        silentFailure = false;
+        if (failure.guide && failure.reason === 'guideMode') {
+          whenQuiet(() => { pixText(ctx.texts?.aiErrors?.unavailable); openGuide(); });
+        } else {
+          failure = null;
+          askPeople();
+        }
+        return;
+      }
       if (!failure) askPeople();
     },
     onAction(info) {

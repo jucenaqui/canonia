@@ -54,6 +54,7 @@ export const AUDIENCE_ZONE = Object.freeze({
       unevaluated: 'Sin evaluar',
     }),
     waiting: 'Invitando personas a la plaza…',
+    waitingSlow: 'PIX sigue buscando personas para tu nicho. Tarda un poco más de lo normal; puedes seguir explorando.',
     capsuleButtons: Object.freeze({ remove: 'Sacar', makePrimary: 'Hacer principal' }),
     mismatchWarning: 'Esta persona no encaja del todo con tu nicho. Puedes aprobarla igual.',
     /** Ficha corta al hablar con una persona (screens/persona.js). */

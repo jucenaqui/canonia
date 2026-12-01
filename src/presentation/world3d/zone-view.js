@@ -206,6 +206,23 @@ export function startZoneView({
     const bridge = layout.bridges.find((b) => b.to === to);
     return Boolean(bridge) && (bridge.opensAfter === null || isApproved(bridge.opensAfter));
   };
+  /** Precarga en segundo plano los modelos de las dos zonas que siguen sin aprobar (la siguiente y la de después). */
+  const preloaded = new Set();
+  const prepared = new Set();
+  function preloadUpcoming() {
+    const upcoming = layout.zones.filter((z) => !isApproved(z.id)).slice(0, 2);
+    for (const zone of upcoming) {
+      if (preloaded.has(zone.id)) continue;
+      preloaded.add(zone.id);
+      world.zoneRuntime?.preload?.(zone.id, layout.zonePreload?.[zone.id]);
+    }
+    // Zonas con juego propio ya alcanzables: el juego adelanta su trabajo (p. ej. pedir las personas a la IA) una sola vez.
+    for (const zone of layout.zones) {
+      if (prepared.has(zone.id) || isApproved(zone.id) || !isPlayed(zone.id) || !isBridgeOpen(zone.id)) continue;
+      prepared.add(zone.id);
+      zoneGames.prepare(zone.id);
+    }
+  }
   let assistScreen = null;
   let pauseUi = null;
   let pauseActive = false;
@@ -427,6 +444,7 @@ export function startZoneView({
       // Zona 2: lo guardado es el choiceId "<puesto>/<sub>/<micro>" (A8); se enciende el puesto.
       const shown = name === WORLD3D_COMMANDS.SET_CHOSEN && data?.zoneId === 'niche' && typeof data.optionId === 'string' ? { ...data, optionId: data.optionId.split('/')[0] } : data;
       world.zoneRuntime.applyCommand(name, shown); refreshHud();
+      preloadUpcoming();
       if (name === WORLD3D_COMMANDS.SET_CHOSEN || name === WORLD3D_COMMANDS.LIGHT_ZONE) zoneGames.command(name, data);
     }));
   }
@@ -762,7 +780,7 @@ export function startZoneView({
     const { x, z } = world.body;
     const area = areaOf(layout, x, z);
     noteProgress(assist, { area, x, z });
-    if (area !== lastArea) { lastArea = area; rememberPlace(area); }
+    if (area !== lastArea) { lastArea = area; rememberPlace(area); preloadUpcoming(); }
   }, 500);
   for (const key of session.world3d.minigamesDone) {
     const [zoneId, optionId] = key.split(':');
@@ -775,7 +793,7 @@ export function startZoneView({
     world,
     minigames,
     zoneGames,
-    start() { world.start(); return world.loadModels(); },
+    start() { world.start(); return world.loadModels().finally(preloadUpcoming); },
     voice,
     destroy() {
       clearInterval(watcher);

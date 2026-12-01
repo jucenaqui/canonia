@@ -62,6 +62,9 @@ export const WORLD_1_LAYOUT = Object.freeze({
     { model: 'visitante-a', height: 1.7, angle: Math.PI + 0.95, radius: 5.8, look: { x: Math.sin(Math.PI + 0.95) * 7.7, z: Math.cos(Math.PI + 0.95) * 7.7 } },
   ],
 
+  /** Modelos que la zona carga después de entrar (personas propuestas, etc.): se precargan en segundo plano antes de llegar. */
+  zonePreload: { audience: ['visitante-a', 'visitante-b'] },
+
   /** Pantallas holográficas sobre las zonas, en su borde exterior y mirando a la zona. `y` es absoluta. */
   holoScreens: [
     { x: 0, y: 4, z: -32.2, look: { x: 0, z: -23 }, width: 4 },

@@ -243,6 +243,12 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
     }
   }
 
+  /** Precarga en segundo plano los modelos de una zona (los de sus objetos y los que cargará después). Nunca lanza ni bloquea. */
+  async function preload(zoneId, extra = []) {
+    const names = new Set([...extra, ...objects.filter((o) => o.zoneId === zoneId).map((o) => o.spec.model)].filter(Boolean));
+    for (const name of names) { try { await loader.load(name); } catch { /* sigue con formas simples */ } }
+  }
+
   /**
    * Coloca objetos nuevos en una zona (p. ej. los caminos, personas o metas propuestos) y carga su modelo si lo tienen.
    * Devuelve los ids colocados. Nunca lanza.
@@ -385,7 +391,7 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
 
   return {
     group: root,
-    loadModels, update, applyCommand, addObjects, removeObjects,
+    loadModels, preload, update, applyCommand, addObjects, removeObjects,
     setPlayed, markRecommended, setChosen, setActiveZone, setGuidePoint,
     /** Con una pantalla abierta no hay botón de acción ni acciones. */
     setPaused(value) { paused = value; if (value) setFocus(null); },

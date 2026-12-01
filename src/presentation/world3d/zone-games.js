@@ -34,6 +34,7 @@ import { validPlacement } from './zone-math.js';
  * @typedef {object} ZoneGame Lo que devuelve un juego.
  * @property {(info: { zoneId: string, id: string, kind: string, spec: object }) => void} [onAction] El jugador pulsó acción junto a un objeto.
  * @property {(zoneId: string) => void} [onEnter] El personaje entró en la zona.
+ * @property {(zoneId: string) => void} [onPrepare] La zona ya es alcanzable: el juego puede adelantar trabajo, p. ej. pedir propuestas, antes de que llegue el personaje.
  * @property {(name: string, data: object) => void} [onCommand] Orden de la aplicación al mundo (showProposals, proposalsFailed, announceBoss, setChosen…).
  * @property {(info: { dt: number, time: number, body: { x: number, y: number, z: number, vy: number, onGround: boolean }, actionPressed: boolean }) => void} [onFrame] Cada cuadro mientras el cuerpo está en el anexo de la zona (la torre).
  * @property {(body: { x: number, y: number, z: number, vy: number, onGround: boolean }) => ({ x: number, y: number, z: number, yaw?: number } | null)} [onFall] Caída al vacío con el sitio seguro en el anexo: el punto donde ponerlo, o null si no la resuelve (entonces vale la regla de siempre).
@@ -50,6 +51,7 @@ import { validPlacement } from './zone-math.js';
  *   frame: (zoneId: string, info: object) => boolean,
  *   fall: (zoneId: string, body: object) => { x: number, y: number, z: number, yaw?: number } | null,
  *   enter: (zoneId: string) => void,
+ *   prepare: (zoneId: string) => void,
  *   command: (name: string, data?: object) => void,
  *   destroy: () => void,
  * }}
@@ -97,6 +99,10 @@ export function createZoneGames() {
     },
     enter(zoneId) {
       try { running.get(zoneId)?.onEnter?.(zoneId); } catch { /* idem */ }
+    },
+    /** Avisa al juego de que su zona ya es alcanzable, para que adelante trabajo. Un fallo no tumba el mundo. */
+    prepare(zoneId) {
+      try { running.get(zoneId)?.onPrepare?.(zoneId); } catch { /* idem */ }
     },
     /** Reparte una orden de la aplicación a los juegos: a la zona que nombra, o a todos si no nombra ninguna. */
     command(name, data = {}) {
