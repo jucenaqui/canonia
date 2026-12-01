@@ -4,7 +4,7 @@
 
 import { AI_MODES, AI_REASONS } from '../../application/ports.js';
 import { guidePrompt, readGuideAnswer } from './guide.js';
-import { normalizeName } from './validate.js';
+import { normalizeName, seedOf } from './validate.js';
 
 /** Banco de ejemplo. Son textos de demostración, no el contenido del Mundo 1 (T067). */
 const BANK = [
@@ -64,6 +64,22 @@ function trimTo(text, max) {
 function demoNicheBatch(request) {
   const input = request.input ?? {};
   const micro = input.level === 'micro';
+  const seed = seedOf(request);
+  if (seed === undefined) return null; // texto propio con promesas o fuera de rango: no se convierte
+  if (seed !== null) {
+    // D86: el texto del jugador, bien escrito (espacios, mayúscula inicial, sin punto final), con una competencia estable.
+    const name = trimTo(seed.replace(/\s+/g, ' ').replace(/[.,;:\s]+$/u, '').replace(/^./u, (c) => c.toLocaleUpperCase('es')), micro ? 120 : 80);
+    let hash = 0;
+    for (const ch of normalizeName(name)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    return [{
+      name,
+      competition: DEMO_COMPETITION[hash % 3],
+      advantage: 'Parte de tu idea y es fácil de explicar.',
+      risk: 'Hace falta un estilo propio para destacar.',
+      ...(micro ? { publicLabel: trimTo(name, 40) } : {}),
+      recommended: false,
+    }];
+  }
   const seen = new Set((input.exclude ?? []).map(normalizeName));
   const count = Math.min(9, Math.max(1, Number.isInteger(input.count) ? input.count : 3));
   const base = micro ? String(input.subNiche ?? input.mainNiche ?? 'Tema') : String(input.mainNiche ?? 'Tema');

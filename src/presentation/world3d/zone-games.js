@@ -27,6 +27,7 @@ import { validPlacement } from './zone-math.js';
  * @property {(data: object, callbacks: object) => ({ root: HTMLElement, update: Function, showBar: Function, showOwn: Function, showOther: Function, showRecommend: Function, showGuide: Function, setRecommendation: Function, close: Function })} [openClimbPanel] Barra de tandas y formularios (screens/climb.js).
  * @property {(deck: object, options?: { fresh?: boolean }) => Promise<object>} [requestNicheBatch] Escalada: pide una tanda (nunca lanza).
  * @property {(stallId: string, deckKey: string, index: number) => object} [nicheBatchAt] Escalada: una tanda ya traída.
+ * @property {(deck: object, text: string) => Promise<object>} [refineOwnOption] Escalada (D86): la IA convierte el texto del jugador en una opción bien formada; sin ella, `item` es null.
  * @property {(deck: object, raw: string) => Promise<object>} [readNicheBatchGuideAnswer] Escalada: lo pegado del modo guía.
  * @property {(input: { answer: string, visitedStallIds: string[] }) => Promise<object>} [recommendStall] Escalada: recomienda un puesto.
  *

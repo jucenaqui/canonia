@@ -108,3 +108,123 @@ export function resolveEnemyContact({ body, enemy, state, invulnerability, prevY
   if (contact === 'side' && isInvulnerable(invulnerability)) return null;
   return contact;
 }
+
+// --- Paseo al azar (D83): el dron recorre su plataforma entera, de punto en punto, sin salirse del borde ---
+
+/** Generador pseudoaleatorio con semilla (mulberry32): el mismo dron pasea igual en cada prueba. */
+export function seededRandom(seed) {
+  let a = (Number(seed) || 1) >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Semilla estable a partir de un texto (el id del dron). */
+export function seedFrom(text) {
+  let h = 2166136261;
+  for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+export const WANDER = Object.freeze({
+  TURN_RATE: 2.6,   // rad/s: los giros son suaves, no en seco
+  ARRIVE: 0.35,     // a esta distancia del punto, ha llegado
+  MIN_LEG: 2.5,     // un punto nuevo nunca queda pegado al anterior
+});
+
+/**
+ * Estado de un paseo al azar dentro de `area` = { x0, x1, z0, z1 }. Con `round: true` el área es la elipse inscrita
+ * (plataformas redondas: la plaza, los pisos de la torre). Empieza en `start` (recortado al área).
+ * @param {{ area: { x0: number, x1: number, z0: number, z1: number, round?: boolean }, start?: { x: number, z: number }, seed?: number, pause?: number }} options
+ */
+export function createWander({ area, start, seed = 1, pause = 0.8 }) {
+  const rand = seededRandom(seed);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const x = clamp(start?.x ?? (area.x0 + area.x1) / 2, area.x0, area.x1);
+  const z = clamp(start?.z ?? (area.z0 + area.z1) / 2, area.z0, area.z1);
+  const w = { area, rand, pause, x, z, heading: 0, target: null, wait: 0 };
+  keepInside(w);
+  return w;
+}
+
+/** Recorta la posición al área (rectángulo o, si es redonda, la elipse inscrita). */
+function keepInside(w) {
+  const { area } = w;
+  w.x = Math.min(area.x1, Math.max(area.x0, w.x));
+  w.z = Math.min(area.z1, Math.max(area.z0, w.z));
+  if (!area.round) return;
+  const cx = (area.x0 + area.x1) / 2; const cz = (area.z0 + area.z1) / 2;
+  const rx = (area.x1 - area.x0) / 2; const rz = (area.z1 - area.z0) / 2;
+  const ox = rx > 0 ? (w.x - cx) / rx : 0; const oz = rz > 0 ? (w.z - cz) / rz : 0;
+  const r = Math.hypot(ox, oz);
+  if (r > 1) { w.x = cx + (ox / r) * rx; w.z = cz + (oz / r) * rz; }
+}
+
+function pickTarget(w) {
+  const { area, rand } = w;
+  let point = { x: area.x0, z: area.z0 };
+  for (let i = 0; i < 6; i++) {
+    point = { x: area.x0 + rand() * (area.x1 - area.x0), z: area.z0 + rand() * (area.z1 - area.z0) };
+    if (area.round) {
+      const probe = { area, x: point.x, z: point.z };
+      keepInside(probe);
+      point = { x: probe.x, z: probe.z };
+    }
+    if (Math.hypot(point.x - w.x, point.z - w.z) >= WANDER.MIN_LEG) break;
+  }
+  return point;
+}
+
+/**
+ * Si `from` (el avatar) está a menos de `radius` del paseo, cambia el punto de destino a uno que se aleja de él
+ * (dentro del área) y cancela la pausa: el que pasea se aparta sin chocar ni empujar. Devuelve true si se desvió.
+ */
+export function steerAway(w, from, radius) {
+  const dx = w.x - from.x; const dz = w.z - from.z;
+  const dist = Math.hypot(dx, dz);
+  if (!(dist < radius)) return false;
+  const ux = dist > 1e-3 ? dx / dist : Math.sin(w.heading); const uz = dist > 1e-3 ? dz / dist : Math.cos(w.heading);
+  const probe = { area: w.area, x: w.x + ux * (radius + 2), z: w.z + uz * (radius + 2) };
+  keepInside(probe);
+  // Contra el borde no hay a dónde alejarse: rodea de lado.
+  if (Math.hypot(probe.x - w.x, probe.z - w.z) < 1) { probe.x = w.x - uz * 3; probe.z = w.z + ux * 3; keepInside(probe); }
+  w.target = { x: probe.x, z: probe.z };
+  w.wait = 0;
+  return true;
+}
+
+/**
+ * Avanza el paseo `dt` segundos a `speed` m/s. Gira poco a poco hacia el punto, camina cuando ya lo mira casi de frente,
+ * y al llegar descansa un momento antes de elegir otro. Nunca sale del área.
+ * @returns {{ x: number, z: number, dirX: number, dirZ: number }}
+ */
+export function stepWander(w, dt, speed) {
+  if (dt > 0) {
+    if (w.wait > 0) w.wait = Math.max(0, w.wait - dt);
+    else {
+      if (!w.target) w.target = pickTarget(w);
+      const dx = w.target.x - w.x; const dz = w.target.z - w.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= WANDER.ARRIVE) { w.target = null; w.wait = w.rand() * w.pause; }
+      else {
+        const want = Math.atan2(dx, dz);
+        let diff = want - w.heading;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        const turn = WANDER.TURN_RATE * dt;
+        w.heading += Math.abs(diff) <= turn ? diff : Math.sign(diff) * turn;
+        const aligned = Math.abs(diff) < 1.0;
+        if (aligned) {
+          const step = Math.min(dist, speed * dt);
+          w.x += Math.sin(w.heading) * step;
+          w.z += Math.cos(w.heading) * step;
+          keepInside(w);
+        }
+      }
+    }
+  }
+  return { x: w.x, z: w.z, dirX: Math.sin(w.heading), dirZ: Math.cos(w.heading) };
+}

@@ -51,7 +51,9 @@ export const WORLD_1_LAYOUT = Object.freeze({
   /** Ángulos de las cápsulas con influencers (a 1,6 m del borde) y de las jardineras (a 2,4 m). */
   plazaCapsules: [0.95, Math.PI - 0.95, Math.PI + 0.95, Math.PI * 2 - 0.95],
   plazaPlanters: [0.45, Math.PI - 0.45, Math.PI + 0.45, Math.PI * 2 - 0.45],
-  /** Gente de fondo: de pie, mirando a un punto de interés. Alturas entre 1,65 y 1,75 m. */
+  /** Zona por la que pasea la gente de fondo de la plaza: toda la sala, a 1,5 m del borde (disco). */
+  plazaWalkArea: { x0: -7.8, x1: 7.8, z0: -7.8, z1: 7.8, round: true },
+  /** Gente de fondo: empieza mirando a un punto de interés y pasea al azar por `plazaWalkArea`. Alturas entre 1,65 y 1,75 m. */
   plazaVisitors: [
     { model: 'visitante-a', height: 1.68, angle: 1.25, radius: 6.0, look: { x: 8.3, z: 0 } },
     { model: 'visitante-b', height: 1.74, angle: 1.85, radius: 6.2, look: { x: 0, z: 0 } },
@@ -201,9 +203,13 @@ export const WORLD_1_LAYOUT = Object.freeze({
    * se cruza de la entrada a la salida norte, y no cierra ningún puente. `base` es la altura del dron sobre el suelo.
    */
   enemies: [
-    { id: 'spam-plaza', model: 'spam', height: 1.1, base: 0.4, speed: 2.1, pause: 0.8, path: [{ x: -4.2, z: 5.5 }, { x: -4.2, z: -5.5 }], respawnSeconds: 60 },
+    { id: 'spam-plaza', model: 'spam', height: 1.1, base: 0.4, speed: 2.1, pause: 0.8, path: [{ x: -4.2, z: 5.5 }, { x: -4.2, z: -5.5 }], respawnSeconds: 60,
+      // D83 (ampliada): pasea al azar por TODA la plaza (disco de 8 m de radio, a 1,3 m del borde), cruce o no el eje de los puentes.
+      area: { x0: -8, x1: 8, z0: -8, z1: 8, round: true } },
     // Dron del piso base de la torre (007, D49 sin cambios): recorre solo el piso base, a 0,4 m sobre su suelo (`base` es absoluta).
-    { id: 'spam-niche', model: 'spam', height: 1.1, base: 1.4, speed: 2.1, pause: 0.8, path: [{ x: 21.5, z: -49 }, { x: 30.5, z: -49 }], respawnSeconds: 60 },
+    { id: 'spam-niche', model: 'spam', height: 1.1, base: 1.4, speed: 2.1, pause: 0.8, path: [{ x: 21.5, z: -49 }, { x: 30.5, z: -49 }], respawnSeconds: 60,
+      // D83: pasea al azar por todo el piso base (x de 18 a 34, z de -54.5 a -39.5), a 1,2 m del borde.
+      area: { x0: 19.2, x1: 32.8, z0: -53.3, z1: -40.7 } },
   ],
   /**
    * Puentes en orden: el primero va de la plaza a la primera zona y está abierto desde el inicio;

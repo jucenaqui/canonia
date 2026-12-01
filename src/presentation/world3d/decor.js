@@ -5,6 +5,7 @@
 import { THREE } from './three.js';
 import { placeModel, dropStrayParts } from './assets.js';
 import { createRails } from './rails.js';
+import { createWander, stepWander, steerAway, seedFrom } from './enemy-math.js';
 import { plazaRailSegments, bridgeRailSegments, zoneRailSegments, railColliderBoxes, polar } from '../../content/world-1/layout.js';
 
 /** Ruta del paisaje panorámico de fondo. */
@@ -244,9 +245,10 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
       holder.rotation.y = facing;
       scene.add(holder);
       addFadeable(person);
-      const box = addCollider(at.x, at.z, 0.3, spec.height);
-      fitCollider(box, holder);
-      visitors.push({ holder, facing, phase: i * 1.7 });
+      // Pasea al azar por toda la plaza (D83). Sin caja de choque: no bloquea ni empuja; se aparta del avatar.
+      const walk = layout.plazaWalkArea ? createWander({ area: layout.plazaWalkArea, start: at, seed: seedFrom(`visitor-${i}`), pause: 2.5 }) : null;
+      if (walk) walk.heading = facing;
+      visitors.push({ holder, facing, phase: i * 1.7, walk, speed: 0.7 + (i % 3) * 0.15, last: { x: at.x, z: at.z } });
     });
   }
 
@@ -283,12 +285,18 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
     }
   }
 
-  function update(time) {
+  function update(time, dt = 0, body = null) {
     screens.forEach((s, i) => { s.position.y = s.userData.baseY + Math.sin(time * 1.2 + i) * 0.12; });
     // Brillo del portal: las franjas suben despacio y la luz respira un poco.
     for (const p of portals) { p.texture.offset.y = -time * 0.12; p.glow.material.opacity = 0.78 + Math.sin(time * 2.1) * 0.1; }
     // La gente de fondo se mece apenas y gira un poco la cabeza.
     for (const v of visitors) {
+      if (v.walk) {
+        if (body) steerAway(v.walk, body, 1.5);
+        const p = stepWander(v.walk, dt, v.speed);
+        v.holder.position.x = p.x; v.holder.position.z = p.z;
+        v.facing = Math.atan2(p.dirX, p.dirZ);
+      }
       v.holder.rotation.y = v.facing + Math.sin(time * 0.5 + v.phase) * 0.08;
       v.holder.rotation.z = Math.sin(time * 1.1 + v.phase) * 0.012;
       v.holder.position.y = top + Math.max(0, Math.sin(time * 1.6 + v.phase)) * 0.012;

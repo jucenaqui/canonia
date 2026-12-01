@@ -66,11 +66,13 @@ export function checkOther(values, text, mode) {
  * @property {'sub' | 'micro'} [level] Qué piso se elige ahora.
  * @property {number} [batchIndex] Tanda que se ve (desde 0).
  * @property {number} [total] Tandas ya traídas.
+ * @property {boolean} [approved] Torre aprobada: la barra solo ofrece "Probar otro camino".
  * @property {boolean} [busy] La IA trabaja: muestra "Preparando opciones…" y apaga los botones.
  * @property {string} [notice] Aviso breve ("Tres opciones nuevas").
  * @property {object | null} [guide] Con modo guía: `{ guideFlow: { getGuidePrompt, submitGuideAnswer }, label? }` para ofrecer "Preguntar a mi IA".
  *
  * @typedef {object} ClimbCallbacks
+ * @property {() => void} [onChangePath] En la torre aprobada: "Probar otro camino" (vuelve a escalar para cambiar).
  * @property {() => void} [onMore] "Ver otras opciones".
  * @property {() => void} [onPrevious] "Anteriores".
  * @property {(level: 'sub' | 'micro', text: string) => (void | { ok: boolean, reason?: string })} [onOwn] "Crear plataforma" con su texto ya revisado.
@@ -122,6 +124,12 @@ export function openClimbPanel(root, data, callbacks = {}, options = {}) {
 
   function barView() {
     const d = state.data;
+    if (d.approved) { // torre aprobada: solo se ofrece cambiar de camino (FR-011, FR-020d)
+      return [
+        h('p', { class: 'climb-label', text: text.bar.approvedLabel }),
+        h('div', { class: 'row climb-buttons' }, [button(text.bar.change, () => callbacks.onChangePath?.(), 'climb-change')]),
+      ];
+    }
     const previous = button(text.bar.previous, () => callbacks.onPrevious?.(), 'climb-previous');
     previous.disabled = d.busy || !canGoPrevious(d);
     const more = button(text.bar.more, () => callbacks.onMore?.(), 'climb-more');

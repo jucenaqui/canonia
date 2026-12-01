@@ -342,3 +342,21 @@ test('restoreWorld no muestra propuestas caducadas', async () => {
 test('PATH_ITEMS de la prueba sigue siendo válido para el adaptador', () => {
   assert.equal(PATH_ITEMS.filter((p) => p.recommended).length, 1);
 });
+
+// --- Volver a aprobar con la zona ya resuelta (bandera de la zona 2) ---
+
+test('una pieza "por revisar" se vuelve a aprobar: queda aprobada y el puente se abre de nuevo aunque la zona ya estuviera resuelta', async () => {
+  const { session, zoneFlow, items, commands } = await withPaths();
+  const choice = { type: 'path', proposalId: items[0].id };
+  assert.equal((await zoneFlow.approveZoneChoice('niche', { choice })).ok, true);
+  session.inventory.get('niche').markNeedsReview(); // p. ej. cambió la fuente de ingreso
+  assert.equal(statusOf(session, 'niche'), PIECE_STATUS.NEEDS_REVIEW);
+  commands.length = 0;
+  // La vista llama a changeZoneChoice (la pieza ya tenía contenido) y, si es la misma elección, a approveZoneChoice.
+  let result = await zoneFlow.changeZoneChoice('niche', { choice });
+  if (result.reason === 'sameChoice') result = await zoneFlow.approveZoneChoice('niche', { choice });
+  assert.equal(result.ok, true);
+  assert.equal(statusOf(session, 'niche'), PIECE_STATUS.APPROVED);
+  assert.deepEqual(commandsNamed(commands, WORLD3D_COMMANDS.OPEN_BRIDGE), [{ zoneId: 'audience' }]);
+  assert.equal(commandsNamed(commands, WORLD3D_COMMANDS.ANNOUNCE_BOSS).length, 0);
+});

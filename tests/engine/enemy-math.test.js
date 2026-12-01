@@ -99,3 +99,57 @@ test('el dron de la plaza queda lejos del camino obligatorio y dentro de la sala
     assert.ok(Math.hypot(p.x - L.reactor.x, p.z - L.reactor.z) > L.reactor.size / 2 + 1, 'sobre el reactor');
   }
 });
+
+test('el dron pasea al azar por toda su plataforma, con giros suaves y sin salirse (D83)', async () => {
+  const { createWander, stepWander, seedFrom, WANDER } = await import('../../src/presentation/world3d/enemy-math.js');
+  for (const spec of L.enemies) {
+    assert.ok(spec.area, `${spec.id} tiene área de paseo`);
+    const w = createWander({ area: spec.area, start: spec.path[0], seed: seedFrom(spec.id), pause: spec.pause });
+    let minX = Infinity; let maxX = -Infinity; let minZ = Infinity; let maxZ = -Infinity; let prev = null; let maxTurn = 0;
+    for (let t = 0; t < 600; t += 1 / 60) {
+      const p = stepWander(w, 1 / 60, spec.speed);
+      assert.ok(p.x >= spec.area.x0 - 1e-9 && p.x <= spec.area.x1 + 1e-9 && p.z >= spec.area.z0 - 1e-9 && p.z <= spec.area.z1 + 1e-9, 'sale del borde');
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+      if (prev) { const d = Math.abs(Math.atan2(p.dirX * prev.dirZ - p.dirZ * prev.dirX, p.dirX * prev.dirX + p.dirZ * prev.dirZ)); maxTurn = Math.max(maxTurn, d); }
+      prev = p;
+    }
+    assert.ok(maxTurn <= WANDER.TURN_RATE / 60 + 1e-6, 'gira de golpe');
+    assert.ok(maxX - minX > (spec.area.x1 - spec.area.x0) * 0.5 && maxZ - minZ > (spec.area.z1 - spec.area.z0) * 0.5, `${spec.id} recorre la plataforma, no una línea`);
+  }
+  // El mismo dron pasea igual (semilla estable) y no depende de cuántos cuadros se dibujen.
+  const a = createWander({ area: L.enemies[1].area, seed: 7 }); const b = createWander({ area: L.enemies[1].area, seed: 7 });
+  for (let i = 0; i < 300; i++) stepWander(a, 1 / 60, 2.1);
+  for (let i = 0; i < 150; i++) stepWander(b, 1 / 30, 2.1);
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 1.5);
+});
+
+test('el paseo redondo cubre toda la plaza, cruza el eje de los puentes y no sale del disco (D83)', async () => {
+  const { createWander, stepWander, seedFrom } = await import('../../src/presentation/world3d/enemy-math.js');
+  const spec = L.enemies[0];
+  const area = spec.area;
+  assert.equal(area.round, true);
+  assert.ok(area.x1 > 3.5 && area.x0 < -3.5, 'ya no se limita a la mitad oeste');
+  const w = createWander({ area, start: spec.path[0], seed: seedFrom(spec.id), pause: spec.pause });
+  const cx = (area.x0 + area.x1) / 2; const cz = (area.z0 + area.z1) / 2; const rx = (area.x1 - area.x0) / 2; const rz = (area.z1 - area.z0) / 2;
+  let east = false; let west = false; let north = false; let south = false;
+  for (let t = 0; t < 1200; t += 1 / 60) {
+    const p = stepWander(w, 1 / 60, spec.speed);
+    assert.ok(Math.hypot((p.x - cx) / rx, (p.z - cz) / rz) <= 1 + 1e-9, 'sale del disco');
+    if (p.x > 2) east = true; if (p.x < -2) west = true; if (p.z > 2) south = true; if (p.z < -2) north = true;
+  }
+  assert.ok(east && west && north && south, 'recorre toda la plaza');
+  assert.ok(Math.hypot(rx, rz) > 0 && area.x1 - 0 < L.plaza.radius, 'cabe en la plaza');
+  assert.equal(typeof L.plazaWalkArea.round, 'boolean');
+  assert.ok(L.plazaWalkArea.x1 < L.plaza.radius);
+});
+
+test('una persona de una plataforma redonda pasea por todo el piso sin salirse', async () => {
+  const { createWander, stepWander } = await import('../../src/presentation/world3d/enemy-math.js');
+  const area = { x0: 18, x1: 30, z0: -10, z1: 2, round: true };
+  const w = createWander({ area, start: { x: 40, z: 40 }, seed: 3, pause: 1 }); // el inicio se recorta al disco
+  const dist = () => Math.hypot((w.x - 24) / 6, (w.z + 4) / 6);
+  assert.ok(dist() <= 1 + 1e-9);
+  let minX = Infinity; let maxX = -Infinity;
+  for (let t = 0; t < 600; t += 1 / 60) { const p = stepWander(w, 1 / 60, 1.3); assert.ok(dist() <= 1 + 1e-9); minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); }
+  assert.ok(maxX - minX > 8);
+});

@@ -397,7 +397,8 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true, 
     session.setResume({ worldId: gate.worldId, screen: 'level', gateId: zone.zoneId });
     events.emit(WORLD3D_COMMANDS.LIGHT_ZONE, { zoneId: zone.zoneId });
     events.emit(WORLD3D_COMMANDS.SET_CHOSEN, { zoneId: zone.zoneId, optionId: extras.choiceId ?? null });
-    if (!wasResolved && zone.nextZoneId) events.emit(WORLD3D_COMMANDS.OPEN_BRIDGE, { zoneId: zone.nextZoneId });
+    // Abrir el puente es idempotente: se pide siempre al aprobar (también al re-aprobar una pieza "por revisar" de una zona ya resuelta).
+    if (zone.nextZoneId) events.emit(WORLD3D_COMMANDS.OPEN_BRIDGE, { zoneId: zone.nextZoneId });
     // Al aprobar la zona 5 por primera vez (el puente lleva a la plaza), PIX anuncia al jefe (D70).
     if (!wasResolved && zone.nextZoneId === 'plaza') events.emit(WORLD3D_COMMANDS.ANNOUNCE_BOSS, { worldId: gate.worldId });
     const save = await session.saveNow();
@@ -457,7 +458,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true, 
     session.setResume({ worldId: gate.worldId, screen: 'level', gateId: zoneId });
     events.emit(WORLD3D_COMMANDS.LIGHT_ZONE, { zoneId });
     events.emit(WORLD3D_COMMANDS.SET_CHOSEN, { zoneId, optionId });
-    if (!wasResolved && zone.nextZoneId) events.emit(WORLD3D_COMMANDS.OPEN_BRIDGE, { zoneId: zone.nextZoneId });
+    if (zone.nextZoneId) events.emit(WORLD3D_COMMANDS.OPEN_BRIDGE, { zoneId: zone.nextZoneId });
     const save = await session.saveNow();
     return { ok: true, contentChanged, markedForReview, save };
   }
