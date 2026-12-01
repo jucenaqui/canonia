@@ -21,7 +21,7 @@ Sirve para retomar el proyecto desde cualquier sesión o IA sin depender del his
 
 **Página de prueba técnica (T001, T002):** publicada en privado dentro de Claude: https://claude.ai/artifact/AH1p3NJ4JsPEqhUePo2boB. Solo la ve el dueño hasta que la comparta desde el menú Compartir de la página. Archivos: `spike/index.html`, `spike/main.js`, `spike/extra.js`. `spike/preview-local.html` es solo para verla en local y no se publica.
 
-**Rama de trabajo actual:** `007-mundo-1-zonas`, creada desde `main` el 2026-11-28. La base 3D (spec 006) está en `main` y publicada.
+**Rama de trabajo actual:** `007-mundo-1-zonas`, creada desde `main` el 2026-11-28. La base 3D (spec 006) está en `main` y publicada. Unida a `main` el 2026-12-01 (zonas del Mundo 1, escalada y arreglo de la zona 3).
 
 **Numeración:** las carpetas de `specs/` siguen el orden en que se especifica, no el número del mapa de features. `004-mundo-1-nicho` es la feature 5 del mapa.
 
@@ -300,3 +300,4 @@ Cada fase termina con un resumen y la aprobación explícita del dueño. No se e
 | 2026-12-01 | El dueño no podía mover el avatar en la plaza. Corregido (Sonnet): los visitantes tenían choque sólido que se movía con ellos y lo encerraban; ahora sin choque, se apartan del avatar (`steerAway`, 1,5 m); el dron se aleja mientras el avatar es invulnerable; empujón de la torre con tope. Además la vista previa tenía dos archivos desfasados (`round-base.js`, `game-session.js`); republicados todos los archivos cambiados (versión 52). 752 pruebas, 0 fallan. Sin commit. |
 | 2026-12-01 | Commit de los arreglos de la zona 2 (D82–D87, bandera, guía, voz, avatar libre), rama subida a GitHub por pedido del dueño ("primero subamos los cambios"); la unión a `main` espera su sí. Siguiente: en la zona siguiente los personajes tardan en cargar y se entra a una plataforma vacía (por revisar). |
 | 2026-12-01 | Corregido (Sonnet): la plaza de la zona 3 se veía vacía al llegar porque las personas se pedían a la IA solo al entrar. Ahora se piden en segundo plano en cuanto se abre el puente (nicho aprobado o al reanudar), con `zoneGames.prepare` y `onPrepare` en `audience-game.js`, sin aviso ni voz hasta que el jugador entra; si aún no llegan, siluetas de espera y aviso "tarda más" a los 6 s; un fallo silencioso se reintenta al entrar. Modelos de la zona precargados (`zonePreload`). Revisado en el juego real con la IA lenta simulada (8 s y 45 s). Vista previa versión 53. 756 pruebas: 755 pasan, 1 pendiente, 0 fallan. Commit y rama subida a GitHub por pedido del dueño; la unión a `main` espera su sí. |
+| 2026-12-01 | Rama 007-mundo-1-zonas unida a main y subida a GitHub por pedido del dueño (756 pruebas, 0 fallan). |
