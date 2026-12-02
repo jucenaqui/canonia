@@ -1,0 +1,489 @@
+<title>Tres formas de crecer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Maqueta de Canonia: tres cápsulas lado a lado (traje, escultura, ropa) con una sola línea de etapas. Un solo aspecto, el de la sala clara de PIX Central. */
+:root {
+  --bg: #eef2f9; --panel: #ffffff; --ink: #1c1838; --muted: #5d6283; --line: #dbe2ef;
+  --cyan: #13b5d6; --violet: #6e54f0; --gold: #c99a2e;
+  --gold-soft: #f6ecd2; --cyan-soft: #dff6fb; --violet-soft: #ebe7fe; --clay-soft: #f1e9df;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --text: "Inter", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--text); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+.wrap { max-width: 1160px; margin: 0 auto; display: grid; gap: 18px; }
+header h1 { font-family: var(--display); font-size: clamp(26px, 4vw, 36px); line-height: 1.1; margin: 0 0 6px; text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--violet); background: var(--violet-soft); border-radius: 999px; padding: 3px 10px; margin-bottom: 10px; }
+
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tabs button { font: inherit; font-weight: 600; font-size: 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 7px 16px; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.viewer { position: relative; border-radius: 22px; overflow: hidden; width: 100%; max-width: 100%; aspect-ratio: 16 / 8.2; min-height: 340px;
+  background: radial-gradient(120% 90% at 50% 25%, #fbfcff 0%, #dfe4f7 50%, #bcc5ea 100%); box-shadow: 0 20px 50px -30px rgba(40,30,110,.45); }
+@media (max-width: 700px) { .viewer { aspect-ratio: 4 / 4.6; } }
+.viewer canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.viewer .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+.viewer .hint { position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,.75); padding: 3px 10px; border-radius: 999px; }
+.labels { position: absolute; inset: 12px 12px auto 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; pointer-events: none; }
+.labels span { justify-self: center; font-family: var(--display); font-weight: 600; font-size: 14px; background: rgba(255,255,255,.85); border-radius: 999px; padding: 3px 12px; }
+.labels[hidden] { display: none; }
+
+.timeline { display: grid; gap: 10px; min-width: 0; }
+.tl-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tl-head h3 { font-family: var(--display); font-size: 18px; margin: 0; }
+.nav { display: flex; gap: 8px; }
+.nav button { font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; background: var(--ink); color: #fff; }
+.nav button.ghost { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.nav button:disabled { opacity: .45; cursor: default; }
+.chips { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; min-width: 0; }
+.chip { scroll-snap-align: start; flex: none; font: inherit; text-align: left; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 14px; padding: 8px 12px; cursor: pointer; display: grid; gap: 1px; min-width: 128px; }
+.chip small { font-size: 11px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.chip span { font-weight: 600; font-size: 14px; }
+.chip[aria-current="true"] { border-color: var(--violet); background: var(--violet-soft); box-shadow: 0 0 0 1px var(--violet); }
+button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.col { background: var(--panel); border-radius: 20px; padding: 18px; display: grid; gap: 8px; align-content: start; min-width: 0; box-shadow: 0 1px 0 var(--line); }
+.col[hidden] { display: none; }
+.col .k { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.col h4 { margin: 0; font-family: var(--display); font-size: 19px; line-height: 1.2; }
+.col p { margin: 0; font-size: 14px; }
+.col .opts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.col .opts button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+.col .opts button[aria-pressed="true"] { border-color: var(--violet); background: var(--violet-soft); }
+.kB { color: #8a6714; } .kC { color: #8a5a36; } .kF { color: var(--violet); }
+.col.B { border-top: 4px solid var(--gold); } .col.C { border-top: 4px solid #b98a62; } .col.F { border-top: 4px solid var(--violet); }
+
+.pc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .pc { grid-template-columns: minmax(0, 1fr); } }
+.pc .col ul { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 4px; }
+.pc .col b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ask { background: var(--ink); color: #fff; border-radius: 22px; padding: 20px 22px; display: grid; gap: 8px; }
+.ask h3 { margin: 0; font-family: var(--display); font-size: 20px; }
+.ask p { margin: 0; color: #cfd0e6; font-size: 14px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="tag">Para comparar · por elegir</span>
+    <h1>Tres formas de crecer</h1>
+    <p>El mismo avatar del juego en tres cápsulas: con un traje que se arma, como una escultura que se forja y con ropa que cambia por etapa. Las tres avanzan juntas con la línea de etapas. Toca una pestaña para verla de cerca.</p>
+  </header>
+
+  <div class="tabs" id="tabs">
+    <button type="button" data-v="all" aria-pressed="true">Las tres</button>
+    <button type="button" data-v="0" aria-pressed="false">B · Traje</button>
+    <button type="button" data-v="1" aria-pressed="false">C · Escultura</button>
+    <button type="button" data-v="2" aria-pressed="false">F · Ropa</button>
+  </div>
+
+  <div class="viewer" id="viewer">
+    <div class="loading" id="loading">Cargando el avatar…</div>
+    <div class="labels" id="labels"><span>B · Traje</span><span>C · Escultura</span><span>F · Ropa</span></div>
+    <span class="hint">Arrastra para girar</span>
+  </div>
+
+  <section class="timeline">
+    <div class="tl-head">
+      <h3>Etapas</h3>
+      <div class="nav"><button class="ghost" id="prev" type="button">Anterior</button><button id="next" type="button">Siguiente</button></div>
+    </div>
+    <div class="chips" id="chips" role="list"></div>
+  </section>
+
+  <section class="cols" aria-live="polite">
+    <article class="col B" data-o="0"><div class="k kB">B · Traje</div><h4></h4><p></p></article>
+    <article class="col C" data-o="1"><div class="k kC">C · Escultura</div><h4></h4><p></p></article>
+    <article class="col F" data-o="2"><div class="k kF">F · Ropa</div><h4></h4><p></p><div class="opts" id="niche-opts"></div></article>
+  </section>
+
+  <section class="pc">
+    <article class="col B"><div class="k kB">B · Traje que se arma</div>
+      <b>A favor</b><ul><li>Se nota muchísimo: cada decisión es una pieza nueva.</li><li>Da sensación de poder y de "equiparse".</li><li>Las piezas se hacen con pocos modelos y sirven a todos los nichos.</li></ul>
+      <b>En contra</b><ul><li>Puede sentirse más juego de acción que de influencers.</li><li>El traje tapa al influencer; hay que quitarlo en el Mundo 6.</li></ul></article>
+    <article class="col C"><div class="k kC">C · Escultura en la Forja</div>
+      <b>A favor</b><ul><li>Muy ligado a la historia: el Avatar Smith te forja.</li><li>Se entiende solo: de bloque tosco a pieza pulida.</li><li>No define su cara ni su cuerpo antes del Mundo 6.</li></ul>
+      <b>En contra</b><ul><li>Al principio se ve tosco a propósito.</li><li>El cambio entre etapas es más sutil.</li></ul></article>
+    <article class="col F"><div class="k kF">F · Ropa según la etapa</div>
+      <b>A favor</b><ul><li>Muy reconocible: se ve de qué trata tu influencer.</li><li>Prepara el Creator Market: la ropa ya es parte del juego.</li></ul>
+      <b>En contra</b><ul><li>En el juego final pide modelos de ropa por nicho, y eso cuesta créditos.</li><li>Viste al influencer antes de decidir su estilo en el Mundo 6.</li></ul></article>
+  </section>
+
+  <section class="ask">
+    <h3>¿Cuál te gusta más al verla?</h3>
+    <p>Puedes quedarte con una o mezclarlas, por ejemplo la escultura hasta el Mundo 5 y la ropa desde el Mundo 6. Aquí todo está hecho con formas de código; el acabado final se haría con modelos 3D propios.</p>
+  </section>
+</div>
+
+<script src="heroe-data.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const STEPS = [
+  { small: 'Mundo 1', label: 'Inicio' },
+  { small: 'Mundo 1', label: 'Ingreso y nicho' },
+  { small: 'Mundo 1', label: 'Mundo cerrado' },
+  { small: 'Mundos 2 y 3', label: 'Concepto y nombre' },
+  { small: 'Mundos 4 y 5', label: 'Personalidad y marca' },
+  { small: 'Mundo 6', label: 'La Forja' },
+];
+const TEXT = [
+  [ ['Sin equipo', 'El maniquí de siempre. Todavía no tiene nada puesto.'],
+    ['Bloque de arcilla', 'Un bloque tosco con forma de persona. El Avatar Smith aún no lo ha tocado.'],
+    ['Ropa sencilla', 'Camiseta y pantalón grises. Nada dice todavía quién es.'] ],
+  [ ['Botas y guantes', 'Ingreso: botas para pisar firme. Nicho: guantes para "manos a la obra", con el color del nicho en los filos.'],
+    ['Primer desbaste', 'Cada decisión es un golpe de martillo: se quita lo que sobra y aparece la forma.'],
+    ['Ropa del nicho', 'Al elegir nicho, se viste con la ropa de ese mundo. Abajo puedes cambiar el ejemplo.'] ],
+  [ ['Pechera y hombreras', 'Audiencia, tiempo y meta completan el torso. Al vencer al jefe, el núcleo de la pechera se enciende.'],
+    ['Pieza pulida', 'Superficie lisa, sin marcas de herramienta. Al vencer al jefe, la escultura queda lista para su cápsula.'],
+    ['Accesorio propio', 'Gana el accesorio de su nicho (gorra, gorro, gafas) y un detalle por su audiencia.'] ],
+  [ ['Casco con visor', 'Concepto: el visor toma sus colores. Nombre: aparece grabado sobre la pechera.'],
+    ['Porcelana y vetas', 'Pasa a porcelana blanca con vetas doradas. Su nombre queda grabado en la base.'],
+    ['Colores propios', 'La ropa toma los dos colores del concepto y su nombre va en la espalda.'] ],
+  [ ['Cinturón y color de marca', 'Los filos del traje cambian al color de la marca y gana cinturón. Celebra a su manera.'],
+    ['Detalle y postura', 'Las vetas toman el color de la marca y adopta su postura propia.'],
+    ['Estilo propio', 'Chaqueta con el detalle de su marca. Ya no viste "del nicho": viste como él.'] ],
+  [ ['El traje se abre', 'En la Forja el traje se abre y aparece su cuerpo real. El traje queda en su cápsula como recuerdo.'],
+    ['Cobra vida', 'El Avatar Smith da el último golpe: la porcelana se rompe en luz y aparece el cuerpo real.'],
+    ['Su identidad visual', 'La ropa pasa a la identidad visual aprobada y abre el Creator Market para seguir vistiéndolo.'] ],
+];
+const NICHES = [
+  { id: 'deporte', label: 'Deportiva', shirt: 0x2c3e8f, pants: 0x1d1f2e, stripe: 0x19c6e6, shorts: true, acc: 'gorra', accColor: 0x19c6e6 },
+  { id: 'cocina', label: 'Cocina', shirt: 0xf2f2f0, pants: 0x3b3b46, stripe: 0xd8ac48, apron: true, acc: 'chef', accColor: 0xffffff },
+  { id: 'oficina', label: 'Oficina', shirt: 0x34405e, pants: 0x34405e, stripe: 0xffffff, longSleeve: true, acc: 'gafas', accColor: 0x1c1838 },
+];
+let niche = 0;
+let step = 0;
+let view = 'all';
+const X = [-1.9, 0, 1.9];
+const $ = (id) => document.getElementById(id);
+
+// ---------- Escena ----------
+const viewer = $('viewer');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+viewer.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enablePan = false; controls.enableZoom = false; controls.enableDamping = true;
+controls.minPolarAngle = 0.95; controls.maxPolarAngle = 1.7;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c4e6, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(2, 4, 4); scene.add(key);
+const rimL = new THREE.DirectionalLight(0xbfd8ff, 0.6); rimL.position.set(-3, 2, -3); scene.add(rimL);
+
+const white = new THREE.MeshStandardMaterial({ color: 0xf4f6fb, roughness: 0.35, metalness: 0.1 });
+const goldM = new THREE.MeshStandardMaterial({ color: 0xd8ac48, roughness: 0.3, metalness: 0.85 });
+for (const x of X) {
+  const g = new THREE.Group(); g.position.x = x;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.8, 0.16, 64), white); base.position.y = -0.08; g.add(base);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.022, 12, 80), goldM); rim.rotation.x = Math.PI / 2; g.add(rim);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.61, 80), new THREE.MeshBasicMaterial({ color: 0x19c6e6, transparent: true, opacity: 0.55 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.005; g.add(ring);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.68, 0.14, 64), white); top.position.y = 2.12; g.add(top);
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 2.0, 64, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xdff6ff, roughness: 0.05, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
+  glass.position.y = 1.02; glass.renderOrder = 5; g.add(glass);
+  scene.add(g);
+}
+
+// ---------- Shader común: ruido, regiones del cuerpo ----------
+const NOISE = `
+float hash3(vec3 p){ p = fract(p*0.3183099 + .1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vnoise(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f*f*(3.0-2.0*f);
+  return mix(mix(mix(hash3(i+vec3(0,0,0)),hash3(i+vec3(1,0,0)),f.x), mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x), mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y), f.z); }
+float segDist(vec3 p, vec3 a, vec3 b){ vec3 pa = p-a, ba = b-a; float h = clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0); return length(pa-ba*h); }`;
+
+function makeMat(kind) {
+  const U = {
+    uKind: { value: kind }, uRough: { value: 0 }, uScaleInv: { value: 1 }, uVeins: { value: 0 }, uVeinColor: { value: new THREE.Color(0xd8ac48) },
+    uOrigin: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3(0, 0, 1) },
+    uSA: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uSE: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uSW: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+    uCloth: { value: 0 }, uShirt: { value: new THREE.Color(0x9aa0ad) }, uPants: { value: new THREE.Color(0x6f7584) }, uStripe: { value: new THREE.Color(0x9aa0ad) },
+    uShoes: { value: new THREE.Color(0xe9ecf2) }, uShorts: { value: 0 }, uApron: { value: 0 }, uLong: { value: 0 }, uJacket: { value: 0 }, uJacketColor: { value: new THREE.Color(0x6e54f0) }, uBrand: { value: new THREE.Color(0xd8ac48) },
+  };
+  const m = new THREE.MeshStandardMaterial({ color: 0xc3c8d6, roughness: 0.6, metalness: 0.02 });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform float uRough; uniform float uScaleInv;${NOISE}`)
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        if (uRough > 0.0) { float n = vnoise(transformed * uScaleInv * 9.0) * 0.7 + vnoise(transformed * uScaleInv * 23.0) * 0.3; transformed += normalize(objectNormal) * (n - 0.35) * uRough * uScaleInv; }`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vW; uniform float uKind; uniform float uVeins; uniform vec3 uVeinColor; uniform vec3 uOrigin; uniform vec3 uFwd;
+        uniform vec3 uSA[2]; uniform vec3 uSE[2]; uniform vec3 uSW[2];
+        uniform float uCloth; uniform vec3 uShirt; uniform vec3 uPants; uniform vec3 uStripe; uniform vec3 uShoes; uniform float uShorts; uniform float uApron; uniform float uLong; uniform float uJacket; uniform vec3 uJacketColor; uniform vec3 uBrand;${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 lp = vW - uOrigin; float h = lp.y;
+        vec3 side = normalize(cross(vec3(0.0,1.0,0.0), uFwd)); float lat = dot(lp, side); float fr = dot(lp, uFwd);
+        if (uCloth > 0.5) {
+          float upA = min(segDist(vW, uSA[0], uSE[0]), segDist(vW, uSA[1], uSE[1]));
+          float loA = min(segDist(vW, uSE[0], uSW[0]), segDist(vW, uSE[1], uSW[1]));
+          bool armUp = upA < 0.075 && h > 0.7; bool armLo = loA < 0.06 && h > 0.6;
+          bool hand = min(segDist(vW, uSW[0], uSW[0] + (uSW[0] - uSE[0]) * 0.75), segDist(vW, uSW[1], uSW[1] + (uSW[1] - uSE[1]) * 0.75)) < 0.065;
+          bool arm = armUp || armLo || hand;
+          bool torso = !arm && h > 0.86 && h < 1.36;
+          bool legs = !arm && h <= 0.93 && h > 0.085;
+          vec3 col = diffuseColor.rgb;
+          if (h <= 0.085) col = uShoes;
+          if (legs && (uShorts < 0.5 || h > 0.55)) col = uPants;
+          if (torso || (armUp && h > 1.05)) col = uShirt;
+          if (uLong > 0.5 && (armUp || (armLo && !hand))) col = uShirt;
+          if (torso && abs(h - 1.08) < 0.025) col = uStripe;
+          if (uShorts > 0.5 && legs && h > 0.55 && abs(h - 0.6) < 0.02) col = uStripe;
+          if (uApron > 0.5 && !arm && fr > 0.0 && h > 0.5 && h < 1.28 && abs(lat) < 0.15) col = vec3(0.97);
+          if (uJacket > 0.5 && (torso || armUp || (armLo && !hand))) { col = uJacketColor; if (torso && fr > 0.0 && abs(lat) < 0.05 + (1.3 - h) * 0.12 && h > 0.98) col = uShirt; if (arm && abs(h - 0.9) < 0.02) col = uBrand; }
+          diffuseColor.rgb = col;
+        }
+        if (uVeins > 0.0) { float n = vnoise(vW * 7.0) + 0.5 * vnoise(vW * 15.0); float v = smoothstep(0.07, 0.02, abs(fract(n * 3.0) - 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, uVeinColor, v * uVeins); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (uVeins > 0.0) { float n2 = vnoise(vW * 7.0) + 0.5 * vnoise(vW * 15.0); float v2 = smoothstep(0.07, 0.02, abs(fract(n2 * 3.0) - 0.5)); totalEmissiveRadiance += uVeinColor * v2 * uVeins * 0.6; }`);
+  };
+  m.userData.U = U;
+  return m;
+}
+
+// ---------- Piezas hechas con código ----------
+const UP = new THREE.Vector3(0, 1, 0);
+function limbMesh(r, mat) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.92, 1, 24, 1), mat); return m; }
+function placeLimb(m, a, b, t0, t1) {
+  const d = new THREE.Vector3().subVectors(b, a);
+  const p0 = a.clone().addScaledVector(d, t0), p1 = a.clone().addScaledVector(d, t1);
+  m.position.addVectors(p0, p1).multiplyScalar(0.5);
+  m.scale.set(1, p0.distanceTo(p1), 1);
+  m.quaternion.setFromUnitVectors(UP, d.normalize());
+}
+function label(text, color = '#1c1838') {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d'); g.fillStyle = color; g.font = '700 64px "Space Grotesk", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 66);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+  s.scale.set(0.36, 0.09, 1); return s;
+}
+
+const avatars = [];
+function bonesOf(root) { const b = {}; root.traverse((o) => { if (o.isBone) b[o.name] = o; }); return b; }
+
+function setupSuit(av) {
+  const shell = new THREE.MeshStandardMaterial({ color: 0xf6f7fb, roughness: 0.28, metalness: 0.25 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x19c6e6, emissive: 0x19c6e6, emissiveIntensity: 0.8, roughness: 0.3 });
+  const goldT = new THREE.MeshStandardMaterial({ color: 0xe2b650, roughness: 0.25, metalness: 0.9 });
+  const P = av.parts = { shell, trim, goldT, list: [] };
+  const add = (m, stage, fn) => { m.userData.stage = stage; m.userData.fn = fn; av.fx.add(m); P.list.push(m); return m; };
+  for (const s of ['Left', 'Right']) {
+    add(limbMesh(0.062, shell), 1, (m, B) => placeLimb(m, B[s + 'Leg'], B[s + 'Foot'], 0.35, 1.08));
+    add(limbMesh(0.066, trim), 1, (m, B) => placeLimb(m, B[s + 'Leg'], B[s + 'Foot'], 0.33, 0.38));
+    add(limbMesh(0.05, shell), 1, (m, B) => placeLimb(m, B[s + 'Foot'], B[s + 'ToeBase'], -0.15, 1.3));
+    add(limbMesh(0.043, shell), 1, (m, B) => placeLimb(m, B[s + 'ForeArm'], B[s + 'Hand'], 0.55, 1.05));
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), shell), 1, (m, B) => { m.position.copy(B[s + 'Hand']); m.position.y -= 0.035; });
+    add(limbMesh(0.047, trim), 1, (m, B) => placeLimb(m, B[s + 'ForeArm'], B[s + 'Hand'], 0.52, 0.57));
+    const sh = add(new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), shell), 2, (m, B) => { m.position.copy(B[s + 'Arm']); m.position.y += 0.01; });
+    sh.scale.set(1, 0.8, 1);
+    add(limbMesh(0.09, trim), 2, (m, B) => { placeLimb(m, B[s + 'Arm'], B[s + 'ForeArm'], 0.02, 0.06); });
+  }
+  const chest = add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), shell), 2, (m, B, fwd) => { m.position.copy(B.Spine02).addScaledVector(fwd, 0.04); m.position.y += 0.07; m.lookAt(m.position.clone().add(fwd)); });
+  chest.scale.set(0.16, 0.18, 0.075);
+  const core = add(new THREE.Mesh(new THREE.CircleGeometry(0.035, 24), new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffb932, emissiveIntensity: 2.4 })), 2,
+    (m, B, fwd) => { m.position.copy(B.Spine02).addScaledVector(fwd, 0.117); m.position.y += 0.09; m.lookAt(m.position.clone().add(fwd)); });
+  const helmet = add(new THREE.Mesh(new THREE.SphereGeometry(0.112, 28, 18), shell), 3, (m, B) => { m.position.copy(B.Head); m.position.y += 0.07; });
+  const visor = add(new THREE.Mesh(new THREE.SphereGeometry(0.116, 28, 12, Math.PI / 2 - 0.9, 1.8, 1.15, 0.55), new THREE.MeshStandardMaterial({ color: 0x6e54f0, emissive: 0x19c6e6, emissiveIntensity: 0.9, roughness: 0.1, metalness: 0.4 })), 3,
+    (m, B, fwd) => { m.position.copy(B.Head); m.position.y += 0.07; m.rotation.y = Math.atan2(fwd.x, fwd.z); });
+  P.visor = visor;
+  const nameTag = label('NOVA', '#c99a2e'); add(nameTag, 3, (m, B, fwd) => { m.position.copy(B.Spine02).addScaledVector(fwd, 0.2); m.position.y += 0.13; });
+  nameTag.scale.set(0.2, 0.05, 1);
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 10, 40), goldT), 4, (m, B) => { m.position.copy(B.Hips); m.position.y += 0.05; m.rotation.x = Math.PI / 2; m.scale.set(1, 0.85, 1); });
+}
+
+function setupCloth(av) {
+  const P = av.parts = { list: [] };
+  const add = (m, kind, fn) => { m.userData.kind = kind; m.userData.fn = fn; av.fx.add(m); P.list.push(m); return m; };
+  const capM = new THREE.MeshStandardMaterial({ color: 0x19c6e6, roughness: 0.5 });
+  const cap = new THREE.Group();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.118, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), capM); cap.add(dome);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.012, 24, 1, false, -Math.PI / 2, Math.PI), capM); brim.position.set(0, 0.005, 0.06); brim.scale.set(1, 1, 1.3); cap.add(brim);
+  add(cap, 'gorra', (m, B, fwd) => { m.position.copy(B.Head); m.position.y += 0.075; m.rotation.y = Math.atan2(fwd.x, fwd.z); });
+  const chef = new THREE.Group();
+  const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.08, 24), cm); chef.add(band);
+  const puff = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 14), cm); puff.position.y = 0.1; puff.scale.set(1, 0.75, 1); chef.add(puff);
+  add(chef, 'chef', (m, B) => { m.position.copy(B.Head); m.position.y += 0.12; });
+  const glasses = new THREE.Group();
+  const gm = new THREE.MeshStandardMaterial({ color: 0x1c1838, roughness: 0.3, metalness: 0.5 });
+  for (const sx of [-1, 1]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 8, 24), gm); r.position.x = sx * 0.042; glasses.add(r); }
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.006, 0.006), gm); glasses.add(bridge);
+  add(glasses, 'gafas', (m, B, fwd) => { m.position.copy(B.headfront); m.position.y += 0.035; m.position.addScaledVector(fwd, 0.01); m.rotation.y = Math.atan2(fwd.x, fwd.z); });
+  const bag = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.1), new THREE.MeshStandardMaterial({ color: 0x6e54f0, roughness: 0.6 }));
+  add(bag, 'bolso', (m, B, fwd) => { m.position.copy(B.Spine02).addScaledVector(fwd, -0.15); m.position.y -= 0.05; m.rotation.y = Math.atan2(fwd.x, fwd.z); });
+  const back = label('NOVA', '#ffffff'); back.scale.set(0.22, 0.055, 1);
+  add(back, 'nombre', (m, B, fwd) => { m.position.copy(B.Spine02).addScaledVector(fwd, -0.21); m.position.y += 0.06; });
+  P.back = back;
+}
+
+// ---------- Carga ----------
+function b64(s) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+const loader = new GLTFLoader();
+Promise.all([loader.parseAsync(b64(window.HERO_IDLE), ''), loader.parseAsync(b64(window.HERO_JUMP), '')]).then(([idle, jump]) => {
+  for (let i = 0; i < 3; i++) {
+    const root = SkeletonUtils.clone(idle.scene);
+    const mat = makeMat(i);
+    root.traverse((o) => { if (o.isMesh) { o.material = mat; o.frustumCulled = false; } });
+    root.updateMatrixWorld(true);
+    let box = new THREE.Box3().setFromObject(root, true);
+    const s = 1.55 / ((box.max.y - box.min.y) || 1);
+    root.scale.multiplyScalar(s); root.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(root, true);
+    const c = box.getCenter(new THREE.Vector3());
+    const holder = new THREE.Group(); holder.position.x = X[i]; holder.add(root);
+    root.position.x -= c.x; root.position.z -= c.z; root.position.y -= box.min.y;
+    scene.add(holder);
+    const mixer = new THREE.AnimationMixer(root);
+    const ia = mixer.clipAction(idle.animations[0]); ia.time = i * 0.7; ia.play();
+    const ja = mixer.clipAction(jump.animations[0]); ja.setLoop(THREE.LoopOnce); ja.clampWhenFinished = true;
+    mixer.addEventListener('finished', () => { ja.fadeOut(0.25); ia.reset().fadeIn(0.25).play(); });
+    const fx = new THREE.Group(); scene.add(fx);
+    const av = { i, root, holder, mat, U: mat.userData.U, mixer, ia, ja, fx, bones: bonesOf(root), scaleInv: 1 / (s * (root.parent ? 1 : 1)), timer: 2 + i };
+    // escala del modelo hasta el mundo, para el ruido de la escultura
+    const ws = new THREE.Vector3(); av.bones.Hips.getWorldScale(ws); av.scaleInv = 1 / ws.x;
+    av.U.uScaleInv.value = av.scaleInv;
+    if (i === 0) setupSuit(av);
+    if (i === 2) setupCloth(av);
+    // martillo y chispas de la escultura
+    if (i === 1) {
+      const N = 60, pos = new Float32Array(N * 3), seeds = [];
+      for (let k = 0; k < N; k++) seeds.push([Math.random() * Math.PI * 2, Math.random(), 0.25 + Math.random() * 0.35, 0.5 + Math.random()]);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      av.sparks = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffc457, size: 0.03, transparent: true, depthWrite: false }));
+      av.sparkSeeds = seeds; av.sparkPos = pos; fx.add(av.sparks);
+    }
+    avatars.push(av);
+  }
+  $('loading').remove();
+  apply();
+}).catch((e) => { console.error(e); $('loading').textContent = 'No se pudo cargar el avatar.'; });
+
+// ---------- Etapas ----------
+function apply() {
+  const s = step;
+  for (const av of avatars) {
+    const U = av.U; const m = av.mat;
+    U.uRough.value = 0; U.uVeins.value = 0; U.uCloth.value = 0; m.color.set(0xc3c8d6); m.roughness = 0.6; m.metalness = 0.02; m.emissive.set(0x000000);
+    let flat = false;
+    if (av.i === 0) {
+      const P = av.parts;
+      P.list.forEach((p) => (p.visible = s >= p.userData.stage));
+      const trimCol = s >= 4 ? 0x6e54f0 : 0x19c6e6; P.trim.color.set(trimCol); P.trim.emissive.set(trimCol);
+      P.visor.material.color.set(s >= 4 ? 0x6e54f0 : 0x2a3a7a);
+      if (s >= 5) { m.color.set(0xf1e2d4); m.emissive.set(0x3a2a20); P.list.forEach((p) => { if (p.userData.stage >= 2) p.visible = false; }); }
+    }
+    if (av.i === 1) {
+      const rough = [0.075, 0.04, 0, 0, 0, 0][s];
+      U.uRough.value = rough; flat = s <= 1;
+      m.color.set([0x8c7b6a, 0xa8978a, 0xd9cdbf, 0xf4f1ec, 0xf6f3ee, 0xf1e2d4][s]);
+      m.roughness = [0.95, 0.9, 0.55, 0.25, 0.2, 0.5][s]; m.metalness = s >= 3 && s < 5 ? 0.08 : 0;
+      U.uVeins.value = s === 3 || s === 4 ? 1 : 0; U.uVeinColor.value.set(s === 4 ? 0x6e54f0 : 0xd8ac48);
+      if (s === 5) m.emissive.set(0x3a2a20);
+      av.sparks.visible = s <= 2 || s === 5;
+    }
+    if (av.i === 2) {
+      const N = NICHES[niche];
+      U.uCloth.value = 1; m.color.set(0xd9dbe2);
+      U.uShorts.value = 0; U.uApron.value = 0; U.uLong.value = 0; U.uJacket.value = 0;
+      U.uShirt.value.set(0x9aa0ad); U.uPants.value.set(0x6f7584); U.uStripe.value.set(0x9aa0ad); U.uShoes.value.set(0xe9ecf2);
+      if (s >= 1) { U.uShirt.value.set(N.shirt); U.uPants.value.set(N.pants); U.uStripe.value.set(N.stripe); U.uShorts.value = N.shorts ? 1 : 0; U.uApron.value = N.apron ? 1 : 0; U.uLong.value = N.longSleeve ? 1 : 0; U.uShoes.value.set(N.shorts ? 0xffffff : 0x2a2a33); }
+      if (s >= 3) { U.uShirt.value.set(0x6e54f0); U.uStripe.value.set(0x19c6e6); if (!N.apron) U.uPants.value.set(0x252a45); }
+      if (s >= 4) { U.uJacket.value = 1; U.uJacketColor.value.set(0x2b2550); U.uShirt.value.set(0xffffff); U.uApron.value = 0; U.uShorts.value = 0; U.uLong.value = 1; }
+      if (s >= 5) { m.color.set(0xf1e2d4); }
+      av.parts.list.forEach((p) => {
+        const k = p.userData.kind;
+        p.visible = (k === N.acc && s >= 2) || (k === 'bolso' && s >= 2) || (k === 'nombre' && s >= 3);
+      });
+    }
+    if (m.flatShading !== flat) { m.flatShading = flat; m.needsUpdate = true; }
+    if (s === 4) av.timer = 0.6 + av.i * 0.4;
+  }
+  render();
+}
+
+function render() {
+  document.querySelectorAll('.cols .col').forEach((el) => {
+    const o = +el.dataset.o; const [h, p] = TEXT[step][o];
+    el.querySelector('h4').textContent = h; el.querySelector('p').textContent = p;
+    el.hidden = view !== 'all' && +view !== o;
+  });
+  const no = $('niche-opts'); no.innerHTML = '';
+  if (step >= 1 && step <= 3) {
+    no.append('Ejemplo:');
+    NICHES.forEach((n, k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n.label; b.setAttribute('aria-pressed', k === niche); b.onclick = () => { niche = k; apply(); }; no.append(b); });
+  }
+  document.querySelectorAll('.chip').forEach((c, k) => c.setAttribute('aria-current', k === step));
+  $('prev').disabled = step === 0; $('next').textContent = step === STEPS.length - 1 ? 'Volver al inicio' : 'Siguiente';
+  $('labels').hidden = view !== 'all';
+}
+
+const chips = $('chips');
+STEPS.forEach((s, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('role', 'listitem'); b.innerHTML = `<small>${s.small}</small><span>${s.label}</span>`; b.onclick = () => go(k); chips.append(b); });
+function go(k) { step = (k + STEPS.length) % STEPS.length; apply(); chips.children[step].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }
+$('prev').onclick = () => go(step - 1); $('next').onclick = () => go(step + 1);
+addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') go(step + 1); if (e.key === 'ArrowLeft') go(step - 1); });
+
+const camGoal = { pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
+function setView(v) {
+  view = v;
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v));
+  const narrow = viewer.clientWidth < 600;
+  if (v === 'all') { camGoal.tgt.set(0, 0.95, 0); camGoal.pos.set(0, 1.5, narrow ? 11.5 : 7.2); }
+  else { const x = X[+v]; camGoal.tgt.set(x, 0.92, 0); camGoal.pos.set(x + 0.5, 1.25, 3.4); }
+  moving = 1; render();
+}
+let moving = 0;
+document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => setView(b.dataset.v)));
+
+function resize() { const r = viewer.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
+new ResizeObserver(() => { resize(); if (view === 'all') setView('all'); }).observe(viewer); resize();
+setView('all'); camera.position.copy(camGoal.pos); controls.target.copy(camGoal.tgt); moving = 0;
+render();
+
+// ---------- Bucle ----------
+const clock = new THREE.Clock();
+const B = {}; const fwd = new THREE.Vector3(); const tA = new THREE.Vector3();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05); const t = clock.elapsedTime;
+  if (moving) { const k = 1 - Math.pow(0.01, dt); camera.position.lerp(camGoal.pos, k); controls.target.lerp(camGoal.tgt, k); if (camera.position.distanceTo(camGoal.pos) < 0.01) moving = 0; }
+  for (const av of avatars) {
+    if (step === 4) { av.timer -= dt; if (av.timer <= 0) { av.ia.fadeOut(0.2); av.ja.reset().fadeIn(0.2).play(); av.timer = 3.4; } }
+    av.mixer.update(dt);
+    av.root.updateMatrixWorld(true);
+    for (const n of ['Head', 'headfront', 'Spine02', 'Hips', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase']) {
+      (B[n] ||= new THREE.Vector3()); av.bones[n].getWorldPosition(B[n]);
+    }
+    fwd.subVectors(B.headfront, B.Head).setY(0); if (fwd.lengthSq() > 1e-8) fwd.normalize(); else fwd.set(0, 0, 1);
+    const U = av.U; U.uOrigin.value.set(X[av.i], 0, 0); U.uFwd.value.copy(fwd);
+    U.uSA.value[0].copy(B.LeftArm); U.uSA.value[1].copy(B.RightArm); U.uSE.value[0].copy(B.LeftForeArm); U.uSE.value[1].copy(B.RightForeArm); U.uSW.value[0].copy(B.LeftHand); U.uSW.value[1].copy(B.RightHand);
+    if (av.parts) for (const p of av.parts.list) if (p.visible) p.userData.fn(p, B, fwd);
+    if (av.sparks && av.sparks.visible) {
+      const pos = av.sparkPos; const burst = step === 5 ? 1.8 : 0.9;
+      av.sparkSeeds.forEach(([a, y0, r, v], k) => { const ph = (y0 + t * v * 0.6) % 1; const rr = r * (0.6 + ph); pos[k * 3] = X[1] + Math.cos(a + k) * rr * burst * 0.6; pos[k * 3 + 1] = 0.3 + ph * 1.4; pos[k * 3 + 2] = Math.sin(a + k) * rr * burst * 0.6; });
+      av.sparks.geometry.attributes.position.needsUpdate = true;
+    }
+  }
+  if (!reduce && view === 'all' && !moving) { /* vista fija para comparar */ }
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>

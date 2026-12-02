@@ -1,0 +1,464 @@
+<title>Evolución del avatar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Maqueta de diseño de Canonia. Un solo aspecto, el del juego (sala clara de PIX Central): visor 3D con la cápsula a la izquierda, ficha de la etapa a la derecha, línea de etapas debajo. */
+:root {
+  --bg: #eef2f9;          /* blanco azulado de la sala */
+  --panel: #ffffff;
+  --ink: #1c1838;         /* tinta violeta muy oscura */
+  --muted: #5d6283;
+  --line: #dbe2ef;
+  --cyan: #13b5d6;
+  --violet: #6e54f0;
+  --gold: #c99a2e;
+  --gold-soft: #f6ecd2;
+  --cyan-soft: #dff6fb;
+  --violet-soft: #ebe7fe;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --text: "Inter", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--text); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+header h1 { font-family: var(--display); font-size: clamp(26px, 4vw, 36px); line-height: 1.1; margin: 0 0 6px; text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 0; color: var(--muted); max-width: 68ch; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--violet); background: var(--violet-soft); border-radius: 999px; padding: 3px 10px; margin-bottom: 10px; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 820px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+
+.viewer { position: relative; border-radius: 22px; overflow: hidden; aspect-ratio: 4 / 4.4; max-width: 100%; max-height: 74vh; width: 100%;
+  background: radial-gradient(120% 85% at 50% 25%, #fbfcff 0%, #dfe4f7 50%, #bcc5ea 100%);
+  box-shadow: 0 1px 0 var(--line), 0 20px 50px -30px rgba(40, 30, 110, .45); }
+.viewer canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.viewer .hint { position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,.75); padding: 3px 10px; border-radius: 999px; }
+.viewer .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+.reveal { position: absolute; inset: auto 14px 48px 14px; background: rgba(28, 24, 56, .86); color: #fff; border-radius: 14px; padding: 12px 14px; font-size: 14px; }
+.reveal strong { font-family: var(--display); color: #ffe7a6; }
+
+.card { background: var(--panel); border-radius: 22px; padding: 22px; display: grid; gap: 14px; box-shadow: 0 1px 0 var(--line); min-width: 0; }
+.card .where { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
+.card h2 { font-family: var(--display); font-size: 24px; line-height: 1.15; margin: 0; text-wrap: balance; }
+.row { display: grid; gap: 2px; }
+.row b { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.row span { min-width: 0; }
+.pix { display: flex; gap: 10px; align-items: flex-start; background: var(--cyan-soft); border-radius: 14px; padding: 10px 12px; }
+.pix i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 2px solid var(--cyan); position: relative; }
+.pix i::before, .pix i::after { content: ""; position: absolute; top: 9px; width: 5px; height: 6px; border-radius: 3px; background: var(--cyan); }
+.pix i::before { left: 6px; } .pix i::after { right: 6px; }
+.pix p { margin: 0; font-size: 14px; }
+.skill { border: 1px dashed var(--gold); background: var(--gold-soft); border-radius: 14px; padding: 10px 12px; display: grid; gap: 4px; font-size: 14px; }
+.skill b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #8a6714; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.opts button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.opts button[aria-pressed="true"] { border-color: var(--violet); background: var(--violet-soft); }
+.swatch { width: 26px; height: 26px; border-radius: 50%; padding: 0 !important; border: 2px solid #fff !important; box-shadow: 0 0 0 1px var(--line); }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--violet); }
+
+.timeline { display: grid; gap: 10px; min-width: 0; }
+.tl-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tl-head h3 { font-family: var(--display); font-size: 18px; margin: 0; }
+.nav { display: flex; gap: 8px; }
+.nav button { font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; background: var(--ink); color: #fff; }
+.nav button.ghost { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.chips { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; min-width: 0; }
+.chip { scroll-snap-align: start; flex: none; font: inherit; text-align: left; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 14px; padding: 8px 12px; cursor: pointer; display: grid; gap: 1px; min-width: 112px; }
+.chip small { font-size: 11px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.chip span { font-weight: 600; font-size: 14px; }
+.chip.done { border-color: #b8e8f3; }
+.chip.boss small { color: #8a6714; }
+.chip[aria-current="true"] { border-color: var(--violet); background: var(--violet-soft); box-shadow: 0 0 0 1px var(--violet); }
+button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+
+.later { background: var(--panel); border-radius: 22px; padding: 22px; display: grid; gap: 12px; box-shadow: 0 1px 0 var(--line); }
+.later h3, .qs h3 { font-family: var(--display); font-size: 20px; margin: 0; }
+.later ol { margin: 0; padding-left: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.later li { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 14px; display: grid; gap: 2px; }
+.later li b { font-family: var(--display); font-size: 13px; color: var(--violet); }
+.layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .layers { grid-template-columns: minmax(0, 1fr); } }
+.layer { border-radius: 16px; padding: 14px; display: grid; gap: 4px; font-size: 14px; }
+.layer h4 { margin: 0; font-family: var(--display); font-size: 16px; }
+.l1 { background: var(--cyan-soft); } .l2 { background: var(--gold-soft); } .l3 { background: var(--violet-soft); }
+.qs { background: var(--ink); color: #fff; border-radius: 22px; padding: 22px; display: grid; gap: 14px; }
+.qs ol { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+.qs li p { margin: 2px 0 0; color: #cfd0e6; font-size: 14px; }
+.qs .note { color: #cfd0e6; font-size: 13px; margin: 0; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="tag">Propuesta · por aprobar</span>
+    <h1>Así crece tu influencer</h1>
+    <p>El avatar cuenta lo que ya decidiste: cada pieza aprobada enciende un rasgo, cada jefe vencido le da una habilidad, y desde el Mundo 6 lo vistes con tus chispas. Es el protagonista real del juego, con los rasgos dibujados con código.</p>
+  </header>
+
+  <section class="stage">
+    <div class="viewer" id="viewer">
+      <div class="loading" id="loading">Cargando el avatar…</div>
+      <div class="reveal" id="reveal" hidden><strong>La gran revelación.</strong> En la Forja, el Avatar Smith rompe la silueta de luz y aparece el cuerpo, la cara y la ropa que aprobaste. Esa escena se diseña con el Mundo 6.</div>
+      <span class="hint">Arrastra para girar</span>
+    </div>
+    <article class="card" aria-live="polite">
+      <div class="where" id="s-where"></div>
+      <h2 id="s-title"></h2>
+      <div class="row"><b>Pieza aprobada</b><span id="s-piece"></span></div>
+      <div class="row"><b>Lo que gana el avatar</b><span id="s-trait"></span></div>
+      <div class="row"><b>Lo que recuerda</b><span id="s-why"></span></div>
+      <div class="pix"><i aria-hidden="true"></i><p id="s-pix"></p></div>
+      <div class="opts" id="s-opts" hidden></div>
+      <div class="skill" id="s-skill" hidden><b>Habilidad del jefe</b><span id="s-skill-a"></span><span id="s-skill-b"></span></div>
+    </article>
+  </section>
+
+  <section class="timeline">
+    <div class="tl-head">
+      <h3>Etapas</h3>
+      <div class="nav">
+        <button class="ghost" id="prev" type="button">Anterior</button>
+        <button id="next" type="button">Siguiente</button>
+      </div>
+    </div>
+    <div class="chips" id="chips" role="list"></div>
+  </section>
+
+  <section class="later">
+    <h3>Tres capas que no se mezclan</h3>
+    <div class="layers">
+      <div class="layer l1"><h4>Rasgos</h4>Cómo se ve. Se ganan aprobando piezas y no se pierden. Si cambias una pieza, el rasgo cambia y parpadea hasta que revises lo que depende de ella.</div>
+      <div class="layer l2"><h4>Habilidades</h4>Qué puede hacer. Una por mundo, al vencer al jefe. Nunca son obligatorias para terminar una zona.</div>
+      <div class="layer l3"><h4>Creator Market</h4>Ropa, accesorios y su casa, comprados con chispas desde el Mundo 6. Lo oficial del influencer no se compra.</div>
+    </div>
+  </section>
+
+  <section class="later">
+    <h3>Mundos 7 a 13: el influencer sale al mundo</h3>
+    <ol>
+      <li><b>Mundo 7 · Voz</b>Saluda con su propia voz al llegar a cada zona.</li>
+      <li><b>Mundo 8 · Universo</b>Tiene su casa en Simulation City, que decoras en el Creator Market.</li>
+      <li><b>Mundo 9 · Contenido</b>Lleva su kit de creador: cámara y aro de luz.</li>
+      <li><b>Mundo 10 · Producción IA</b>Modo foto: se hace fotos en cualquier sitio del juego.</li>
+      <li><b>Mundo 11 · Monetización</b>Insignias de colaboración en la ropa.</li>
+      <li><b>Mundo 12 · Crecimiento</b>La gente de la ciudad lo reconoce y lo saluda.</li>
+      <li><b>Mundo 13 · Consolidación</b>Su cápsula pasa a The Vault, dorada y sellada.</li>
+    </ol>
+  </section>
+
+  <section class="qs">
+    <h3>Tres preguntas para ti</h3>
+    <ol>
+      <li><strong>¿Qué tipo de habilidades?</strong> Movimiento (A) se nota al jugar y premia volver a mundos viejos, pero hay que construir atajos y a quien juega poco le cuesta más. Creador (B) sirve a todos y se construye fácil, pero se ve y emociona menos. Puedes mirar las dos en las etapas de jefe.</li>
+      <li><strong>¿Cómo se sube de nivel?</strong> Un nivel por mundo cerrado es simple y sin números de más, pero se sube pocas veces. Experiencia por cada acción da premios frecuentes, pero suma otro número junto a las chispas.</li>
+      <li><strong>¿Cómo se hace el cuerpo del Mundo 6?</strong> Piezas 3D que se combinan son gratis y funcionan sin servidor, con menos variedad. Un modelo propio con IA es único, pero cuesta créditos por jugador y necesita servidor. Se puede dejar para cuando lleguemos a ese mundo.</li>
+    </ol>
+    <p class="note">Ejemplos de la maqueta: el nombre "Nova" y los colores son de muestra. El aspecto final de cada rasgo se puede pulir con imágenes de Magnific si lo pides (cuesta créditos).</p>
+  </section>
+</div>
+
+<script src="heroe-data.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const NICHE_COLORS = ['#19c6e6', '#ff6fa8', '#7ad36b'];
+const STAGES = [
+  { id: 'inicio', small: 'Mundo 1', label: 'Inicio', where: 'Mundo 1 · al entrar a PIX Central', title: 'Una silueta apagada',
+    piece: 'Ninguna todavía.', trait: 'Silueta gris, casi transparente. Así se ve en el juego hoy.', why: 'Todavía no es nadie en particular: todo está por decidir.',
+    pix: 'Esta silueta eres tú… bueno, tu influencer. Cada cosa que decidas la va a encender.' },
+  { id: 'ingreso', small: 'Zona 1', label: 'Ingreso', where: 'Mundo 1 · zona 1', title: 'Se enciende el núcleo',
+    piece: 'Fuente de ingreso.', trait: 'Un núcleo dorado en el pecho, con su anillo.', why: 'El ingreso es el motor: sin él nada se mueve.',
+    pix: '¡Motor encendido! Ya sabemos cómo va a ganar dinero tu influencer.' },
+  { id: 'nicho', small: 'Zona 2', label: 'Nicho', where: 'Mundo 1 · zona 2, la escalada', title: 'La luz toma el color del nicho',
+    piece: 'Nicho, subnicho y micronicho.', trait: 'La luz sube desde el núcleo y recorre el cuerpo con el color del puesto elegido.', why: 'El nicho le da identidad a todo lo demás.',
+    pix: 'Mira, ya tienes color. Ese es tu terreno.', colors: true },
+  { id: 'audiencia', small: 'Zona 3', label: 'Audiencia', where: 'Mundo 1 · zona 3, el barrio', title: 'Su gente, a sus pies',
+    piece: 'Persona principal y, si quieres, una secundaria.', trait: 'Un anillo de luz en el suelo con puntos que giran: las personas a las que va a ayudar.', why: 'El contenido es para alguien concreto.',
+    pix: 'Ahora no le hablas a todo el mundo: le hablas a ellos.' },
+  { id: 'tiempo', small: 'Zona 4', label: 'Tiempo', where: 'Mundo 1 · zona 4', title: 'Late a su ritmo',
+    piece: 'Horas a la semana (2, 5 o 10).', trait: 'Brazaletes y tobilleras de luz que laten. Más horas, latido más rápido.', why: 'La constancia depende del tiempo real que tienes.',
+    pix: 'Ese es tu ritmo. Mejor constante que agotado.', tempo: true },
+  { id: 'meta', small: 'Zona 5', label: 'Meta', where: 'Mundo 1 · zona 5', title: 'Una estrella guía',
+    piece: 'Meta medible a 90 días.', trait: 'Una estrella dorada que orbita sobre su cabeza.', why: 'Saber a dónde va y cómo medirlo.',
+    pix: 'Con meta clara, ya no caminas a ciegas.' },
+  { id: 'jefe1', small: 'Jefe', label: 'Mundo 1 cerrado', boss: true, where: 'Mundo 1 · el Generalista vencido', title: 'Luz completa',
+    piece: 'Mundo 1 aprobado en la revisión del jefe.', trait: 'El cuerpo pasa de gris a luz blanca con contorno cian y violeta. Su cápsula se enciende en la sala.', why: 'Ya es un creador con fundamentos.',
+    pix: '¡Lo lograste! Tu cápsula ya brilla en PIX Central.',
+    skillA: 'A · Impulso: una carrera corta en el aire.', skillB: 'B · Escudo anti-spam: el primer golpe del dron en cada zona no cuesta chispas.' },
+  { id: 'concepto', small: 'Mundo 2', label: 'Concepto', boss: true, where: 'Mundo 2 · The Forge', title: 'Emblema y aura propia',
+    piece: 'Concepto del influencer.', trait: 'Un emblema en el pecho con la forma del concepto y un aura de dos colores.', why: 'El concepto es la idea que lo hace distinto.',
+    pix: 'Ahora tiene una idea propia. Se nota, ¿no?',
+    skillA: 'A · Doble salto.', skillB: 'B · Imán de chispas: atrae las chispas cercanas.' },
+  { id: 'nombre', small: 'Mundo 3', label: 'Nombre', boss: true, where: 'Mundo 3 · The Forge y The Vault', title: 'Tiene nombre',
+    piece: 'Nombre y biografía.', trait: 'Su nombre flota sobre la cabeza en todo el juego y el rostro gana una línea de luz. PIX lo llama por su nombre.', why: 'Un nombre y una historia lo vuelven alguien.',
+    pix: 'Encantado, Nova. Por fin te puedo llamar por tu nombre.',
+    skillA: 'A · Firma: con su nombre abre puertas selladas (atajos y cofres de chispas).', skillB: 'B · Radar de PIX: marca chispas y rincones escondidos.' },
+  { id: 'personalidad', small: 'Mundo 4', label: 'Personalidad', boss: true, where: 'Mundo 4 · banco de personalidad', title: 'Se mueve a su manera',
+    piece: 'Personalidad y reglas de comportamiento.', trait: 'Forma de moverse propia: reposo, saludo y celebración según su carácter (aquí, una celebración de ejemplo).', why: 'La personalidad se nota en cómo actúa.',
+    pix: 'Ya no se mueve como cualquiera. Se mueve como tu influencer.',
+    skillA: 'A · Planeo: cae despacio y cruza huecos largos.', skillB: 'B · Segunda oportunidad: el primer fallo de cada tramo no cuesta chispas.' },
+  { id: 'marca', small: 'Mundo 5', label: 'Marca', boss: true, where: 'Mundo 5 · Brand Avenue', title: 'Detalles de marca',
+    piece: 'Posicionamiento y propuesta de valor.', trait: 'Bandas doradas en los brazos y el emblema dorado.', why: 'La marca es lo que la gente recuerda de él.',
+    pix: 'Con eso, cualquiera sabría que es tuyo.',
+    skillA: 'A · Pisada de marca: rebota más alto sobre plataformas doradas.', skillB: 'B · Consejo doble: cada consejo de PIX trae un ejemplo extra.' },
+  { id: 'forja', small: 'Mundo 6', label: 'La Forja', where: 'Mundo 6 · cámara de cuerpo y rostro', title: 'La gran revelación',
+    piece: 'Identidad visual: cuerpo, rostro, estilo.', trait: 'La silueta se convierte en su cuerpo real. Abre el Creator Market: desde aquí las chispas compran ropa, accesorios y escenarios.', why: 'Ahora todo lo anterior tiene cara.',
+    pix: 'Guardaste chispas todo este tiempo… ahora sí, ¡a vestirlo!' },
+];
+
+const $ = (id) => document.getElementById(id);
+let idx = 0;
+let nicheColor = NICHE_COLORS[0];
+let tempo = 5;
+
+// ---------- Escena ----------
+const viewer = $('viewer');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+viewer.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+camera.position.set(0.5, 1.25, 3.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.92, 0);
+controls.enablePan = false; controls.enableZoom = false;
+controls.minPolarAngle = 0.9; controls.maxPolarAngle = 1.75;
+controls.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; controls.autoRotateSpeed = 0.9;
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c4e6, 1.05));
+const key = new THREE.DirectionalLight(0xffffff, 1.3); key.position.set(2, 4, 3); scene.add(key);
+
+// Cápsula hecha con código, como las de la sala y The Vault: base blanca con filo dorado, vidrio y tapa con anillo cian.
+const white = new THREE.MeshStandardMaterial({ color: 0xf4f6fb, roughness: 0.35, metalness: 0.1 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xd8ac48, roughness: 0.3, metalness: 0.85 });
+const base = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.86, 0.18, 64), white); base.position.y = -0.09; scene.add(base);
+const baseRim = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.025, 12, 80), goldMat); baseRim.rotation.x = Math.PI / 2; scene.add(baseRim);
+const top = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.74, 0.16, 64), white); top.position.y = 2.18; scene.add(top);
+const topRim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.02, 12, 80), goldMat); topRim.rotation.x = Math.PI / 2; topRim.position.y = 2.1; scene.add(topRim);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0x19c6e6, transparent: true, opacity: 0.25 });
+const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.66, 80), ringMat); floorRing.rotation.x = -Math.PI / 2; floorRing.position.y = 0.006; scene.add(floorRing);
+const capLight = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 80), ringMat.clone()); capLight.rotation.x = Math.PI / 2; capLight.position.y = 2.095; scene.add(capLight);
+const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 2.02, 64, 1, true),
+  new THREE.MeshPhysicalMaterial({ color: 0xdff6ff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+glass.position.y = 1.0; glass.renderOrder = 5; scene.add(glass);
+const capsuleGlow = new THREE.PointLight(0x19c6e6, 0, 3); capsuleGlow.position.set(0, 1.9, 0.4); scene.add(capsuleGlow);
+
+// ---------- Material del avatar: silueta con contorno de luz (fresnel) y luz que sube por el cuerpo ----------
+const U = {
+  uRimColorA: { value: new THREE.Color(0x19c6e6) }, uRimColorB: { value: new THREE.Color(0x7b5cff) }, uRim: { value: 0 },
+  uFlowColor: { value: new THREE.Color(nicheColor) }, uFlow: { value: 0 }, uFlowH: { value: 0 }, uTime: { value: 0 },
+  uVisor: { value: 0 }, uVisorY: { value: 1.42 }, uFull: { value: 0 },
+};
+const heroMat = new THREE.MeshStandardMaterial({ color: 0x8f97aa, roughness: 0.55, metalness: 0.05, transparent: true, opacity: 0.6, side: THREE.FrontSide });
+heroMat.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, U);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWorldY;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying float vWorldY; uniform vec3 uRimColorA; uniform vec3 uRimColorB; uniform float uRim;
+uniform vec3 uFlowColor; uniform float uFlow; uniform float uFlowH; uniform float uTime; uniform float uVisor; uniform float uVisorY; uniform float uFull;`)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+float fres = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);
+float hy = clamp(vWorldY / 1.6, 0.0, 1.0);
+totalEmissiveRadiance += mix(uRimColorB, uRimColorA, hy) * fres * uRim + vec3(0.22, 0.26, 0.42) * uFull;
+float under = step(vWorldY, uFlowH);
+float wave = 0.55 + 0.45 * sin(vWorldY * 14.0 - uTime * 3.0);
+totalEmissiveRadiance += uFlowColor * uFlow * under * (0.25 + 0.3 * wave) * (1.0 - 0.6 * uFull);
+totalEmissiveRadiance += vec3(0.6, 1.0, 1.2) * uVisor * smoothstep(0.03, 0.0, abs(vWorldY - uVisorY)) * step(0.0, -vViewPosition.z);`);
+};
+
+// ---------- Accesorios ----------
+const fx = new THREE.Group(); scene.add(fx);
+const goldGlow = new THREE.MeshStandardMaterial({ color: 0xffd36e, emissive: 0xffb932, emissiveIntensity: 2.2, roughness: 0.3 });
+const core = new THREE.Group();
+core.add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 24, 16), goldGlow));
+const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.009, 10, 48), goldGlow); core.add(coreRing);
+const coreLight = new THREE.PointLight(0xffc04d, 0.9, 1.2); core.add(coreLight);
+const emblem = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 6, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7b5cff, emissiveIntensity: 1.6 }));
+core.add(emblem);
+fx.add(core);
+
+const audience = new THREE.Group();
+const audRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 80), new THREE.MeshBasicMaterial({ color: 0x19c6e6, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+audRing.rotation.x = -Math.PI / 2; audRing.position.y = 0.012; audience.add(audRing);
+const dots = [];
+for (let i = 0; i < 9; i++) {
+  const d = new THREE.Mesh(new THREE.SphereGeometry(i % 3 === 0 ? 0.035 : 0.025, 12, 8), new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffffff : 0x8fe6f6 }));
+  audience.add(d); dots.push(d);
+}
+fx.add(audience);
+
+const bandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x19c6e6, emissiveIntensity: 2.5 });
+const bands = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'].map((bone) => {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(bone.includes('Foot') ? 0.085 : 0.07, 0.018, 10, 40), bandMat);
+  m.userData.bone = bone; fx.add(m); return m;
+});
+const armMat = new THREE.MeshStandardMaterial({ color: 0xf0c45a, emissive: 0xc48a1a, emissiveIntensity: 1.2, metalness: 0.8, roughness: 0.25 });
+const armBands = ['LeftArm', 'RightArm'].map((bone) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 10, 40), armMat); m.userData.bone = bone; fx.add(m); return m; });
+
+const star = new THREE.Group();
+const starMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), goldGlow); starMesh.scale.set(1, 1.5, 1); star.add(starMesh);
+star.add(new THREE.PointLight(0xffc04d, 0.6, 1));
+fx.add(star);
+
+function makeLabel(text) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(28,24,56,0.82)'; g.beginPath(); g.roundRect(56, 20, 400, 88, 44); g.fill();
+  g.strokeStyle = '#19c6e6'; g.lineWidth = 4; g.stroke();
+  g.fillStyle = '#ffffff'; g.font = '600 56px "Space Grotesk", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 66);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.scale.set(0.62, 0.155, 1); s.renderOrder = 10; return s;
+}
+let nameTag = null;
+document.fonts?.ready.then(() => { nameTag = makeLabel('Nova'); nameTag.visible = false; fx.add(nameTag); apply(); });
+
+// Chispas de la revelación
+const sparkGeo = new THREE.BufferGeometry();
+const N = 160; const sp = new Float32Array(N * 3); const seeds = [];
+for (let i = 0; i < N; i++) seeds.push([Math.random() * Math.PI * 2, Math.random() * 1.7, 0.15 + Math.random() * 0.45, 0.4 + Math.random()]);
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: 0xffe08a, size: 0.035, transparent: true, opacity: 0.9, depthWrite: false }));
+sparks.visible = false; fx.add(sparks);
+
+// ---------- Carga del avatar ----------
+let hero = null, mixer = null, idleA = null, jumpA = null;
+const bones = {};
+function b64ToBuf(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+const loader = new GLTFLoader();
+const HAS_MESH = !!window.HERO_MESH;
+Promise.all([loader.parseAsync(b64ToBuf(window.HERO_IDLE), ''), loader.parseAsync(b64ToBuf(window.HERO_JUMP), ''), HAS_MESH ? loader.parseAsync(b64ToBuf(window.HERO_MESH), '') : null]).then(([idle, jump, mesh]) => {
+  // Silueta neutra (D89): malla nueva con su textura; las animaciones son las del protagonista de siempre (mismo esqueleto).
+  hero = (mesh || idle).scene;
+  hero.traverse((o) => { if (o.isMesh) { if (HAS_MESH && o.material.map) { heroMat.map = o.material.map; heroMat.needsUpdate = true; } o.material = heroMat; o.frustumCulled = false; } if (o.isBone) bones[o.name] = o; });
+  hero.updateMatrixWorld(true);
+  let box = new THREE.Box3().setFromObject(hero, true);
+  hero.scale.multiplyScalar((HAS_MESH ? 1.62 : 1.55) / ((box.max.y - box.min.y) || 1));
+  hero.updateMatrixWorld(true);
+  box = new THREE.Box3().setFromObject(hero, true);
+  const c = box.getCenter(new THREE.Vector3());
+  hero.position.x -= c.x; hero.position.z -= c.z; hero.position.y -= box.min.y;
+  scene.add(hero);
+  mixer = new THREE.AnimationMixer(hero);
+  idleA = mixer.clipAction(idle.animations[0]); idleA.play();
+  jumpA = mixer.clipAction(jump.animations[0]); jumpA.setLoop(THREE.LoopOnce); jumpA.clampWhenFinished = true;
+  mixer.addEventListener('finished', () => { jumpA.fadeOut(0.25); idleA.reset().fadeIn(0.25).play(); });
+  $('loading').remove();
+  apply();
+}).catch(() => { $('loading').textContent = 'No se pudo cargar el avatar.'; });
+
+// ---------- Etapas ----------
+const target = { gray: 1, rim: 0, flow: 0, visor: 0, capsule: 0 };
+const cur = { ...target, flowH: 0 };
+let has = {};
+function apply() {
+  const n = idx; const at = (id) => n >= STAGES.findIndex((s) => s.id === id);
+  has = { core: at('ingreso'), flow: at('nicho'), aud: at('audiencia'), bands: at('tiempo'), star: at('meta'), full: at('jefe1'),
+    emblem: at('concepto'), name: at('nombre'), dance: at('personalidad'), brand: at('marca'), forge: at('forja') };
+  target.gray = has.full ? 0 : 1;
+  target.rim = has.full ? 3.2 : (has.core ? 0.5 : 0);
+  target.flow = has.flow ? 1 : 0;
+  target.visor = has.name ? 1.4 : 0;
+  target.capsule = has.full ? 1 : 0;
+  core.visible = has.core; emblem.visible = has.emblem; audience.visible = has.aud; star.visible = has.star;
+  bands.forEach((b) => (b.visible = has.bands)); armBands.forEach((b) => (b.visible = has.brand));
+  if (nameTag) nameTag.visible = has.name;
+  emblem.material.emissive.set(has.brand ? 0xd99a1e : 0x7b5cff);
+  // Aura de dos colores desde el concepto
+  U.uRimColorA.value.set(0x19c6e6); U.uRimColorB.value.set(has.emblem ? nicheColor : 0x7b5cff);
+  U.uFlowColor.value.set(nicheColor);
+  sparks.visible = has.forge; $('reveal').hidden = !has.forge;
+  if (STAGES[n].id === 'personalidad') celebrate();
+  render();
+}
+let celebrateTimer = 0;
+function celebrate() { celebrateTimer = 0.01; }
+
+function render() {
+  const s = STAGES[idx];
+  $('s-where').textContent = s.where; $('s-title').textContent = s.title;
+  $('s-piece').textContent = s.piece; $('s-trait').textContent = s.trait; $('s-why').textContent = s.why; $('s-pix').textContent = s.pix;
+  $('s-skill').hidden = !s.boss;
+  if (s.boss) { $('s-skill-a').textContent = s.skillA; $('s-skill-b').textContent = s.skillB; }
+  const opts = $('s-opts'); opts.innerHTML = ''; opts.hidden = !(s.colors || s.tempo);
+  if (s.colors) {
+    opts.append('Color de ejemplo:');
+    NICHE_COLORS.forEach((c) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.style.background = c; b.setAttribute('aria-label', 'Color ' + c); b.setAttribute('aria-pressed', c === nicheColor); b.onclick = () => { nicheColor = c; apply(); }; opts.append(b); });
+  }
+  if (s.tempo) {
+    opts.append('Horas a la semana:');
+    [2, 5, 10].forEach((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t + ' h'; b.setAttribute('aria-pressed', t === tempo); b.onclick = () => { tempo = t; render(); }; opts.append(b); });
+  }
+  document.querySelectorAll('.chip').forEach((c, i) => { c.setAttribute('aria-current', i === idx); c.classList.toggle('done', i < idx); });
+  $('prev').disabled = idx === 0; $('next').textContent = idx === STAGES.length - 1 ? 'Volver al inicio' : 'Siguiente';
+}
+
+const chips = $('chips');
+STAGES.forEach((s, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (s.boss ? ' boss' : ''); b.setAttribute('role', 'listitem');
+  b.innerHTML = `<small>${s.small}</small><span>${s.label}</span>`;
+  b.onclick = () => go(i); chips.append(b);
+});
+function go(i) { idx = (i + STAGES.length) % STAGES.length; apply(); chips.children[idx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }
+$('prev').onclick = () => go(idx - 1);
+$('next').onclick = () => go(idx + 1);
+addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') go(idx + 1); if (e.key === 'ArrowLeft') go(idx - 1); });
+render();
+
+// ---------- Bucle ----------
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), fwd = new THREE.Vector3(0, 0, 1);
+const clock = new THREE.Clock();
+function bonePos(name, out) { const b = bones[name]; return b ? b.getWorldPosition(out) : out.set(0, 1, 0); }
+function resize() { const r = viewer.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(viewer); resize();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05); const t = clock.elapsedTime; U.uTime.value = t;
+  const k = 1 - Math.pow(0.02, dt);
+  for (const key of ['gray', 'rim', 'flow', 'visor', 'capsule']) cur[key] += (target[key] - cur[key]) * k;
+  cur.flowH += ((has.flow ? 1.7 : 0) - cur.flowH) * (1 - Math.pow(0.25, dt));
+  if (heroMat.map) { const g = 0.62 + 0.38 * (1 - cur.gray); heroMat.color.setRGB(g, g, g * 1.04); heroMat.opacity = 0.82 + 0.18 * (1 - cur.gray); }
+  else { heroMat.color.setRGB(0.56 + 0.3 * (1 - cur.gray), 0.59 + 0.3 * (1 - cur.gray), 0.67 + 0.33 * (1 - cur.gray)); heroMat.opacity = 0.6 + 0.38 * (1 - cur.gray); }
+  const tex = heroMat.map ? 0.45 : 1; U.uRim.value = cur.rim * (heroMat.map ? 0.7 : 1); U.uFull.value = (1 - cur.gray) * tex; U.uFlow.value = cur.flow * (heroMat.map ? 0.55 : 1); U.uFlowH.value = cur.flowH; U.uVisor.value = cur.visor;
+  capsuleGlow.intensity = cur.capsule * 2.2; capLight.material.opacity = 0.25 + 0.7 * cur.capsule; floorRing.material.opacity = 0.25 + 0.6 * cur.capsule;
+  if (mixer) {
+    if (celebrateTimer > 0 && has.dance) { celebrateTimer -= dt; if (celebrateTimer <= 0) { idleA.fadeOut(0.2); jumpA.reset().fadeIn(0.2).play(); celebrateTimer = 3.2; } }
+    mixer.update(dt);
+  }
+  if (hero) {
+    hero.updateMatrixWorld(true);
+    if (bones.headfront && bones.Head) { bonePos('headfront', tmp); bonePos('Head', tmp2); fwd.subVectors(tmp, tmp2).setY(0); if (fwd.lengthSq() > 1e-6) fwd.normalize(); }
+    bonePos('Spine02', tmp); core.position.copy(tmp).addScaledVector(fwd, 0.13); core.position.y += 0.1; core.lookAt(tmp2.copy(core.position).add(fwd));
+    coreRing.rotation.z = t * 1.5; emblem.rotation.z = -t * 0.6;
+    coreLight.intensity = 0.7 + 0.3 * Math.sin(t * 3);
+    const beat = tempo === 2 ? 1.6 : tempo === 5 ? 3.2 : 5.6;
+    bands.forEach((b) => { bonePos(b.userData.bone, b.position); b.rotation.set(Math.PI / 2, 0, 0); const p = 1 + 0.25 * Math.max(0, Math.sin(t * beat)); b.scale.setScalar(p); });
+    bandMat.emissiveIntensity = 2 + 2.5 * Math.max(0, Math.sin(t * beat));
+    armBands.forEach((b) => { const name = b.userData.bone; bonePos(name, tmp); bonePos(name.replace('Arm', 'ForeArm'), tmp2); b.position.lerpVectors(tmp, tmp2, 0.45); b.lookAt(tmp2); });
+    bonePos('Head', tmp);
+    U.uVisorY.value = tmp.y + 0.07;
+    star.position.set(tmp.x + Math.cos(t * 1.1) * 0.34, tmp.y + 0.16 + Math.sin(t * 2.2) * 0.04, tmp.z + Math.sin(t * 1.1) * 0.32); starMesh.rotation.y = t * 2;
+    if (nameTag) nameTag.position.set(tmp.x, tmp.y + 0.36, tmp.z);
+    dots.forEach((d, i) => { const a = t * (0.5 + (i % 3) * 0.12) + (i / dots.length) * Math.PI * 2; d.position.set(Math.cos(a) * 0.445, 0.05 + 0.02 * Math.sin(t * 2 + i), Math.sin(a) * 0.445); });
+    if (sparks.visible) {
+      for (let i = 0; i < N; i++) { const [a, y0, r, v] = seeds[i]; const y = (y0 + t * v * 0.5) % 1.8; sp[i * 3] = Math.cos(a + t * v) * r; sp[i * 3 + 1] = y; sp[i * 3 + 2] = Math.sin(a + t * v) * r; }
+      sparkGeo.attributes.position.needsUpdate = true;
+    }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>

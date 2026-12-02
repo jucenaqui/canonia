@@ -33,5 +33,7 @@ Código fuente de las páginas publicadas en privado dentro de Claude:
 
 - `vistas-3d.html`: comparación de las tres vistas (de lado, en diagonal, mundo abierto). Publicada en https://claude.ai/artifact/7XkP3mU9C9yEk7ufj6EQec
 - `mundo1-zonas.html`: Mundo 1 con las cinco zonas donde se decide jugando. Publicada en https://claude.ai/artifact/2vwqHYCpUEnEZ3VqRRoV94
+- `evolucion-avatar.html`: propuesta de evolución del avatar, etapa por etapa, con el protagonista real en una cápsula hecha con código. Publicada en https://claude.ai/artifact/QoMSj2AcLbotdjMWdzwmV1 (usa `heroe-data.js` con `heroe-quieto` y `heroe-saltar`).
+- `evolucion-avatar-opciones.html`: comparación de tres formas de evolución (traje, escultura, ropa) en tres cápsulas. Publicada en https://claude.ai/artifact/SB1NCLWALwWb6GrV2Z8pCu (mismo `heroe-data.js`).
 
 Al publicarse, cada modelo se empaqueta como un archivo `.js` (el GLB en base64) porque la página publicada no sirve archivos `.glb`. Esos archivos se generan desde `modelos/` y no se guardan aquí.
