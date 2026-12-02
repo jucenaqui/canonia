@@ -21,6 +21,8 @@ Sirve para retomar el proyecto desde cualquier sesión o IA sin depender del his
 
 **En paralelo, evolución del avatar (2026-12-01):** propuesta escrita en `docs/diseno/evolucion-avatar.md` y maqueta con el avatar real en su cápsula (https://claude.ai/artifact/QoMSj2AcLbotdjMWdzwmV1, fuente `docs/arte/3d/maquetas/evolucion-avatar.html`). Marcada [Propuesto] en la sección 6 de la especificación. El dueño pidió más formas de evolucionar; le suenan traje (B), escultura (C) y ropa (F), comparadas en https://claude.ai/artifact/SB1NCLWALwWb6GrV2Z8pCu (fuente `docs/arte/3d/maquetas/evolucion-avatar-opciones.html`). Eligió la silueta de luz (D88). Se probó una silueta neutra (D89) y el dueño decidió quedarse con el protagonista actual (D90). Habilidades: poderes de movimiento (D91). Niveles: uno por zona terminada (D92). El cuerpo del Mundo 6 queda [Abierto] hasta especificar ese mundo (decisión del dueño, 2026-12-02); las opciones están en `docs/diseno/evolucion-avatar.md`. Sin código.
 
+**Modelo de negocio (D93, 2026-12-02):** el juego ganará dinero con publicidad paga en pantallas dentro del juego y con venta de mejoras, en la versión con servidor, que usará OpenRouter para cualquier IA (gratuitas de base). OpenClaw fuera por ahora. Solo decisión escrita, sin código. Abiertos: cuándo se construye el servidor, camino al celular (página instalable o tiendas), cómo se ven las pantallas (maqueta antes de construir), qué mejoras se venden. Anuncios: venta directa a marcas afines (red de anuncios solo como plan B).
+
 **Página de prueba técnica (T001, T002):** publicada en privado dentro de Claude: https://claude.ai/artifact/AH1p3NJ4JsPEqhUePo2boB. Solo la ve el dueño hasta que la comparta desde el menú Compartir de la página. Archivos: `spike/index.html`, `spike/main.js`, `spike/extra.js`. `spike/preview-local.html` es solo para verla en local y no se publica.
 
 **Rama de trabajo actual:** `007-mundo-1-zonas`, creada desde `main` el 2026-11-28. La base 3D (spec 006) está en `main` y publicada. Unida a `main` el 2026-12-01 (zonas del Mundo 1, escalada y arreglo de la zona 3).
@@ -49,7 +51,7 @@ El registro completo, con número y fecha, está en la sección 14 de la especif
 |---|---|
 | Nombre | Canonia. Subtítulo propuesto, sin aprobar: "Crea tu influencer" |
 | Mecánica | Plataformas en un mundo 3D abierto con cámara detrás (D46, enmienda D07) y mapa de mundos; cada pregunta de la fase es una zona donde se decide jugando, con aprobación explícita (D47, enmienda D28); jefe de mundo = validador de la fase |
-| Camino técnico | Primero dentro de Claude, después con servidor (D06, confirmado en D34) |
+| Camino técnico | Primero dentro de Claude, después con servidor (D06, confirmado en D34). El servidor usará OpenRouter para cualquier IA, incluidas gratuitas (D93) |
 | Búsqueda del nombre | Guiada para todos; la automática queda para la versión con servidor (D31) |
 | Mundo y arte | The Influence Foundry (D41, reemplaza a "Dentro del teléfono"): PIX Central es el mapa, cada distrito un mundo de plataformas; PIX es el guía; Avatar Smith y Prompt Mechanic, maestros de distrito. Arte futurista luminoso y premium, público adulto |
 | Plataformas | Móvil primero; web después |
@@ -57,7 +59,7 @@ El registro completo, con número y fecha, está en la sección 14 de la especif
 | Guardado | Automático en el almacenamiento del navegador desde la versión jugable mínima (D39). Exportar e importar, en su propia feature |
 | Primera versión | Mundos 1 a 3 (nicho, concepto, nombre y biografía); solo influencer virtual; 3 a 5 decisiones por mundo |
 | Después del juego | Cursos, capacitaciones y diplomados |
-| Modelo | Código abierto; contribuciones económicas voluntarias |
+| Modelo | Código abierto. Ingresos por publicidad paga y venta de mejoras con la versión con servidor (D93); contribuciones voluntarias como extra |
 | Licencias | MIT (código) y CC BY-SA 4.0 (contenido) |
 | Repositorio | Público en GitHub: `jucenaqui/canonia` |
 | Método | Spec Kit desde el inicio; cada decisión se registra en la especificación |
@@ -113,6 +115,7 @@ Cada fase termina con un resumen y la aprobación explícita del dueño. No se e
 11. ~~**(D46)** Qué pasa con el motor 2D ya hecho (fases 3 y 4): se reemplaza, o se conserva lo que sirve (puertas, guardado, IA, pantallas y dominio no dependen de la vista).~~ Resuelta en D50.
 12. ~~**(D46)** Cómo se produce el arte 3D: generado con IA (Magnific, como el PIX de prueba) a partir del encargo de `docs/arte/`, o de otra forma. El encargo actual está pensado para 2D.~~ Resuelta en D50.
 13. ~~**(D46)** Orden de trabajo: nueva spec del motor 3D (enmienda de la 001) y plan técnico ajustado antes de programar, siguiendo Spec Kit.~~ Resuelta en D50.
+14. **(D93)** Cuándo se construye el servidor; cómo llega al celular (página instalable o tiendas); dónde y cómo se ven las pantallas de publicidad; qué mejoras se venden. *Resuelto: anuncios por venta directa (D93).*
 
 ## 7. Mapa del repositorio
 
@@ -313,3 +316,5 @@ Cada fase termina con un resumen y la aprobación explícita del dueño. No se e
 | 2026-12-02 | D92: el dueño elige subir un nivel por cada zona terminada. |
 | 2026-12-02 | El dueño deja para después cómo se hace el cuerpo del Mundo 6 (piezas, modelo propio con IA, base con ajustes, catálogo o imagen con IA más piezas). Queda [Abierto]. |
 | 2026-12-02 | Al unir con `main` las decisiones de la evolución del avatar se renumeran D88 a D92, porque D82 a D87 ya estaban usadas por los arreglos de la zona 2. Commit y unión a `main` por pedido del dueño. |
+| 2026-12-02 | D93: el dueño define el modelo de negocio (publicidad paga en pantallas del juego y venta de mejoras) con servidor propio conectado a OpenRouter para usar cualquier IA, incluidas gratuitas. OpenClaw fuera por ahora. Quedan abiertos el momento del servidor, el camino al celular y el diseño de las pantallas. Sin código. |
+| 2026-12-02 | D93 ampliada: el dueño elige vender los anuncios directamente a marcas afines; una red de anuncios queda solo como plan B para pantallas secundarias. Sin código. |

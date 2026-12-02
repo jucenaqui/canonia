@@ -136,11 +136,13 @@ Reglas de diseño **[Propuesto]**:
 
 **[Decidido]** Orden de construcción: primera versión dentro de Claude; después, la versión con API.
 
+**[Decidido]** (D93) La versión con servidor usa **OpenRouter** para poder usar cualquier IA (Claude, GPT, Gemini, Llama y otras), incluidas las gratuitas. El servidor del juego se conecta directo a OpenRouter con una clave que solo vive en el servidor. Cuidados: las IA gratuitas tienen un límite de usos diario para toda la cuenta, algunas guardan lo que se les escribe (hay que avisar al jugador o elegir las que no guardan) y pueden cambiar o desaparecer, por lo que el juego sigue validando cada respuesta. OpenClaw (agente personal) queda fuera por ahora: está pensado para una persona y no para muchos jugadores, y tiene acceso amplio a la máquina; podría usarse más adelante solo como ayudante de gestión del dueño, sin datos de los jugadores.
+
 | Modo | Cómo funciona | Quién paga | Cuándo |
 |---|---|---|---|
 | Dentro de Claude, IA directa | El juego se publica como página dentro de Claude y usa la IA del plan del jugador, cuando su cuenta la ofrece | El jugador, con su suscripción | Primera versión |
 | Dentro de Claude, modo guía | El juego arma la pregunta, el jugador la pega en cualquier IA (el chat de Claude, ChatGPT, Gemini u otra), pega la respuesta de vuelta y el juego la valida igual | Nadie: sirve con cuentas gratuitas | **[Decidido]** Primera versión (D37) |
-| App propia con API | App independiente que llama a Claude por API | El dueño del juego, o el jugador con su propia clave | Segunda versión |
+| App propia con servidor | App independiente con servidor propio que llama a la IA por OpenRouter: IA gratuitas de base, IA mejores como mejora paga y modo guía como respaldo (D93) | El dueño del juego (créditos de OpenRouter; las IA gratuitas no cuestan pero tienen límite diario) | Segunda versión |
 
 **[Decidido]** (D37) El juego usa la IA directa cuando la cuenta del jugador la ofrece y, si no, pasa al modo guía. La IA sigue siendo central en ambos casos: el jugador nunca crea su influencer sin ayuda de una IA.
 
@@ -159,6 +161,8 @@ Restricciones confirmadas (2026-11-17):
 
 Consecuencia de empezar dentro de Claude: la primera versión es una página que se juega desde la app de Claude en el teléfono, no una app de tienda. La app de tienda llega con la versión de API.
 
+**[Abierto]** (D93) Cómo llega la versión con servidor al celular: página web que se instala en la pantalla de inicio (sin revisión de tiendas, solo la comisión del cobrador), app en Play Store y App Store (más visible, pero las tiendas cobran de 15 a 30 % de cada mejora vendida y hay revisiones y cuenta de desarrollador), o empezar con la página y pasar a tiendas después.
+
 ## 9. Después del juego
 
 **[Decidido]** Con el influencer creado, el jugador accede a cursos, capacitaciones y diplomados para seguir creciendo.
@@ -173,9 +177,11 @@ Fuera de la primera versión **[Decidido]**: versión con API, app de tienda, mo
 
 ## 11. Modelo y forma de trabajo
 
-**[Decidido]** Proyecto de código abierto, pensado para que otras personas lo extiendan y mejoren con el tiempo. El modelo de negocio no está definido.
+**[Decidido]** Proyecto de código abierto, pensado para que otras personas lo extiendan y mejoren con el tiempo.
 
-**[Decidido]** Contribuciones económicas voluntarias, nunca obligatorias. **[Abierto]** Por qué medio.
+**[Decidido]** (D93, enmienda D11) Modelo de negocio: el juego gana dinero con **publicidad paga** (pantallas dentro del mundo del juego) y con la **venta de mejoras**. Ambas llegan con la versión con servidor, que permite cambiar anuncios sin sacar una versión nueva, tener cuentas de jugador y cobrar. Implica gastos (alojamiento del servidor, IA paga, comisiones de cobro) y obligaciones (política de privacidad, términos de uso y cuidado de los datos y pagos). Como el código es abierto, cualquiera puede copiarlo sin los anuncios. **[Abierto]** Dónde y cómo se ven las pantallas de publicidad (se valida con una maqueta antes de construir), qué mejoras se venden y cuándo se construye el servidor. **[Decidido]** (D93) Los anuncios se venden **directamente** a marcas afines al público del juego (herramientas de IA, cursos, equipos, agencias): el dueño elige las marcas, cobra el precio completo, los anuncios se diseñan para verse parte del mundo y no se rastrea a los jugadores (respeta D65). Una red de anuncios queda solo como posible plan B para pantallas secundarias, si más adelante hay muchos jugadores y pantallas vacías.
+
+**[Decidido]** Contribuciones económicas voluntarias, nunca obligatorias, como ingreso adicional. **[Abierto]** Por qué medio.
 
 **[Decidido]** Repositorio público en GitHub, en la cuenta `jucenaqui`.
 
@@ -193,7 +199,7 @@ Fuera de la primera versión **[Decidido]**: versión con API, app de tienda, mo
 - **Ritmo.** Las respuestas de la IA tardan; hay que diseñar qué hace el jugador mientras espera.
 - **Volumen.** Reducir cada fase a 3–5 decisiones sin perder lo esencial de la metodología.
 - **Tamaño del proyecto.** Trece mundos, dos plataformas, varios modos de IA y una academia. Por eso la primera versión es pequeña.
-- **Costos.** En la versión con API cada partida cuesta dinero.
+- **Costos.** En la versión con servidor cada uso de una IA paga cuesta dinero, más el alojamiento. Se mitiga con IA gratuitas de base por OpenRouter y el modo guía como respaldo (D93); los ingresos por publicidad y mejoras deben cubrirlos.
 
 ## 13. Preguntas abiertas
 
@@ -300,3 +306,4 @@ Fuera de la primera versión **[Decidido]**: versión con API, app de tienda, mo
 | D90 | 2026-12-02 | Se deja el protagonista actual (`heroe-correr`). Enmienda D89: el modelo neutro con traje no convenció en el juego (color apagado, manos abiertas; se probaron lavanda, verde azulado, celeste y versión de luz) y las imágenes de cuerpo sin ropa salieron femeninas dos veces. El modelo neutro (`heroe-neutro.glb`) queda archivado en la carpeta del proyecto, fuera del repositorio. |
 | D91 | 2026-12-02 | Habilidades del avatar: **poderes de movimiento** (forma A de `docs/diseno/evolucion-avatar.md`, sección 5). Cada jefe da una habilidad para siempre (impulso, doble salto, firma, planeo, pisada de marca), que sirve en todos los mundos y abre atajos y rincones con chispas. Nunca son obligatorias para terminar una zona. |
 | D92 | 2026-12-02 | Niveles del avatar: **un nivel por zona terminada** (en el Mundo 1, cinco niveles). El nivel nunca baja y no hay puntos de experiencia aparte de las chispas. |
+| D93 | 2026-12-02 | Modelo de negocio y servidor: el juego gana dinero con publicidad paga (pantallas dentro del juego) y venta de mejoras, lo que requiere servidor propio (enmienda D11; las contribuciones voluntarias quedan como ingreso adicional). La versión con servidor se conecta a la IA por **OpenRouter**, para usar cualquier IA, incluidas las gratuitas: IA gratuita de base, IA mejor como mejora paga y modo guía como respaldo (amplía D06/D34, que hablaban solo de API de Claude). OpenClaw queda fuera por ahora. Siguen abiertos: cuándo se construye el servidor, cómo llega al celular (página instalable o tiendas), dónde y cómo se ven las pantallas de publicidad, qué mejoras se venden. Los anuncios se venden directamente a marcas afines; una red de anuncios queda solo como posible plan B para pantallas secundarias. |
