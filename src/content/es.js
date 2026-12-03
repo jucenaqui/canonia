@@ -94,7 +94,6 @@ export const es = Object.freeze({
     played: 'Ya la probaste',
     recommended: 'Recomendada por PIX',
     learns: 'Qué aprendes:',
-    back: 'Volver a las máquinas',
     approveTitle: 'Aprobar tu elección',
     approveLead: 'Si la apruebas, queda guardada en tu inventario. Mientras no toques "Aprobar", no se guarda nada.',
     compareTitle: 'Así se comparan',
@@ -261,6 +260,12 @@ export const es = Object.freeze({
     tag: 'Publicidad',
     close: 'Cerrar anuncio',
     hint: 'Toca fuera del anuncio o pulsa Esc para cerrar.',
+    hintLink: 'Toca el botón del anuncio para ir al sitio de la marca · X o Esc para cerrar.',
+    ctaLabel: '{cta} — ir al sitio de {brand}',
+    leaveTitle: 'Vas a salir de Canonia',
+    leaveText: 'Se abrirá la página de {brand} en otra pestaña.',
+    go: 'Ir al sitio',
+    stay: 'Quedarme',
   },
 
   pieceStatus: {

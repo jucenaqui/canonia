@@ -7,16 +7,16 @@ export const AD_WIDTH = 4.2;
 export const AD_SECONDS = 7;
 const FADE = 0.9;
 
-import { pickAdIds, adSlot as slot } from './ad-math.js';
+import { pickAdIds, adSlot as slot, safeAdUrl } from './ad-math.js';
 
 export { adScreenEnabled } from './ad-flag.js';
 
 const FONT = '"Space Grotesk", "Inter", sans-serif';
 const ADS = [
-  { id: 'nubo', brand: 'Nubo Mic', title: 'Micrófono inalámbrico para creadores', line: 'Graba con voz clara en cualquier lugar', cta: 'Conócelo', a: '#3b1d8f', b: '#6d4aff', draw: drawMic },
-  { id: 'lumen', brand: 'Lumen Academy', title: 'Edita tus videos con IA', line: 'Curso para principiantes', cta: 'Empieza gratis', a: '#0b7fa8', b: '#19c6e6', draw: drawPlay },
-  { id: 'pulso', type: 'video', brand: 'Pulso Live', title: 'Transmite en vivo sin cortes', line: 'Directos estables desde tu celular', cta: 'Pruébalo', a: '#052e2b', b: '#0e8a6e', draw: drawPulse, src: 'assets/ads/pulso-live.mp4', packed: 'assets/ads/packed/pulso-live.js', poster: 'assets/ads/pulso-live-poster.jpg' },
-  { id: 'aro', brand: 'Aro Studio', title: 'Edita tus videos en minutos', line: 'Plantillas y subtítulos automáticos', cta: 'Pruébalo gratis', a: '#c2410c', b: '#f0643f', draw: drawFilm },
+  { id: 'nubo', url: 'https://nubo.example/microfono', brand: 'Nubo Mic', title: 'Micrófono inalámbrico para creadores', line: 'Graba con voz clara en cualquier lugar', cta: 'Conócelo', a: '#3b1d8f', b: '#6d4aff', draw: drawMic },
+  { id: 'lumen', url: 'https://lumen.example/curso', brand: 'Lumen Academy', title: 'Edita tus videos con IA', line: 'Curso para principiantes', cta: 'Empieza gratis', a: '#0b7fa8', b: '#19c6e6', draw: drawPlay },
+  { id: 'pulso', url: 'https://pulso.example/live', type: 'video', brand: 'Pulso Live', title: 'Transmite en vivo sin cortes', line: 'Directos estables desde tu celular', cta: 'Pruébalo', a: '#052e2b', b: '#0e8a6e', draw: drawPulse, src: 'assets/ads/pulso-live.mp4', packed: 'assets/ads/packed/pulso-live.js', poster: 'assets/ads/pulso-live-poster.jpg' },
+  { id: 'aro', url: 'https://aro.example/oferta', brand: 'Aro Studio', title: 'Edita tus videos en minutos', line: 'Plantillas y subtítulos automáticos', cta: 'Pruébalo gratis', a: '#c2410c', b: '#f0643f', draw: drawFilm },
 ];
 
 function drawMic(g, x, y, c) {
@@ -91,6 +91,7 @@ function paint(canvas, ad, scale = 1) {
   // Etiqueta fija, siempre legible.
   g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(24, 22, 190, 48, 24); g.fill();
   g.fillStyle = '#1a1433'; g.font = `700 28px ${FONT}`; g.fillText('Publicidad', 46, 47);
+  return { x, y, w: bw, h: 76 }; // el botón (CTA) en coordenadas del lienzo de W x H
 }
 
 // --- Anuncios en video: el archivo se baja una vez (bytes -> Blob) y se comparte entre la pantalla y la ampliación.
@@ -140,10 +141,33 @@ function loadPoster(ad, canvas, onDone) {
   } catch { /* sin imagen */ }
 }
 
+/**
+ * Destino del anuncio. Los de prueba apuntan a la página de demostración que viaja con el juego
+ * (assets/ads/demo.html#<marca>), resuelta contra la dirección actual; si no se puede resolver, se usa la dirección inventada.
+ */
+function resolveAdUrl(ad) {
+  try {
+    if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) return new URL(`assets/ads/demo.html#${ad.id}`, location.href).href;
+  } catch { /* sin dirección base */ }
+  return ad.url;
+}
+
 /** Datos públicos de un anuncio (para la ampliación). */
 export function adInfo(id) {
   const ad = ADS.find((a) => a.id === id);
-  return ad ? { id: ad.id, brand: ad.brand, type: ad.type ?? 'image' } : null;
+  return ad ? { id: ad.id, brand: ad.brand, cta: ad.cta, type: ad.type ?? 'image', url: safeAdUrl(resolveAdUrl(ad)) } : null;
+}
+
+// Posición del botón del anuncio (el pastillero dorado) como fracciones del cuadro (0 a 1), para poner encima un
+// botón real. En las imágenes sale del mismo trazado que paint(); en el video es la posición fija de sus cuadros.
+const VIDEO_CTA = { x: 56 / 960, y: 422 / 540, w: 220 / 960, h: 76 / 540 };
+export function adCtaRect(id) {
+  const ad = ADS.find((a) => a.id === id);
+  if (!ad) return null;
+  if (ad.type === 'video') return { ...VIDEO_CTA };
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const r = paint(canvas, ad);
+  return { x: r.x / W, y: r.y / H, w: r.w / W, h: r.h / H };
 }
 
 /**

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Página de prueba del anunciante</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #1E1B3A; color: #fff; padding: 20px; box-sizing: border-box; }
+  main { width: min(100%, 520px); border-radius: 18px; padding: 28px 24px; background: linear-gradient(135deg, var(--a, #3b1d8f), var(--b, #6d4aff)); box-shadow: 0 16px 50px rgba(0,0,0,.5); }
+  .tag { display: inline-block; background: #fff; color: #1a1433; font-weight: 700; font-size: .85rem; padding: 5px 12px; border-radius: 999px; }
+  h1 { margin: 18px 0 6px; font-size: 2.2rem; line-height: 1.1; }
+  p { margin: 8px 0; line-height: 1.45; }
+  .claim { font-size: 1.2rem; font-weight: 600; }
+  .cta { display: inline-block; margin-top: 14px; background: #f2c14e; color: #1a1433; font-weight: 700; padding: 12px 26px; border-radius: 999px; }
+  .note { margin-top: 22px; font-size: .95rem; opacity: .9; }
+</style>
+</head>
+<body>
+<main id="page">
+  <span class="tag">Página de prueba del anunciante</span>
+  <h1 id="brand">Anunciante</h1>
+  <p class="claim" id="claim">Marca inventada para probar el anuncio.</p>
+  <span class="cta" id="cta">Conócelo</span>
+  <p class="note">Volver: cierra esta pestaña y regresa a Canonia. Esta página no recoge datos ni usa cookies.</p>
+</main>
+<script>
+  // Marcas inventadas; el nombre llega en la dirección (#nubo, #lumen, #aro, #pulso). Todo se pone como texto plano.
+  var BRANDS = {
+    nubo: ['Nubo Mic', 'Micrófono inalámbrico para creadores', 'Conócelo', '#3b1d8f', '#6d4aff'],
+    lumen: ['Lumen Academy', 'Edita tus videos con IA', 'Empieza gratis', '#0b7fa8', '#19c6e6'],
+    aro: ['Aro Studio', 'Edita tus videos en minutos', 'Pruébalo gratis', '#c2410c', '#f0643f'],
+    pulso: ['Pulso Live', 'Transmite en vivo sin cortes', 'Pruébalo', '#052e2b', '#0e8a6e']
+  };
+  var key = (location.hash || '').replace('#', '');
+  var b = Object.prototype.hasOwnProperty.call(BRANDS, key) ? BRANDS[key] : null;
+  if (b) {
+    document.getElementById('brand').textContent = b[0];
+    document.getElementById('claim').textContent = b[1];
+    document.getElementById('cta').textContent = b[2];
+    document.title = b[0] + ' · Página de prueba del anunciante';
+    var page = document.getElementById('page');
+    page.style.setProperty('--a', b[3]); page.style.setProperty('--b', b[4]);
+  }
+</script>
+</body>
+</html>

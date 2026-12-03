@@ -567,3 +567,17 @@ button.more-toggle { background: transparent; }
 .ad-zoom-frame { width: min(100%, calc((100dvh - 150px) * 16 / 9)); aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.5); background: #000; }
 .ad-zoom-media { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ad-zoom-hint { margin: 0; color: rgba(255,255,255,.8); font-size: 0.9rem; text-align: center; }
+
+/* Aviso al tocar el anuncio ampliado (?anuncio=1) */
+.ad-zoom-frame { position: relative; }
+.ad-zoom-cta { position: absolute; padding: 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+.ad-zoom-cta[hidden] { display: none; }
+.ad-zoom-cta:hover { box-shadow: 0 0 0 3px #fff, 0 0 18px rgba(255,255,255,.7); }
+.ad-zoom-cta:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.ad-zoom-confirm { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(calc(100% - 24px), 360px); display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--radius); background: var(--ink); color: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.6); cursor: default; }
+.ad-zoom-confirm-title { margin: 0; font: 700 1.1rem var(--font-display); }
+.ad-zoom-confirm-text { margin: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.ad-zoom-confirm-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.ad-zoom-go, .ad-zoom-stay { min-height: 48px; border-radius: 999px; font: 700 1rem var(--font-display); }
+.ad-zoom-go { display: flex; align-items: center; justify-content: center; text-decoration: none; border: 0; background: var(--cyan-bright); color: var(--ink); }
+.ad-zoom-stay { border: 2px solid rgba(255,255,255,.7); background: transparent; color: #fff; }

@@ -18,6 +18,20 @@ const VISITOR_FRONT = { 'visitante-a': Math.PI, 'visitante-b': -Math.PI / 2 };
 /** Separación angular de los paneles laterales respecto a la pantalla principal de la sala. */
 const SIDE_ANGLE = 0.95;
 
+/**
+ * Pantallas de anuncio (solo con ?anuncio=1): un solo lugar para su tamaño y lo que rotan. `width` en metros
+ * (6,4 por defecto), `ads` son ids de ad-math.js y `offset` desfasa el cambio para que no cambien todas a la vez.
+ */
+export const AD_DEFAULT_WIDTH = 6.4;
+export const AD_SLOTS = Object.freeze({
+  hallMain: { width: AD_DEFAULT_WIDTH, ads: ['pulso', 'nubo', 'lumen'], offset: 0 },
+  hallWest: { width: AD_DEFAULT_WIDTH, ads: ['aro', 'nubo'], offset: 3.5 },
+  hallEast: { width: AD_DEFAULT_WIDTH, ads: ['lumen', 'aro'], offset: 7 },
+  zoneBack: { width: AD_DEFAULT_WIDTH, ads: ['lumen', 'nubo'], offset: 1.5 },
+  zoneLeft: { width: AD_DEFAULT_WIDTH, ads: ['aro'], offset: 0 },
+  zoneRight: { width: AD_DEFAULT_WIDTH, ads: ['nubo', 'aro'], offset: 5 },
+});
+
 const GOLD = 0xd9b25a;
 const CYAN = 0x19c6e6;
 const VIOLET = 0x7b5cff;
@@ -136,8 +150,8 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
   const zoneAds = [];
   const inRect = (r, p, m = 0.5) => p.x > r.x - r.w / 2 - m && p.x < r.x + r.w / 2 + m && p.z > r.z - r.d / 2 - m && p.z < r.z + r.d / 2 + m;
   /** Pantalla de anuncio con su sitio, mirando a un punto; se aclara si tapa a la cámara. */
-  const placeAd = (width, opts, at, look) => {
-    const s = createAdScreen(width, opts);
+  const placeAd = (slot, at, look) => {
+    const s = createAdScreen(slot.width ?? AD_DEFAULT_WIDTH, { ads: slot.ads, offset: slot.offset });
     s.position.set(at.x, at.y, at.z);
     s.userData.baseY = at.y;
     s.lookAt(look.x, look.y, look.z);
@@ -146,12 +160,12 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
   };
   if (showAd) {
     try { document.body.classList.add('con-anuncio'); } catch { /* sin DOM */ }
-    placeAd(6.4, { ads: ['pulso', 'nubo', 'lumen'], offset: 0 }, { x: Math.sin(adAngle) * (radius - 0.2), y: top + 4.2, z: Math.cos(adAngle) * (radius - 0.2) }, { x: 0, y: top + 2.6, z: 6 });
+    placeAd(AD_SLOTS.hallMain, { x: Math.sin(adAngle) * (radius - 0.2), y: top + 4.2, z: Math.cos(adAngle) * (radius - 0.2) }, { x: 0, y: top + 2.6, z: 6 });
     // Paneles laterales: a cada lado de la principal, elevados y mirando al centro. Los dos puentes salen en 0 y PI,
     // y los portales en +-PI/2; a PI +- 0,75 rad quedan libres y por encima de cápsulas (2,6 m) y gente.
-    const side = (a, ads, offset) => placeAd(6.4, { ads, offset }, { x: Math.sin(a) * (radius - 0.1), y: top + 4.2, z: Math.cos(a) * (radius - 0.1) }, { x: 0, y: top + 4.2, z: 0 });
-    side(adAngle + SIDE_ANGLE, ['aro', 'nubo'], 3.5); // oeste (x negativa)
-    side(adAngle - SIDE_ANGLE, ['lumen', 'aro'], 7);  // este (x positiva)
+    const side = (a, slot) => placeAd(slot, { x: Math.sin(a) * (radius - 0.1), y: top + 4.2, z: Math.cos(a) * (radius - 0.1) }, { x: 0, y: top + 4.2, z: 0 });
+    side(adAngle + SIDE_ANGLE, AD_SLOTS.hallWest); // oeste (x negativa)
+    side(adAngle - SIDE_ANGLE, AD_SLOTS.hallEast); // este (x positiva)
     // Zona 1: grande al fondo mirando a quien llega por el puente (+z) y dos laterales, todas de 6,4 m, elevadas sobre las máquinas.
     if (zone1) {
       const before = adScreens.length;
@@ -159,9 +173,9 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
       // Más bajas que las de la sala (para no solaparse con ellas vistas desde el centro) y los laterales al fondo, hacia las esquinas.
       // Escalonadas: la central, más alta y al fondo, sobre las etiquetas de las máquinas; las laterales, más bajas, hacia las esquinas.
       const by = zone1.top + 5.4; const sy = zone1.top + 5.4; const sx = half - 0.4;
-      placeAd(6.4, { ads: ['lumen', 'nubo'], offset: 1.5 }, { x: zone1.x, y: by, z: back - 6.5 }, { x: zone1.x, y: by, z: zone1.z + 9 });
-      placeAd(6.4, { ads: ['aro'], offset: 0 }, { x: zone1.x - sx, y: sy, z: back - 7.5 }, { x: zone1.x - sx * 0.3, y: sy, z: zone1.z + 14 });
-      placeAd(6.4, { ads: ['nubo', 'aro'], offset: 5 }, { x: zone1.x + sx, y: sy, z: back - 7.5 }, { x: zone1.x + sx * 0.3, y: sy, z: zone1.z + 14 });
+      placeAd(AD_SLOTS.zoneBack, { x: zone1.x, y: by, z: back - 6.5 }, { x: zone1.x, y: by, z: zone1.z + 9 });
+      placeAd(AD_SLOTS.zoneLeft, { x: zone1.x - sx, y: sy, z: back - 7.5 }, { x: zone1.x - sx * 0.3, y: sy, z: zone1.z + 14 });
+      placeAd(AD_SLOTS.zoneRight, { x: zone1.x + sx, y: sy, z: back - 7.5 }, { x: zone1.x + sx * 0.3, y: sy, z: zone1.z + 14 });
       // Solo se ven en el puente hacia la zona 1 y dentro de ella (con entrada y salida suaves); así no recargan la sala.
       for (const s of adScreens.slice(before)) { s.userData.alpha = 0; zoneAds.push(s); }
     }
