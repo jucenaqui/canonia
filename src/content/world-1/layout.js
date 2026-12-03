@@ -254,8 +254,14 @@ export function splitSegment(x1, z1, x2, z2, y, maxLength = 3) {
 export function plazaRailSegments(layout = WORLD_1_LAYOUT, step = 0.1) {
   const { radius, top } = layout.plaza;
   const r = radius - layout.rail.inset;
+  // El hueco de cada salida mide lo mismo que el puente que sale por ella (entre las líneas de sus cristales),
+  // así el cristal de la sala sigue en el del puente sin bolsillos ni esquinas donde atascarse.
+  const exitHalf = (angle) => {
+    const bridge = (layout.bridges ?? []).find((b) => Math.abs(Math.atan2(Math.sin(Math.atan2(b.x, b.z) - angle), Math.cos(Math.atan2(b.x, b.z) - angle))) < 0.2);
+    return bridge ? Math.asin(Math.min(0.99, (Math.min(bridge.w, bridge.d) / 2 - BRIDGE_RAIL_INSET + 0.005) / r)) : layout.rail.exitGap;
+  };
   const gaps = [
-    ...layout.plazaExits.map((angle) => ({ angle, half: layout.rail.exitGap })),
+    ...layout.plazaExits.map((angle) => ({ angle, half: exitHalf(angle) })),
     ...layout.plazaPortals.map((p) => ({ angle: p.angle, half: layout.rail.portalGap })),
   ].map((g) => ({ ...g, angle: ((g.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) })).sort((a, b) => a.angle - b.angle);
   const segments = [];
@@ -273,7 +279,10 @@ export function plazaRailSegments(layout = WORLD_1_LAYOUT, step = 0.1) {
 }
 
 /** Cristales a los dos lados de un puente. */
-export function bridgeRailSegments(bridge, inset = 0.1) {
+/** Distancia de la línea de cristal de un puente a su borde. */
+const BRIDGE_RAIL_INSET = 0.1;
+
+export function bridgeRailSegments(bridge, inset = BRIDGE_RAIL_INSET) {
   const { x, z, w, d, top } = bridge;
   if (d >= w) {
     return [-1, 1].flatMap((s) => splitSegment(x + s * (w / 2 - inset), z - d / 2, x + s * (w / 2 - inset), z + d / 2, top));
@@ -294,14 +303,14 @@ export function zoneRailSegments(zone, bridges = WORLD_1_LAYOUT.bridges, inset =
   ];
   const segments = [];
   for (const side of sides) {
-    // Huecos: los puentes que tocan este lado, con 0,1 m de margen.
+    // Huecos: los puentes que tocan este lado (del ancho de su línea de cristal).
     const holes = bridges.map((b) => {
       const bMin = side.axis === 'x' ? b.z - b.d / 2 : b.x - b.w / 2;
       const bMax = side.axis === 'x' ? b.z + b.d / 2 : b.x + b.w / 2;
       if (side.edge < bMin - 0.3 || side.edge > bMax + 0.3) return null;
       const lo = side.axis === 'x' ? b.x - b.w / 2 : b.z - b.d / 2;
       const hi = side.axis === 'x' ? b.x + b.w / 2 : b.z + b.d / 2;
-      return lo > side.hi || hi < side.lo ? null : [lo - 0.1, hi + 0.1];
+      return lo > side.hi || hi < side.lo ? null : [lo + BRIDGE_RAIL_INSET, hi - BRIDGE_RAIL_INSET]; // el cristal de la zona termina donde empieza el del puente
     }).filter(Boolean).sort((a, b) => a[0] - b[0]);
     let cursor = side.lo;
     for (const [lo, hi] of [...holes, [side.hi, side.hi]]) {

@@ -66,6 +66,24 @@ function canStepUp(body, b, boxes) {
   return !boxes.some((other) => other !== b && overlaps(body, other, b.maxY + 0.01));
 }
 
+// Esquinas que no atrapan: si el cuerpo choca de frente con el borde de una caja rozándola apenas (menos de
+// CORNER_SLIDE metros), se desliza hacia el lado libre en vez de quedarse pegado (p. ej. la punta de un cristal
+// o la entrada de un puente al llegar un poco desviado). Solo con el cuerpo empujando recto contra la esquina.
+const CORNER_SLIDE = 0.35;
+
+function slideOffCorner(body, boxes, axis, hit, delta) {
+  const other = axis === 'x' ? 'z' : 'x';
+  if (Math.abs(body[other === 'x' ? 'vx' : 'vz']) > 0.5) return; // ya se mueve de lado: la física normal lo resuelve
+  const r = PHYSICS3D.RADIUS;
+  const lo = other === 'x' ? hit.minX : hit.minZ; const hi = other === 'x' ? hit.maxX : hit.maxZ;
+  const p = body[other];
+  const push = p <= (lo + hi) / 2 ? -((p + r) - lo) : (hi - (p - r));
+  if (Math.abs(push) > CORNER_SLIDE) return;
+  const moveBy = Math.sign(push) * Math.min(Math.abs(push), Math.max(Math.abs(delta), 0.004));
+  body[other] += moveBy;
+  if (boxes.some((b) => b !== hit && overlaps(body, b) && body.y < b.maxY - 0.05)) body[other] -= moveBy; // sin sitio: no se mueve
+}
+
 function moveAxis(body, boxes, axis, delta) {
   if (delta === 0) return;
   body[axis] += delta;
@@ -75,6 +93,7 @@ function moveAxis(body, boxes, axis, delta) {
     const r = PHYSICS3D.RADIUS;
     if (axis === 'x') body.x = delta > 0 ? b.minX - r : b.maxX + r;
     else body.z = delta > 0 ? b.minZ - r : b.maxZ + r;
+    slideOffCorner(body, boxes, axis, b, delta);
   }
 }
 

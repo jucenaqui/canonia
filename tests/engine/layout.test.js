@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WORLD_1_LAYOUT, boxOf, polar, plazaRailSegments, bridgeRailSegments, zoneRailSegments, railColliderBoxes } from '../../src/content/world-1/layout.js';
 import { reachOf, ringRadius } from '../../src/presentation/world3d/zone-math.js';
-import { PHYSICS3D } from '../../src/presentation/world3d/physics3d.js';
+import { PHYSICS3D, createBody, advance } from '../../src/presentation/world3d/physics3d.js';
 import { ASSIST } from '../../src/presentation/world3d/assist-math.js';
 
 const pieces = ['incomeSource', 'niche', 'audience', 'timeAvailable', 'goal90Days'];
@@ -521,5 +521,43 @@ test('zona 2: los 11 objetos caben en la plataforma con 1,5 m al borde, separado
     const min = a.kind === 'stall' && b.kind === 'stall' ? 4.19 : 3.5; // los dos objetos de la entrada van juntos
     assert.ok(d >= min, `${a.id} y ${b.id} a ${d.toFixed(2)} m (mínimo ${min})`);
     assert.ok(d > ringRadius(a) + ringRadius(b), `${a.id} y ${b.id}: los aros se solapan`);
+  }
+});
+
+test('el cristal de la sala y de las zonas termina donde empieza el del puente (sin bolsillos)', () => {
+  const r = L.plaza.radius - L.rail.inset;
+  const ring = plazaRailSegments(L);
+  for (const bridge of [L.bridges[0], L.bridges[L.bridges.length - 1]]) {
+    const line = bridge.w / 2 - 0.1; // línea de cristal del puente
+    const ends = ring.flatMap((s) => [[s.x1, s.z1], [s.x2, s.z2]]).filter(([x, z]) => Math.abs(z) > 7 && Math.sign(z) === Math.sign(bridge.z) && Math.abs(Math.abs(x) - line) < 0.01);
+    assert.ok(ends.length >= 2, `el anillo termina en la línea del puente a ${bridge.to}`);
+    assert.ok(Math.hypot(...ends[0]) <= r + 1e-6);
+  }
+  for (const zone of L.zones) {
+    for (const bridge of L.bridges) {
+      const touches = bridge.to === zone.id || (bridge.to !== 'plaza' && false);
+      if (!touches) continue;
+      const rails = zoneRailSegments(zone, L.bridges);
+      const line = bridge.d >= bridge.w ? bridge.w / 2 - 0.1 : bridge.d / 2 - 0.1;
+      const centre = bridge.d >= bridge.w ? bridge.x : bridge.z;
+      const ends = rails.flatMap((s) => [bridge.d >= bridge.w ? s.x1 : s.z1, bridge.d >= bridge.w ? s.x2 : s.z2]).filter((v) => Math.abs(Math.abs(v - centre) - line) < 1e-6);
+      assert.ok(ends.length >= 2, `${zone.id}: el cristal de la zona termina en la línea del puente`);
+    }
+  }
+});
+
+test('caminando recto hacia la zona 1 con desvíos de -1,4, 0 y +1,4 m se cruza al puente sin atascarse ni caerse', () => {
+  const floors = [...L.plazaBoxes, L.bridges[0], L.zones[0]].map((p) => boxOf(p));
+  const solids = [
+    ...railColliderBoxes(plazaRailSegments(L)),
+    ...railColliderBoxes(bridgeRailSegments(L.bridges[0])),
+    ...railColliderBoxes(zoneRailSegments(L.zones[0], L.bridges)),
+  ];
+  for (const offset of [-1.4, 0, 1.4]) {
+    const body = createBody({ x: offset, y: 0, z: -4 });
+    body.onGround = true;
+    for (let i = 0; i < 12; i++) advance(body, { moveX: 0, moveZ: -1, jumpHeld: false, jumpPressed: false }, [...floors, ...solids], 1);
+    assert.ok(body.z < -16, `desvío ${offset}: se quedó en z=${body.z.toFixed(2)}`);
+    assert.ok(body.y > -0.5, `desvío ${offset}: cayó`);
   }
 });
