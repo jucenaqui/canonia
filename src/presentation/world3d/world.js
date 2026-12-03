@@ -6,7 +6,8 @@
 import { THREE } from './three.js';
 import { createScene } from './scene.js';
 import { createAssetLoader, placeModel } from './assets.js';
-import { createControls } from './controls.js';
+import { createControls, TAP } from './controls.js';
+import { openAdZoom } from './ad-zoom.js';
 import { clampPitch, PITCH } from './camera-math.js';
 import { createHero } from './hero.js';
 import { createHall } from './decor.js';
@@ -146,6 +147,39 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
   let pitch = 0;
   let cameraIdle = 0;
 
+  // Anuncios (?anuncio=1): un toque sobre una pantalla de anuncio la amplía. Un arrastre de cámara no cuenta.
+  const adRaycaster = new THREE.Raycaster();
+  let tapStart = null;
+  function adHit(event) {
+    const rect = canvas.getBoundingClientRect();
+    adRaycaster.setFromCamera(new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1)), view.camera);
+    for (const hit of adRaycaster.intersectObjects(hall.adScreens, true)) {
+      let screen = hit.object; while (screen && !hall.adScreens.includes(screen)) screen = screen.parent;
+      if (screen && screen.visible && (screen.userData.alpha ?? 1) > 0.5 && hit.object.material?.opacity > 0.3) return screen;
+    }
+    return null;
+  }
+  function onTapDown(event) { tapStart = screenOpen ? null : { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now() }; }
+  function onTapUp(event) {
+    const start = tapStart; tapStart = null;
+    if (!start || screenOpen || start.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP.maxMove || performance.now() - start.t > TAP.maxMs) return;
+    const screen = adHit(event);
+    if (!screen) return;
+    setScreenOpen(true);
+    let zoom = null;
+    const unlock = () => { zoom = null; setScreenOpen(false); };
+    try { zoom = openAdZoom({ container: overlay, adId: screen.userData.currentAdId(), onClose: unlock }); } catch (error) { console.warn('Anuncio ampliado:', error); zoom = null; }
+    if (!zoom) { unlock(); return; }
+    // Red de seguridad: si la ventana no quedó en la página, el jugador no se queda bloqueado.
+    setTimeout(() => { if (zoom && !zoom.root.isConnected) unlock(); }, 300);
+  }
+  if (hall.adScreens.length) {
+    canvas.addEventListener('pointerdown', onTapDown);
+    canvas.addEventListener('pointerup', onTapUp);
+    canvas.addEventListener('pointercancel', () => { tapStart = null; });
+  }
+
   // Chispas (T038) y dron de spam (T036).
   const sparks = createSparks({ scene, sparks: layout.sparks ?? [], collected: collectedSparks, openBridges: () => openBridges, onCollect: onSpark });
   const enemies = createEnemies({ scene, loader, enemies: layout.enemies ?? [], onHit: onFail, onDefeat: onEnemyDefeated });
@@ -267,7 +301,7 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
   document.addEventListener('visibilitychange', onVisibility);
 
   return {
-    start, stop, pause, resume, placeAt, setTuning, setFullJump, get paused() { return paused; }, loadModels, openBridge, lightZone, body, controls, view,
+    start, stop, pause, resume, resetAds: () => hall.resetAds(), placeAt, setTuning, setFullJump, get paused() { return paused; }, loadModels, openBridge, lightZone, body, controls, view,
     scene, loader, boxes, addFadeable: view.addFadeable, zoneRuntime, hud, hero, setScreenOpen, sparks, enemies, nudge,
     destroy() { stop(); document.removeEventListener('visibilitychange', onVisibility); zoneRuntime?.destroy(); baseKit.dispose(); sparks.destroy(); enemies.destroy(); hud?.destroy(); controls.destroy(); },
   };

@@ -23,6 +23,22 @@ export const VOICE_MODES = Object.freeze(['navegador', 'grabada']);
 export const DEFAULT_VOICE_MODE = 'grabada';
 export const MUTE_KEY = 'canonia.pixVoz.silencio';
 const PREFERRED = ['es-419', 'es-us', 'es-es'];
+/** Margen tras la duración esperada: pasado este tiempo, si el navegador no avisó el final, se da por terminado. */
+export const PLAYBACK_GRACE_MS = 1500;
+/** Espera máxima a que el contexto de audio pase a 'running' (en un iframe sin gesto puede quedar suspendido). */
+export const CONTEXT_WAIT_MS = 1000;
+/** Espera máxima a que un <audio> empiece a sonar. */
+export const ELEMENT_START_MS = 3000;
+
+/** Cuánto puede tardar la voz del navegador en decir un texto (estimación; su onend a veces no llega). */
+export function speechEstimateMs(text) {
+  return String(text ?? '').length * 90 + 3000;
+}
+/** Tiempo tras el que se da por terminado un audio de `seconds` segundos. */
+export function playbackLimitMs(seconds) {
+  return (Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0) + PLAYBACK_GRACE_MS;
+}
+
 const PRELOAD_RE = /\.(intro|firstApproach)$|\.focus\./;
 
 function decodeBase64(text) {
@@ -203,7 +219,8 @@ export function createPixVoice({
       const voice = pickVoice(speech.getVoices?.(), { localOnly });
       if (!voice && (localOnly || (speech.getVoices?.().length ?? 0) > 0)) { resolve(false); return; } // hay voces, pero ninguna (local) en español
       let done = false;
-      const finish = (ok) => { if (done) return; done = true; if (stopCurrent === cancel) stopCurrent = null; resolve(ok); };
+      let timer = null;
+      const finish = (ok) => { if (done) return; done = true; clearTimeout(timer); if (stopCurrent === cancel) stopCurrent = null; resolve(ok); };
       const utterance = new Utterance(text);
       utterance.lang = voice?.lang ?? 'es-419';
       if (voice) utterance.voice = voice;
@@ -213,6 +230,8 @@ export function createPixVoice({
       utterance.onerror = () => finish(false);
       const cancel = () => { try { speech.cancel(); } catch { /* nada que cancelar */ } finish(false); };
       stopCurrent = cancel;
+      // Vigía: en Chrome onend a veces no llega nunca. Pasada la estimación, se corta y se da por dicho.
+      timer = setTimeout(() => { diag('vigía voz navegador'); try { speech.cancel(); } catch { /* nada */ } finish(myToken === token); }, speechEstimateMs(text));
       try { speech.speak(utterance); } catch { finish(false); }
     });
   }
@@ -223,14 +242,17 @@ export function createPixVoice({
     const buffer = await getBuffer(key);
     if (myToken !== token) return false;
     if (!buffer) return 'missing';
-    if (ctx.state === 'suspended') {
-      try { await ctx.resume(); } catch (e) { diag(`error resume: ${errName(e)}`); }
+    if (ctx.state !== 'running') {
+      // Sin gesto (p. ej. dentro de un iframe) el contexto puede quedar suspendido y nunca sonar: no se espera para siempre.
+      try { await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, CONTEXT_WAIT_MS))]); } catch (e) { diag(`error resume: ${errName(e)}`); }
       if (myToken !== token) return false;
+      if (ctx.state !== 'running') { diag(`ctx ${ctx.state}: no suena`); return false; }
     }
     return new Promise((resolve) => {
       let done = false;
       let source;
-      const finish = (value) => { if (done) return; done = true; if (stopCurrent === cancel) stopCurrent = null; resolve(value); };
+      let timer = null;
+      const finish = (value) => { if (done) return; done = true; clearTimeout(timer); if (stopCurrent === cancel) stopCurrent = null; resolve(value); };
       const cancel = () => { try { source?.stop(); } catch { /* ya terminó */ } finish(false); };
       try {
         source = ctx.createBufferSource();
@@ -238,6 +260,8 @@ export function createPixVoice({
         source.connect(ctx.destination);
         source.onended = () => finish(myToken === token);
         stopCurrent = cancel;
+        // Vigía: si onended no llega, se da por terminado pasada la duración más un margen.
+        timer = setTimeout(() => { diag('vigía webaudio'); try { source.stop(); } catch { /* ya terminó */ } finish(myToken === token); }, playbackLimitMs(buffer.duration));
         source.start(0);
         diag(`webaudio ok (${ctx.state})`);
       } catch (e) { diag(`error play: ${errName(e)}`); finish('missing'); }
@@ -263,8 +287,17 @@ export function createPixVoice({
       let audio;
       try { audio = new AudioCtor(`${basePath}${encodeURIComponent(key)}.mp3`); } catch { resolve('missing'); return; }
       let done = false;
-      const finish = (value) => { if (done) return; done = true; if (stopCurrent === cancel) stopCurrent = null; resolve(value); };
+      let startTimer = null;
+      let endTimer = null;
+      const finish = (value) => { if (done) return; done = true; clearTimeout(startTimer); clearTimeout(endTimer); if (stopCurrent === cancel) stopCurrent = null; resolve(value); };
       const cancel = () => { try { audio.pause(); } catch { /* ya terminó */ } finish(false); };
+      // Vigías: si no empieza a sonar en unos segundos, o no avisa el final pasada su duración, se da por terminado.
+      startTimer = setTimeout(() => { diag('vigía audio: no empezó'); cancel(); }, ELEMENT_START_MS);
+      const armEnd = () => {
+        clearTimeout(startTimer); clearTimeout(endTimer);
+        endTimer = setTimeout(() => { diag('vigía audio: sin final'); try { audio.pause(); } catch { /* nada */ } finish(myToken === token); }, playbackLimitMs(audio.duration));
+      };
+      audio.addEventListener?.('playing', armEnd);
       audio.addEventListener?.('ended', () => finish(myToken === token));
       audio.addEventListener?.('error', () => { missing.add(key); finish('missing'); });
       stopCurrent = cancel;

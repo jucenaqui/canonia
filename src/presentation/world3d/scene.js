@@ -71,6 +71,7 @@ export function createScene(canvas) {
       m.transparent = faded ? true : m.userData.baseTransparent;
       m.opacity = faded ? 0.25 : m.userData.baseOpacity;
       m.depthWrite = !faded;
+      m.userData.faded = faded; // quien anime la opacidad por su cuenta (p. ej. la pantalla de anuncio) lo consulta
       m.needsUpdate = true;
     }
   }

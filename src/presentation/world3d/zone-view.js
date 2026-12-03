@@ -18,7 +18,7 @@ import { openAssistScreen } from '../screens/assist.js';
 import { createAssist, recordFailure, noteProgress, startEasier, tickEasier, setAssistEnabled, assistTuning } from './assist-math.js';
 import { areaOf, buildRoute, nextSafeSpot, spawnPoint } from './route-math.js';
 import {
-  createSpokenSet, createFocusMemory, shouldSayPlayed, shouldPresentZone, introMode,
+  createSpokenSet, createFocusMemory, shouldSayPlayed, shouldPresentZone, introKeyOf, introMode,
   annexAt, failurePolicy, validPlacement, addSolid, removeSolid,
 } from './zone-math.js';
 import { openIntroScreen } from '../screens/intro.js';
@@ -364,8 +364,8 @@ export function startZoneView({
   function greetZone(zoneId) {
     if (held) { pendingGreet = zoneId; return; }
     if (presenting || screen || sheetPanel) return;
-    const introKey = `${zoneId}.intro`;
-    if (shouldPresentZone({ seen: introduced.has(zoneId) || session.world3d.zonesPresented.includes(zoneId), approved: isApproved(zoneId), hasIntro: Object.hasOwn(pixLines, introKey) })) {
+    const introKey = introKeyOf(zoneId, pixLines);
+    if (shouldPresentZone({ seen: introduced.has(zoneId) || session.world3d.zonesPresented.includes(zoneId), approved: isApproved(zoneId), hasIntro: Boolean(introKey) })) {
       introduced.add(zoneId);
       presentZone(zoneId, introKey);
     } else if (!isApproved(zoneId) && Object.hasOwn(pixLines, `${zoneId}.firstApproach`)) {
@@ -386,8 +386,18 @@ export function startZoneView({
       onDone() { finish(); },
     });
     run.ui = ui;
+    // Red de seguridad: si la presentación sigue abierta y no suena nada (la voz se colgó o nunca arrancó)
+    // durante unos segundos, sale la tarjeta para leer y continuar, en vez de dejar la pantalla congelada.
+    let silent = 0;
+    const watchdog = setInterval(() => {
+      if (presenting !== run) { clearInterval(watchdog); return; }
+      if (ui.cardShown || voice.isSpeaking()) { silent = 0; return; }
+      silent += 1;
+      if (silent >= 3) { clearInterval(watchdog); showCard(); }
+    }, 1000);
     function finish() {
       if (presenting !== run) return;
+      clearInterval(watchdog);
       presenting = null;
       session.markZonePresented(zoneId); // terminó, la saltaron o siguió: ya no se repite, ni al recargar
       ui.close();
@@ -419,6 +429,7 @@ export function startZoneView({
     world.setScreenOpen(true);
     loadingGate.then(() => {
       held = false;
+      world.resetAds?.(); // los anuncios empiezan por el primero cuando el jugador ya ve la sala
       world.setScreenOpen(false);
       // Si apareció dentro de una zona, la presentación (o su saludo) va primero y la frase retenida se descarta.
       if (pendingGreet && currentZone === pendingGreet) { const zoneId = pendingGreet; pendingGreet = null; heldSay = null; greetZone(zoneId); }

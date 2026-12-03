@@ -11,6 +11,7 @@
 import { THREE } from './three.js';
 import { placeModel } from './assets.js';
 import { buildStall, buildModelSign, buildHologram, MODEL_STALL } from './stall-model.js';
+import { adScreenEnabled } from './ad-flag.js';
 import { stallVariantFromSearch, applyStallVariant } from './stall-variant.js';
 import { zoneAt, annexAt, nearestObject, actionLabel, focusLine, solidBox, ringRadius } from './zone-math.js';
 
@@ -198,7 +199,16 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
   const beamBase = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), beamMaterial(glowMap, 0.9));
   beamBase.rotation.x = -Math.PI / 2;
   beamBase.position.y = 0.06;
+  // Con ?anuncio=1 la columna alta no se ve (cruzaría la pantalla de publicidad): queda un anillo, un brillo suave y una luz baja.
+  const calmBeam = typeof location !== 'undefined' && adScreenEnabled(location.search);
+  const beamRing = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.06, 8, 48), new THREE.MeshBasicMaterial({ color: BEAM, transparent: true, opacity: 0.9, depthWrite: false, fog: false, toneMapped: false }));
+  beamRing.rotation.x = Math.PI / 2; beamRing.position.y = 0.05;
+  const beamLow = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.2, 24, 1, true), beamMaterial(rayMap, 0.22));
+  beamLow.position.y = 0.6;
+  const baseScale = calmBeam ? 0.75 : 1;
+  if (calmBeam) { beamCore.visible = false; beamHalo.visible = false; beamBase.scale.setScalar(baseScale); }
   beam.add(beamCore, beamHalo, beamBase);
+  if (calmBeam) beam.add(beamRing, beamLow);
   for (const part of beam.children) part.renderOrder = 5;
   beam.visible = false;
   root.add(beam);
@@ -382,10 +392,20 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
     beam.visible = beamFade > 0;
     if (beam.visible) {
       const pulse = 0.88 + Math.sin(time * 2) * 0.12;
-      beamCore.material.opacity = 0.95 * beamFade * pulse;
-      beamHalo.material.opacity = 0.28 * beamFade * pulse;
-      beamBase.material.opacity = 0.9 * beamFade;
-      beamBase.scale.setScalar(1 + Math.sin(time * 2) * 0.06);
+      if (calmBeam) {
+        const slow = 0.925 + Math.sin(time * Math.PI) * 0.075; // 0,85 a 1 cada ~2 s
+        beamBase.material.opacity = 0.5 * beamFade;
+        beamBase.scale.setScalar(baseScale * (1 + Math.sin(time * 2) * 0.06));
+        beamRing.material.opacity = 0.9 * beamFade;
+        beamLow.material.opacity = 0.22 * beamFade * slow;
+        beamLow.scale.set(slow, slow, slow);
+        beamLow.position.y = 0.6 * slow;
+      } else {
+        beamCore.material.opacity = 0.95 * beamFade * pulse;
+        beamHalo.material.opacity = 0.28 * beamFade * pulse;
+        beamBase.material.opacity = 0.9 * beamFade;
+        beamBase.scale.setScalar(1 + Math.sin(time * 2) * 0.06);
+      }
     }
   }
 

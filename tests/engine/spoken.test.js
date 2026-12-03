@@ -46,3 +46,12 @@ test('shouldPresentZone only the first time, with intro, not approved (D62)', as
   assert.equal(shouldPresentZone({ ...base, approved: true }), false);
   assert.equal(shouldPresentZone({ ...base, hasIntro: false }), false);
 });
+
+test('introKeyOf: <zona>.intro o, en la escalada, <zona>.climb.intro', async () => {
+  const { introKeyOf } = await import('../../src/presentation/world3d/zone-math.js');
+  const { PIX_LINES } = await import('../../src/content/world-1/pix-lines.js');
+  assert.equal(introKeyOf('niche', PIX_LINES), 'niche.climb.intro');
+  for (const zone of ['incomeSource', 'audience', 'timeAvailable', 'goal90Days']) assert.equal(introKeyOf(zone, PIX_LINES), `${zone}.intro`);
+  assert.equal(introKeyOf('x', PIX_LINES), null);
+  assert.equal(introKeyOf('a', { 'a.intro': 'x', 'a.climb.intro': 'y' }), 'a.intro');
+});

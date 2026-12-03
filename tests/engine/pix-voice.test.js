@@ -486,3 +486,25 @@ test('escalada: las 14 frases niche.climb.* y las 9 niche.stall.* existen, son c
   assert.match(PIX_LINES['niche.climb.approved'], /Bandera arriba/);
 });
 
+
+test('vigías de la voz: estimaciones puras', async () => {
+  const { speechEstimateMs, playbackLimitMs, PLAYBACK_GRACE_MS } = await import('../../src/presentation/world3d/pix-voice.js');
+  assert.equal(speechEstimateMs(''), 3000);
+  assert.equal(speechEstimateMs('a'.repeat(100)), 12000);
+  assert.equal(playbackLimitMs(4), 4000 + PLAYBACK_GRACE_MS);
+  assert.equal(playbackLimitMs(undefined), PLAYBACK_GRACE_MS);
+});
+
+test('say resuelve false si el AudioContext queda suspendido (no se cuelga)', async () => {
+  const { createPixVoice } = await import('../../src/presentation/world3d/pix-voice.js');
+  class FakeCtx {
+    state = 'suspended';
+    resume() { return new Promise(() => {}); } // nunca resuelve, como en un iframe sin gesto
+    decodeAudioData(bytes, ok) { ok({ duration: 2 }); }
+  }
+  const voice = createPixVoice({ lines: { 'a.intro': 'hola' }, mode: 'grabada', storage: null, speech: null, AudioContextCtor: FakeCtx, loadRecorded: async () => new ArrayBuffer(8), gestureTarget: null });
+  voice.unlock();
+  assert.equal(await voice.say('a.intro'), false);
+  assert.equal(voice.isSpeaking(), false);
+  voice.destroy();
+});

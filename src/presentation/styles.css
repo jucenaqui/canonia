@@ -70,6 +70,7 @@ h1, h2, h3 {
 .w3d-tip { position: absolute; left: var(--gutter-left); right: var(--gutter-right); top: calc(104px + env(safe-area-inset-top, 0px)); background: rgba(255,255,255,.9);
   border: 1px solid var(--panel-line); border-radius: 14px; padding: 10px 12px; font: 400 .86rem/1.4 var(--font-body); box-shadow: var(--shadow); pointer-events: none; }
 .w3d-tip b { color: var(--accent); font-family: var(--font-display); }
+.con-anuncio .w3d-tip { top: auto; bottom: calc(196px + env(safe-area-inset-bottom, 0px)); }
 
 /* Pantalla de carga: tapa la escena desde el primer cuadro, hasta que llegan los modelos importantes. */
 #loading3d { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
@@ -555,3 +556,14 @@ button.more-toggle { background: transparent; }
 .comp-medium .comp-seg.on { background: #d9b25a; }
 .comp-low .comp-seg.on { background: #2f9e68; }
 .comp-unknown .comp-seg { background: transparent; border: 1px dashed #7b5cff; }
+
+/* Ampliación de un anuncio (?anuncio=1) */
+.ad-zoom { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(14, 12, 32, 0.88); backdrop-filter: blur(6px); padding: max(12px, env(safe-area-inset-top, 0px)) var(--gutter-right) max(12px, env(safe-area-inset-bottom, 0px)) var(--gutter-left); }
+.ad-zoom-head { width: min(100%, calc((100dvh - 150px) * 16 / 9)); display: flex; align-items: center; gap: 10px; color: #fff; }
+.ad-zoom-tag { background: #fff; color: var(--ink); font: 700 0.85rem var(--font-display); padding: 5px 12px; border-radius: 999px; }
+.ad-zoom-brand { flex: 1; font: 700 1.05rem var(--font-display); min-width: 0; overflow-wrap: anywhere; }
+.ad-zoom-close { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85); background: rgba(30,27,58,.9); color: #fff; font: 700 2rem/1 var(--font-display); display: inline-flex; align-items: center; justify-content: center; padding: 0 0 4px; }
+.ad-zoom-close:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.ad-zoom-frame { width: min(100%, calc((100dvh - 150px) * 16 / 9)); aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.5); background: #000; }
+.ad-zoom-media { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ad-zoom-hint { margin: 0; color: rgba(255,255,255,.8); font-size: 0.9rem; text-align: center; }

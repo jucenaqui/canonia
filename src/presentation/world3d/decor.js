@@ -4,6 +4,7 @@
 
 import { THREE } from './three.js';
 import { placeModel, dropStrayParts } from './assets.js';
+import { adScreenEnabled, createAdScreen } from './ad-screen.js';
 import { createRails } from './rails.js';
 import { createWander, stepWander, steerAway, seedFrom } from './enemy-math.js';
 import { plazaRailSegments, bridgeRailSegments, zoneRailSegments, railColliderBoxes, polar } from '../../content/world-1/layout.js';
@@ -13,6 +14,9 @@ export const BACKGROUND_PATH = 'assets/backgrounds/pix-central-isla.jpg';
 
 /** Giro que lleva el frente de cada modelo de visitante hacia +z (cada uno se generó mirando a un lado distinto). */
 const VISITOR_FRONT = { 'visitante-a': Math.PI, 'visitante-b': -Math.PI / 2 };
+
+/** Separación angular de los paneles laterales respecto a la pantalla principal de la sala. */
+const SIDE_ANGLE = 0.95;
 
 const GOLD = 0xd9b25a;
 const CYAN = 0x19c6e6;
@@ -105,7 +109,14 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
 
   // Pantallas holográficas flotando alrededor
   const screens = [];
-  for (const a of anglesAvoiding(6, blocked, 0.45)) {
+  const zone1 = layout.zones.find((z) => z.id === 'incomeSource');
+  const adAngle = Math.PI;
+  const showAd = typeof location !== 'undefined' && adScreenEnabled(location.search);
+  const ringAngles = anglesAvoiding(6, blocked, 0.45);
+  const angDist = (x, y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y)));
+  // Con el anuncio activo se quitan todas las pantallas holográficas (las pantallas de anuncio las reemplazan).
+  for (const a of ringAngles) {
+    if (showAd) continue; // con los anuncios no hay pantallas holográficas
     const s = holoScreen();
     s.position.set(Math.sin(a) * (radius - 1.2), top + 3.2, Math.cos(a) * (radius - 1.2));
     s.userData.baseY = s.position.y;
@@ -114,11 +125,46 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
   }
   // Más pantallas sobre las zonas, en su borde exterior, mirando hacia ellas.
   for (const spec of layout.holoScreens) {
+    if (showAd) continue;
     const s = holoScreen(spec.width);
     s.position.set(spec.x, spec.y, spec.z);
     s.userData.baseY = spec.y;
     s.lookAt(spec.look.x, spec.y, spec.look.z);
     hall.add(s); screens.push(s);
+  }
+  const adScreens = [];
+  const zoneAds = [];
+  const inRect = (r, p, m = 0.5) => p.x > r.x - r.w / 2 - m && p.x < r.x + r.w / 2 + m && p.z > r.z - r.d / 2 - m && p.z < r.z + r.d / 2 + m;
+  /** Pantalla de anuncio con su sitio, mirando a un punto; se aclara si tapa a la cámara. */
+  const placeAd = (width, opts, at, look) => {
+    const s = createAdScreen(width, opts);
+    s.position.set(at.x, at.y, at.z);
+    s.userData.baseY = at.y;
+    s.lookAt(look.x, look.y, look.z);
+    hall.add(s); addFadeable(s); adScreens.push(s);
+    return s;
+  };
+  if (showAd) {
+    try { document.body.classList.add('con-anuncio'); } catch { /* sin DOM */ }
+    placeAd(6.4, { ads: ['pulso', 'nubo', 'lumen'], offset: 0 }, { x: Math.sin(adAngle) * (radius - 0.2), y: top + 4.2, z: Math.cos(adAngle) * (radius - 0.2) }, { x: 0, y: top + 2.6, z: 6 });
+    // Paneles laterales: a cada lado de la principal, elevados y mirando al centro. Los dos puentes salen en 0 y PI,
+    // y los portales en +-PI/2; a PI +- 0,75 rad quedan libres y por encima de cápsulas (2,6 m) y gente.
+    const side = (a, ads, offset) => placeAd(6.4, { ads, offset }, { x: Math.sin(a) * (radius - 0.1), y: top + 4.2, z: Math.cos(a) * (radius - 0.1) }, { x: 0, y: top + 4.2, z: 0 });
+    side(adAngle + SIDE_ANGLE, ['aro', 'nubo'], 3.5); // oeste (x negativa)
+    side(adAngle - SIDE_ANGLE, ['lumen', 'aro'], 7);  // este (x positiva)
+    // Zona 1: grande al fondo mirando a quien llega por el puente (+z) y dos laterales, todas de 6,4 m, elevadas sobre las máquinas.
+    if (zone1) {
+      const before = adScreens.length;
+      const half = zone1.w / 2; const back = zone1.z - zone1.d / 2;
+      // Más bajas que las de la sala (para no solaparse con ellas vistas desde el centro) y los laterales al fondo, hacia las esquinas.
+      // Escalonadas: la central, más alta y al fondo, sobre las etiquetas de las máquinas; las laterales, más bajas, hacia las esquinas.
+      const by = zone1.top + 5.4; const sy = zone1.top + 5.4; const sx = half - 0.4;
+      placeAd(6.4, { ads: ['lumen', 'nubo'], offset: 1.5 }, { x: zone1.x, y: by, z: back - 6.5 }, { x: zone1.x, y: by, z: zone1.z + 9 });
+      placeAd(6.4, { ads: ['aro'], offset: 0 }, { x: zone1.x - sx, y: sy, z: back - 7.5 }, { x: zone1.x - sx * 0.3, y: sy, z: zone1.z + 14 });
+      placeAd(6.4, { ads: ['nubo', 'aro'], offset: 5 }, { x: zone1.x + sx, y: sy, z: back - 7.5 }, { x: zone1.x + sx * 0.3, y: sy, z: zone1.z + 14 });
+      // Solo se ven en el puente hacia la zona 1 y dentro de ella (con entrada y salida suaves); así no recargan la sala.
+      for (const s of adScreens.slice(before)) { s.userData.alpha = 0; zoneAds.push(s); }
+    }
   }
   scene.add(hall);
 
@@ -152,7 +198,7 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
     const shrinkZ = (b.max.z - b.min.z) * 0.05;
     Object.assign(box, { minX: b.min.x + shrinkX, maxX: b.max.x - shrinkX, minZ: b.min.z + shrinkZ, maxZ: b.max.z - shrinkZ, maxY: b.max.y });
   };
-  addCollider(layout.reactor.x, layout.reactor.z, layout.reactor.size / 2, 3.5);
+  addCollider(layout.reactor.x, layout.reactor.z, (showAd ? 2.2 : layout.reactor.size) / 2, 3.5);
   const capsuleAngles = layout.plazaCapsules;
   const capsuleBoxes = capsuleAngles.map((a) => addCollider(Math.sin(a) * (radius - 1.6), Math.cos(a) * (radius - 1.6), 0.7, 2.6));
   const planterAngles = layout.plazaPlanters;
@@ -255,7 +301,7 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
   async function loadModels() {
     const reactor = await loader.load('reactor');
     if (reactor) {
-      const r = placeModel(reactor, 4.2);
+      const r = placeModel(reactor, showAd ? 2.2 : 4.2);
       r.position.set(layout.reactor.x, top, layout.reactor.z); scene.add(r);
       addFadeable(r);
     }
@@ -286,6 +332,16 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
   }
 
   function update(time, dt = 0, body = null) {
+    if (zoneAds.length) {
+      const bridge = layout.bridges.find((b) => b.to === zone1?.id);
+      const near = Boolean(body) && ((zone1 && inRect(zone1, body)) || (bridge && inRect(bridge, body)));
+      for (const a of zoneAds) {
+        const goal = near ? 1 : 0; const cur = a.userData.alpha ?? 0;
+        a.userData.alpha = Math.abs(goal - cur) < 0.01 ? goal : cur + Math.sign(goal - cur) * Math.min(1, dt / 0.5) * 1;
+        a.userData.alpha = Math.min(1, Math.max(0, a.userData.alpha));
+      }
+    }
+    for (const a of adScreens) a.update(dt);
     screens.forEach((s, i) => { s.position.y = s.userData.baseY + Math.sin(time * 1.2 + i) * 0.12; });
     // Brillo del portal: las franjas suben despacio y la luz respira un poco.
     for (const p of portals) { p.texture.offset.y = -time * 0.12; p.glow.material.opacity = 0.78 + Math.sin(time * 2.1) * 0.1; }
@@ -303,5 +359,5 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
     }
   }
 
-  return { hall, loadModels, loadExtras, addBridgeRails, update, colliders };
+  return { hall, loadModels, loadExtras, addBridgeRails, update, colliders, adScreens, resetAds: () => adScreens.forEach((a) => a.userData.reset?.()) };
 }

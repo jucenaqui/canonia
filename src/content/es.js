@@ -255,6 +255,14 @@ export const es = Object.freeze({
     again: 'Volver a empezar el tramo',
   },
 
+  // Ampliación de un anuncio (solo con ?anuncio=1).
+  adZoom: {
+    label: 'Anuncio ampliado',
+    tag: 'Publicidad',
+    close: 'Cerrar anuncio',
+    hint: 'Toca fuera del anuncio o pulsa Esc para cerrar.',
+  },
+
   pieceStatus: {
     pending: 'Pendiente',
     approved: 'Aprobada',

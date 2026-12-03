@@ -18,6 +18,8 @@ const KEYS = {
 /** Radianes por píxel al deslizar y por segundo con Q y R. */
 export const TURN = Object.freeze({ perPixel: 0.008, perSecond: 2, pitchPerPixel: 0.006, pitchPerSecond: 1.4 });
 const STICK_RADIUS = 42;
+/** Un toque (no un arrastre de cámara): se mueve menos de `maxMove` píxeles y dura menos de `maxMs`. */
+export const TAP = Object.freeze({ maxMove: 10, maxMs: 500 });
 
 function isTyping(target) {
   return typeof Element !== 'undefined' && target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));

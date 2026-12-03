@@ -134,6 +134,11 @@ export function createFocusMemory() {
   };
 }
 
+/** Clave de la frase de presentación de una zona: la primera que exista entre `<zona>.intro` y `<zona>.climb.intro` (la escalada). Null si no hay. */
+export function introKeyOf(zoneId, lines) {
+  return [`${zoneId}.intro`, `${zoneId}.climb.intro`].find((key) => Object.hasOwn(lines ?? {}, key)) ?? null;
+}
+
 /** Presentación de una zona (D62): solo la primera vez, si tiene frase y no está ya aprobada. */
 export function shouldPresentZone({ seen, approved, hasIntro }) {
   return Boolean(hasIntro) && !approved && !seen;
