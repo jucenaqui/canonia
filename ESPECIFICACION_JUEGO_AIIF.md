@@ -144,6 +144,8 @@ Reglas de diseño **[Propuesto]**:
 
 **[Decidido]** (D99) Al principio el jugador **no tiene cuenta**: su partida sigue guardada en su navegador (D39). Las cuentas llegan con la venta de mejoras. El panel de anuncios tendrá acceso privado solo para el dueño.
 
+**[Decidido]** (D100 a D102) La versión con servidor se juega en su propia dirección web, publicada gratis en Cloudflare (un dominio propio es opcional); se compran una vez 10 dólares en créditos de OpenRouter al abrir el juego al público, para pasar de 50 a 1.000 usos gratuitos al día; y solo se usan IA que no guardan ni entrenan con lo que escriben los jugadores.
+
 | Modo | Cómo funciona | Quién paga | Cuándo |
 |---|---|---|---|
 | Dentro de Claude, IA directa | El juego se publica como página dentro de Claude y usa la IA del plan del jugador, cuando su cuenta la ofrece | El jugador, con su suscripción | Primera versión |
@@ -325,3 +327,8 @@ Fuera de la primera versión **[Decidido]**: versión con API, app de tienda, mo
 | D97 | 2026-12-05 | Alojamiento del servidor: **Cloudflare**, plan gratuito al inicio y de pago (unos 5 dólares al mes) cuando haga falta. Se compararon Supabase (se pausa sin uso o 25 dólares al mes), un servidor alquilado (Hetzner, hay que mantenerlo) y Railway (5 dólares al mes más uso). Solo el adaptador del servidor conoce a Cloudflare. |
 | D98 | 2026-12-05 | Orden del servidor: primero la IA por OpenRouter (spec `008-servidor-ia`), después el panel real de anuncios (D95, D96) y al final las cuentas de jugador y la venta de mejoras. Resuelve "cuándo se construye el servidor" (D93): ahora. |
 | D99 | 2026-12-05 | Sin cuentas de jugador al principio: la partida sigue en el navegador (D39). Las cuentas llegan con la venta de mejoras, por sus obligaciones de privacidad. El panel de anuncios tiene acceso privado solo para el dueño. |
+| D100 | 2026-12-05 | La versión con servidor se juega en su propia dirección web, publicada gratis en Cloudflare (tipo `canonia.pages.dev`); el dominio propio es opcional. Primer paso hacia la página instalable en el celular. |
+| D101 | 2026-12-05 | Compra única de 10 dólares en créditos de OpenRouter cuando el juego se abra al público, para subir el límite de IA gratuitas de 50 a 1.000 usos al día. |
+| D102 | 2026-12-05 | Solo se usan IA que no guardan ni entrenan con lo que escribe el jugador, aunque haya menos modelos gratuitos para elegir. |
+| D103 | 2026-12-05 | Spec `008-servidor-ia` aprobada. Sigue su plan técnico. |
+| D104 | 2026-12-05 | Plan técnico de la spec 008 aprobado: modo de IA "servidor" con función en Cloudflare Pages que reutiliza las instrucciones del juego, clave de OpenRouter con tope de gasto en cero y solo modelos gratuitos, topes por jugador y total, aviso de privacidad, y three.js servido desde la propia dirección en la versión publicada. |

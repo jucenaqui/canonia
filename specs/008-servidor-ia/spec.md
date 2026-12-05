@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-05
 
-**Status**: Draft. Espera la aprobación del dueño y la respuesta a las preguntas abiertas.
+**Status**: Approved (2026-12-05, D103), con sus preguntas resueltas en D100 a D102.
 
 **Numeración**: primera feature de la versión con servidor. Es la octava especificación escrita, por eso su carpeta es `008`.
 
@@ -109,11 +109,11 @@ El dueño ve cuántos usos de IA hubo y sabe que nadie puede usar su clave de Op
 - **SC-004**: Buscar la clave de OpenRouter en el repositorio y en lo que recibe el navegador no da ningún resultado.
 - **SC-005**: En condiciones normales, la respuesta de la IA llega en menos de 15 segundos.
 
-## Preguntas abiertas para el dueño
+## Preguntas resueltas por el dueño (2026-12-05)
 
-1. **[Abierto]** **Dónde se juega la versión con servidor.** Una página publicada dentro de Claude solo puede conectarse a unos pocos sitios permitidos, así que el juego necesita su propia dirección web. Propuesta: publicarlo también en Cloudflare, gratis, en una dirección del tipo `canonia.pages.dev`, que luego se puede volver instalable en el celular. Un dominio propio (por ejemplo `canonia.com`) cuesta unos 10 a 15 dólares al año y es opcional.
-2. **[Abierto]** **Límite de las IA gratuitas.** Sin comprar créditos, OpenRouter da 50 usos gratuitos al día para toda la cuenta, lo que alcanza para muy pocos jugadores. Con una compra única de 10 dólares en créditos, el límite sube a 1.000 usos al día y se mantiene. Propuesta: comprar esos 10 dólares cuando el juego se abra al público.
-3. **[Abierto]** **IA que guardan lo que se les escribe.** Algunas IA gratuitas solo se pueden usar si se acepta que guarden los textos y los usen para entrenarse. Propuesta: no aceptarlo y usar solo las que no guardan, aunque haya menos para elegir.
+1. **[Decidido]** (D100) **Dónde se juega la versión con servidor.** Una página publicada dentro de Claude solo puede conectarse a unos pocos sitios permitidos, así que el juego necesita su propia dirección web. Se publica también en Cloudflare, gratis, en una dirección del tipo `canonia.pages.dev`, que luego se puede volver instalable en el celular. Un dominio propio (por ejemplo `canonia.com`) cuesta unos 10 a 15 dólares al año y es opcional.
+2. **[Decidido]** (D101) **Límite de las IA gratuitas.** Sin comprar créditos, OpenRouter da 50 usos gratuitos al día para toda la cuenta, lo que alcanza para muy pocos jugadores. Con una compra única de 10 dólares en créditos, el límite sube a 1.000 usos al día y se mantiene. Se compran esos 10 dólares cuando el juego se abra al público.
+3. **[Decidido]** (D102) **IA que guardan lo que se les escribe.** Algunas IA gratuitas solo se pueden usar si se acepta que guarden los textos y los usen para entrenarse. No se acepta: se usan solo las que no guardan, aunque haya menos para elegir.
 
 ## Assumptions
 
