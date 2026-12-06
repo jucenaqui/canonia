@@ -11,14 +11,16 @@ import { h, button, screen, replace } from './dom.js';
  * @param {() => void} options.onResume
  * @param {() => void} [options.onSheet] Si existe, se ofrece "Ficha".
  * @param {{ enabled: boolean, onToggle: (enabled: boolean) => void }} [options.assist]
+ * @param {{ enabled: boolean, onToggle: (enabled: boolean) => void }} [options.aiChoice] Solo si hay servidor de IA: IA del servidor o modo guía (008).
  * @param {() => void} [options.onRestart] Si existe, se ofrece "Empezar de nuevo".
  * @returns {{ close: () => void, element: HTMLElement }}
  */
-export function openWorldPauseScreen({ container, texts, onResume, onSheet = null, assist = null, onRestart = null }) {
+export function openWorldPauseScreen({ container, texts, onResume, onSheet = null, assist = null, aiChoice = null, onRestart = null }) {
   const t = texts.pauseMenu;
   const body = h('div', { class: 'pause-body' });
   let asking = false;
   let assistOn = assist ? Boolean(assist.enabled) : false;
+  let aiOn = aiChoice ? Boolean(aiChoice.enabled) : false;
 
   function render() {
     const switchRow = !assist ? null : h('button', {
@@ -27,6 +29,14 @@ export function openWorldPauseScreen({ container, texts, onResume, onSheet = nul
     }, [
       h('span', { class: 'switch-label' }, [t.assistLabel, h('small', { text: t.assistHelp })]),
       h('span', { class: 'switch-state', text: assistOn ? t.assistOn : t.assistOff }),
+      h('span', { class: 'switch-track', attrs: { 'aria-hidden': 'true' } }),
+    ]);
+    const aiRow = !aiChoice ? null : h('button', {
+      type: 'button', class: 'switch-row', attrs: { role: 'switch', 'aria-checked': aiOn ? 'true' : 'false', 'data-ai-switch': '1' },
+      on: { click: () => { aiOn = aiChoice.onToggle(!aiOn) ?? !aiOn; render(); body.querySelector('[data-ai-switch]')?.focus(); } },
+    }, [
+      h('span', { class: 'switch-label' }, [t.aiLabel, h('small', { text: t.aiHelp })]),
+      h('span', { class: 'switch-state', text: aiOn ? t.aiOn : t.aiOff }),
       h('span', { class: 'switch-track', attrs: { 'aria-hidden': 'true' } }),
     ]);
     const restart = !onRestart ? null : asking
@@ -43,6 +53,7 @@ export function openWorldPauseScreen({ container, texts, onResume, onSheet = nul
         onSheet ? button(t.sheet, () => onSheet()) : null,
       ]),
       switchRow,
+      aiRow,
       restart);
   }
   render();

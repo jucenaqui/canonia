@@ -192,6 +192,22 @@ export const es = Object.freeze({
     restartAsk: 'Esto borra tu partida guardada en este navegador y vuelve al principio. ¿Seguro?',
     restartYes: 'Sí, borrar y empezar',
     restartNo: 'No, volver',
+    aiLabel: 'IA del servidor',
+    aiHelp: 'Si la apagas, PIX te guía y tú copias y pegas con tu propia IA.',
+    aiOn: 'Sí',
+    aiOff: 'No',
+  },
+
+  /** Aviso de IA antes del primer uso de la IA del servidor (008, D103). */
+  aiNotice: {
+    title: 'Antes de usar la IA',
+    lead: 'Para escribirte opciones, PIX le pide ayuda a una IA. Esto es lo que pasa con tus datos:',
+    what: 'Qué se envía: lo que decides y escribes en las zonas.',
+    who: 'A quién: al servidor de Canonia y a OpenRouter, que lo pasa a una IA gratuita que no guarda ni entrena con tu texto.',
+    kept: 'Qué guarda el juego: nada de eso. Solo se queda tu partida en este navegador.',
+    accept: 'Usar la IA',
+    decline: 'Prefiero el modo guía',
+    change: 'Puedes cambiarlo cuando quieras desde la pausa.',
   },
 
   /** Oferta de ayuda tras tres fallos seguidos en el mismo sitio (T040). Nada de esto cambia lo que ya aprobaste. */

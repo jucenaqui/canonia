@@ -1,0 +1,35 @@
+# Configuración de Cloudflare Pages para Canonia (S018, plan 008).
+# Guía paso a paso: docs/servidor/publicar.md
+#
+# AQUÍ NO VA NINGÚN SECRETO. La clave de OpenRouter (OPENROUTER_API_KEY) y la sal (SAL) se guardan
+# como secretos en Cloudflare, nunca en este archivo ni en el repositorio.
+#
+# Ojo: con este archivo, Cloudflare toma de aquí las variables y la base de datos, y en su panel se
+# ven pero no se pueden editar. Para cambiar MODELOS o un tope: se cambia aquí y se vuelve a publicar.
+# La carpeta functions/ (el servidor) se lee de la raíz del proyecto; dist/ solo lleva el juego.
+
+name = "canonia"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Modelos gratuitos (terminan en ":free"), separados por comas, en orden de preferencia.
+# Vacío = la IA del servidor queda apagada y el juego usa el modo guía. La lista inicial sale de S021.
+MODELOS = ""
+# Usos de la IA por jugador al día.
+TOPE_JUGADOR = "60"
+# Usos por conexión (dirección de red) al día.
+TOPE_RED = "120"
+# Usos de todos los jugadores al día: 95 % del límite gratuito de 1.000 (D101).
+TOPE_TOTAL = "950"
+# Modelos distintos que se prueban en un mismo pedido antes de rendirse.
+MAX_INTENTOS = "3"
+# Milisegundos que se espera a cada modelo.
+ESPERA_MODELO_MS = "12000"
+# Direcciones extra desde las que se acepta el juego (por ejemplo un dominio propio), separadas por comas.
+ORIGENES = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "canonia-uso"
+database_id = "PEGA-AQUI-EL-ID-DE-LA-BASE-D1"

@@ -8,6 +8,7 @@ export const AI_MODES = Object.freeze({
   DIRECT: 'direct',
   GUIDE: 'guide',
   DEMO: 'demo',
+  SERVER: 'server',
 });
 
 /** Motivos de error del puerto de IA. Nunca se lanzan: se devuelven. */
@@ -139,7 +140,7 @@ export const SAVED_GAME_VERSION = 1;
  * `explainRecommendation` y `explainOther` son opcionales: sin ellas, la zona usa su respaldo
  * (el porqué de los criterios y la ficha que dice qué datos faltan).
  * @typedef {object} AiPort
- * @property {'direct'|'guide'|'demo'} mode
+ * @property {'direct'|'guide'|'demo'|'server'} mode
  * @property {(request: OptionsRequest, opts?: { signal?: AbortSignal, fresh?: boolean }) => Promise<OptionsResult>} proposeOptions
  * @property {(request: object, opts?: { signal?: AbortSignal }) => Promise<CommentResult>} commentOnAnswer
  * @property {(request: object, opts?: { signal?: AbortSignal }) => Promise<RecommendResult>} recommend

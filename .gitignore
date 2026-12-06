@@ -24,3 +24,8 @@ assets/models/packed/
 # Voz de PIX empaquetada para publicar (se genera con node scripts/pack-audio.js)
 assets/audio/pix/packed/
 assets/ads/packed/
+
+# Secretos locales de Cloudflare (wrangler pages dev)
+.dev.vars
+.dev.vars.*
+.wrangler/

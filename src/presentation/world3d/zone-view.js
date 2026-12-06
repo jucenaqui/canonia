@@ -14,6 +14,7 @@ import { createZoneGames } from './zone-games.js';
 import { createOtherGuideBridge } from './guide-bridge.js';
 import { openSheetScreen } from '../screens/sheet.js';
 import { openWorldPauseScreen } from '../screens/pause.js';
+import { openAiNoticeScreen } from '../screens/ai-notice.js';
 import { openAssistScreen } from '../screens/assist.js';
 import { createAssist, recordFailure, noteProgress, startEasier, tickEasier, setAssistEnabled, assistTuning } from './assist-math.js';
 import { areaOf, buildRoute, nextSafeSpot, spawnPoint } from './route-math.js';
@@ -70,7 +71,7 @@ function browserAssistPref() {
 export function startZoneView({
   dom, layout, zoneScreens, zoneContent, texts, session, zoneFlow, events, sayText, zoneGames = createZoneGames(), zoneProposals = null,
   pieceNames = {}, minigames = createMinigameRegistry(), modelsPath, onProgress, onModelSettled, onFail = () => {},
-  pixLines = PIX_LINES, tips = TIPS, worldId = null, assistPref = browserAssistPref(), voice: voiceDep = null, onRestart = null, loadingGate = null, showVoiceDiag = false,
+  pixLines = PIX_LINES, tips = TIPS, worldId = null, assistPref = browserAssistPref(), voice: voiceDep = null, onRestart = null, aiChoice = null, loadingGate = null, showVoiceDiag = false,
 }) {
   const t = texts.zone;
   let screen = null;
@@ -730,12 +731,34 @@ export function startZoneView({
     assistPref.save(enabled);
   }
 
+  // --- IA del servidor (008): aviso antes del primer uso y cambio desde la pausa ---
+  let noticeUi = null;
+  /** Muestra el aviso de IA y guarda la respuesta. `after` se llama al cerrarlo. */
+  function openAiNotice(after = () => {}) {
+    if (noticeUi) return;
+    world.setScreenOpen(true);
+    const answer = (accepted) => { noticeUi?.close(); noticeUi = null; aiChoice.answer(accepted); after(accepted); };
+    noticeUi = openAiNoticeScreen({ container: dom.screens, texts, onAccept: () => answer(true), onDecline: () => answer(false) });
+  }
+  /** Interruptor de la pausa. Encender sin aviso aceptado lo pide antes; devuelve el estado que queda. */
+  function toggleServerAi(enable) {
+    if (!enable) { aiChoice.select(false); return false; }
+    if (!aiChoice.noticeAccepted()) {
+      pauseUi?.close(); pauseUi = null;
+      openAiNotice(() => { renderPauseMenu(); });
+      return false;
+    }
+    aiChoice.select(true);
+    return true;
+  }
+
   // --- Pausa (T041) ---
   function renderPauseMenu() {
     pauseUi = openWorldPauseScreen({
       container: dom.screens, texts, onResume: resumeGame,
       onSheet: () => { pauseUi?.close(); pauseUi = null; showInventory({ fromPause: true }); },
       assist: { enabled: assist.enabled, onToggle: setAssistOffers },
+      aiChoice: aiChoice?.available ? { enabled: aiChoice.isServer(), onToggle: toggleServerAi } : null,
       onRestart,
     });
   }
@@ -804,6 +827,14 @@ export function startZoneView({
     world,
     minigames,
     zoneGames,
+    /** Aviso de IA del servidor si aún no se respondió (008). Devuelve true si lo mostró. */
+    askAiNoticeIfNeeded() {
+      if (!aiChoice?.available || aiChoice.noticeAnswered() || !worldFree()) return false;
+      pauseActive = true; // el mundo queda quieto mientras se lee; "Usar la IA" o "Prefiero el modo guía" lo sueltan
+      world.pause();
+      openAiNotice(() => { pauseActive = false; world.setScreenOpen(false); world.resume(); });
+      return true;
+    },
     start() { world.start(); return world.loadModels().finally(preloadUpcoming); },
     voice,
     destroy() {
@@ -811,7 +842,7 @@ export function startZoneView({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('blur', onAutoPause);
       window.removeEventListener('keydown', onKey);
-      assistScreen?.close(); pauseUi?.close(); zoneGames.destroy();
+      assistScreen?.close(); pauseUi?.close(); noticeUi?.close(); zoneGames.destroy();
       for (const off of offs.splice(0)) off(); presenting?.ui?.close(); presenting = null; dom.overlay.classList.remove('is-presenting'); closeScreen(); voice.destroy(); world.destroy(); },
   };
 }

@@ -1,0 +1,157 @@
+// Arma la versión que se publica en Cloudflare Pages (S016, S017; plan 008). Sin dependencias.
+//
+// Copia a dist/ solo lo que el juego necesita en el navegador:
+//   index.html, src/, assets/ y three.js local (vendor/three/).
+// No copia specs/, docs/, factoria-aiif/, spike/, tests/, functions/ ni nada más.
+// functions/ no va en dist/: Cloudflare Pages la lee desde la raíz del proyecto al publicar.
+//
+// three.js (D65): dentro de Claude el juego sigue cargando three.js desde el import map de index.html.
+// En dist/ ese import map se reescribe para apuntar a ./vendor/three/, y se copian solo los archivos
+// de three.js que el juego usa (el módulo principal y los complementos que importa, con sus
+// dependencias). La versión sale del propio import map (three@0.160.0) y se comprueba contra el
+// package.json del paquete copiado: si no coinciden, el build falla.
+//
+// De dónde sale three.js (paquete oficial de npm `three`, sin descargar nada aquí):
+//   node scripts/build-web.js --three=<carpeta del paquete three>
+//   o la variable THREE_DIR, o por defecto node_modules/three.
+// Una forma de obtenerlo fuera del repo:  npm pack three@0.160.0  y descomprimir el .tgz
+// (la carpeta que sirve es la "package" que queda dentro).
+//
+// Uso:  npm run build:web   (o node scripts/build-web.js [--three=<ruta>] [--out=<ruta>])
+
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+export const PUBLISHED = Object.freeze(['index.html', 'src', 'assets']);
+export const VENDOR_DIR = 'vendor/three';
+
+const IMPORTMAP_RE = /(<script type="importmap">)([\s\S]*?)(<\/script>)/;
+const RELATIVE_IMPORT_RE = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+
+async function exists(p) {
+  try { await stat(p); return true; } catch { return false; }
+}
+
+/** Lee el import map de index.html y devuelve { imports, version }. */
+export function readImportMap(html) {
+  const match = html.match(IMPORTMAP_RE);
+  if (!match) throw new Error('index.html no tiene <script type="importmap">.');
+  const map = JSON.parse(match[2]);
+  const imports = map.imports ?? {};
+  const version = String(imports.three ?? '').match(/three@([\d.]+)\//)?.[1];
+  if (!version) throw new Error('El import map no fija la versión de three (three@x.y.z).');
+  return { imports, version };
+}
+
+/** Devuelve index.html con el import map apuntando a la copia local de three.js. */
+export function rewriteImportMap(html) {
+  const map = {
+    imports: {
+      three: `./${VENDOR_DIR}/build/three.module.js`,
+      'three/addons/': `./${VENDOR_DIR}/examples/jsm/`,
+    },
+  };
+  return html.replace(IMPORTMAP_RE, (_, open, __, close) => `${open}\n${JSON.stringify(map)}\n${close}`);
+}
+
+/** Complementos de three.js que el juego importa (`three/addons/...`), leídos de src/. */
+export async function addonsUsed(srcDir) {
+  const found = new Set();
+  const walk = async (dir) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.name.endsWith('.js')) {
+        const text = await readFile(full, 'utf8');
+        for (const m of text.matchAll(/['"]three\/addons\/([^'"]+)['"]/g)) found.add(m[1]);
+      }
+    }
+  };
+  await walk(srcDir);
+  return [...found].sort();
+}
+
+/** Copia del paquete three solo los archivos necesarios, siguiendo sus imports relativos. */
+async function copyThree(threeDir, outDir, addons) {
+  const queue = ['build/three.module.js', 'LICENSE', ...addons.map((a) => `examples/jsm/${a}`)];
+  const copied = new Set();
+  while (queue.length) {
+    const rel = path.posix.normalize(queue.shift());
+    if (copied.has(rel)) continue;
+    const from = path.join(threeDir, rel);
+    if (!(await exists(from))) throw new Error(`Falta ${rel} en el paquete three (${threeDir}).`);
+    const to = path.join(outDir, VENDOR_DIR, rel);
+    await mkdir(path.dirname(to), { recursive: true });
+    await cp(from, to);
+    copied.add(rel);
+    if (rel.endsWith('.js')) {
+      const text = await readFile(from, 'utf8');
+      for (const m of text.matchAll(RELATIVE_IMPORT_RE)) queue.push(path.posix.join(path.posix.dirname(rel), m[1]));
+    }
+  }
+  return [...copied].sort();
+}
+
+/**
+ * Arma la carpeta de publicación.
+ * @param {{ root: string, outDir?: string, threeDir?: string, log?: (msg: string) => void }} options
+ */
+export async function buildWeb({ root, outDir = path.join(root, 'dist'), threeDir = path.join(root, 'node_modules', 'three'), log = () => {} }) {
+  const rootAbs = path.resolve(root);
+  const outAbs = path.resolve(outDir);
+  if (outAbs === rootAbs || rootAbs.startsWith(outAbs + path.sep)) {
+    throw new Error('La carpeta de salida no puede ser el proyecto ni contenerlo.');
+  }
+  for (const name of PUBLISHED) {
+    if (!(await exists(path.join(rootAbs, name)))) throw new Error(`Falta ${name} en el proyecto.`);
+  }
+
+  const html = await readFile(path.join(rootAbs, 'index.html'), 'utf8');
+  const { version } = readImportMap(html);
+  const pkgFile = path.join(threeDir, 'package.json');
+  if (!(await exists(pkgFile))) {
+    throw new Error(`No encuentro three.js en ${threeDir}. Usa --three=<carpeta del paquete three@${version}> o THREE_DIR.`);
+  }
+  const pkg = JSON.parse(await readFile(pkgFile, 'utf8'));
+  if (pkg.name !== 'three' || pkg.version !== version) {
+    throw new Error(`El paquete en ${threeDir} es ${pkg.name}@${pkg.version}; el juego usa three@${version}.`);
+  }
+
+  await rm(outAbs, { recursive: true, force: true });
+  await mkdir(outAbs, { recursive: true });
+  await cp(path.join(rootAbs, 'src'), path.join(outAbs, 'src'), { recursive: true });
+  await cp(path.join(rootAbs, 'assets'), path.join(outAbs, 'assets'), { recursive: true });
+  const finalHtml = rewriteImportMap(html);
+  if (/cdn\.jsdelivr\.net/.test(finalHtml)) throw new Error('index.html de dist/ todavía apunta a un CDN.');
+  await writeFile(path.join(outAbs, 'index.html'), finalHtml);
+
+  const addons = await addonsUsed(path.join(rootAbs, 'src'));
+  const vendorFiles = await copyThree(threeDir, outAbs, addons);
+
+  if (!(await exists(path.join(rootAbs, 'assets', 'models', 'packed')))) {
+    log('Aviso: falta assets/models/packed/. Ejecuta antes node scripts/pack-models.js.');
+  }
+  log(`dist/ listo: ${PUBLISHED.join(', ')} y three@${version} local (${vendorFiles.length} archivos).`);
+  return { outDir: outAbs, version, vendorFiles };
+}
+
+function argValue(name) {
+  const arg = process.argv.find((a) => a.startsWith(`--${name}=`));
+  return arg ? arg.slice(name.length + 3) : undefined;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const threeDir = argValue('three') ?? process.env.THREE_DIR;
+  const outDir = argValue('out');
+  buildWeb({
+    root,
+    ...(threeDir ? { threeDir: path.resolve(threeDir) } : {}),
+    ...(outDir ? { outDir: path.resolve(outDir) } : {}),
+    log: (msg) => console.log(msg),
+  }).catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}

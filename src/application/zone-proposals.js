@@ -25,7 +25,7 @@ import { cleanItems, normalizeInput, sameBasis, sameMap } from './proposal-shape
 const RETRYABLE = new Set([AI_REASONS.BAD_ANSWER, AI_REASONS.FAILED]);
 const MAX_PASTED = 20000;
 const GUIDE_MAX_OPTIONS = 9;
-const STALL_INSTRUCTION = 'Recomienda UN puesto de nicho para empezar, según lo que la persona respondió.';
+export const STALL_INSTRUCTION = 'Recomienda UN puesto de nicho para empezar, según lo que la persona respondió.';
 
 export const isPlayedZone = (zone) => zone?.zoneKind === 'played';
 

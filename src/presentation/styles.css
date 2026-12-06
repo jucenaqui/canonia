@@ -581,3 +581,9 @@ button.more-toggle { background: transparent; }
 .ad-zoom-go, .ad-zoom-stay { min-height: 48px; border-radius: 999px; font: 700 1rem var(--font-display); }
 .ad-zoom-go { display: flex; align-items: center; justify-content: center; text-decoration: none; border: 0; background: var(--cyan-bright); color: var(--ink); }
 .ad-zoom-stay { border: 2px solid rgba(255,255,255,.7); background: transparent; color: #fff; }
+
+/* Aviso de IA del servidor (008) */
+.ai-notice .screen-body { display: flex; flex-direction: column; gap: 12px; }
+.ai-notice-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
+.ai-notice .actions { display: flex; flex-direction: column; gap: 10px; }
+.ai-notice .actions button { width: 100%; min-height: 48px; }
