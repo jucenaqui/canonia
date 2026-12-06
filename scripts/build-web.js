@@ -1,7 +1,7 @@
 // Arma la versión que se publica en Cloudflare Pages (S016, S017; plan 008). Sin dependencias.
 //
 // Copia a dist/ solo lo que el juego necesita en el navegador:
-//   index.html, src/, assets/ y three.js local (vendor/three/).
+//   index.html, src/, assets/, admin/ (panel de administración, S026) y three.js local (vendor/three/).
 // No copia specs/, docs/, factoria-aiif/, spike/, tests/, functions/ ni nada más.
 // functions/ no va en dist/: Cloudflare Pages la lee desde la raíz del proyecto al publicar.
 //
@@ -122,6 +122,7 @@ export async function buildWeb({ root, outDir = path.join(root, 'dist'), threeDi
   await mkdir(outAbs, { recursive: true });
   await cp(path.join(rootAbs, 'src'), path.join(outAbs, 'src'), { recursive: true });
   await cp(path.join(rootAbs, 'assets'), path.join(outAbs, 'assets'), { recursive: true });
+  if (await exists(path.join(rootAbs, 'admin'))) await cp(path.join(rootAbs, 'admin'), path.join(outAbs, 'admin'), { recursive: true });
   const finalHtml = rewriteImportMap(html);
   if (/cdn\.jsdelivr\.net/.test(finalHtml)) throw new Error('index.html de dist/ todavía apunta a un CDN.');
   await writeFile(path.join(outAbs, 'index.html'), finalHtml);

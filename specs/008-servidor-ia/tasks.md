@@ -37,15 +37,23 @@ Formato: `[ID] [P?] [Historia] Descripción — subagente`. `[P]` se puede hacer
 
 - [x] S016 `scripts/build-web.js`: copia a `dist/` solo `index.html`, `src/`, `assets/` y three.js local; prueba de que no copia `specs/`, `docs/`, `factoria-aiif/`, `spike/` ni `tests/` — arquitecto
 - [x] S017 three.js servido desde la propia dirección en la versión publicada (D65), sin cambiar la versión dentro de Claude — frontend
-- [x] S018 `wrangler.toml` sin secretos y guía para el dueño en `docs/servidor/publicar.md` (cuentas, clave con tope cero, ajuste de privacidad en OpenRouter, secreto en Cloudflare, regla de ráfagas) — arquitecto
+- [x] S018 `wrangler.toml` sin secretos y guía para el dueño en `docs/servidor/publicar.md` (cuentas, clave con tope de 1 dólar (D105), ajuste de privacidad en OpenRouter, secreto en Cloudflare, regla de ráfagas) — arquitecto
 - [x] S019 Revisión de seguridad: clave, rechazos, privacidad, aviso y registros — seguridad
 
 ## Fase 6: Pasos del dueño y prueba final
 
-- [ ] S020 **Dueño**: crear las cuentas, la clave y el secreto siguiendo `docs/servidor/publicar.md`
-- [ ] S021 Elegir la lista inicial de `MODELOS` probando modelos gratuitos sin registro de textos con las operaciones del juego — backend
+- [x] S020 **Dueño**: crear las cuentas, la clave y el secreto siguiendo `docs/servidor/publicar.md`
+- [x] S021 Elegir la lista inicial de `MODELOS` probando modelos gratuitos sin registro de textos con las operaciones del juego — backend
 - [ ] S022 Publicar y prueba de aceptación en teléfono: SC-001 a SC-005 — qa
 
 ## Dependencias
 
 Fase 1 antes que todas. Fases 2 y 3 pueden ir en paralelo. Fase 4 necesita la 2. Fase 5 necesita la 3 y la 4. S020 puede hacerse en cualquier momento; S021 y S022 la necesitan.
+
+## Fase 7: Ajustes de IA en el panel de administración (D108)
+
+- [x] S023 Tabla `ajustes` en `functions/schema.sql`; el servidor lee modelos y topes de D1 con los valores de `wrangler.toml` como respaldo — backend
+- [x] S024 Verificación de Cloudflare Access (firma de `Cf-Access-Jwt-Assertion` contra el equipo y la audiencia configurados) para todo `/api/admin/` — backend
+- [x] S025 `GET` y `PUT /api/admin/ajustes-ia` y `GET /api/admin/uso-hoy`, con validación (solo modelos `:free`, topes en rango) y pruebas — backend
+- [x] S026 Página `admin/index.html` "Ajustes de IA", en español, móvil primero: ordenar, añadir y quitar modelos, cambiar topes, ver usos de hoy; el build la copia a `dist/admin/` — frontend
+- [x] S027 Guía: proteger `/admin/*` y `/api/admin/*` con Cloudflare Access para el correo del dueño (`docs/servidor/publicar.md`) y revisión de seguridad — seguridad

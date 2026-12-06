@@ -9,3 +9,10 @@ CREATE TABLE IF NOT EXISTS uso_diario (
   cantidad INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (dia, tipo, clave)
 );
+
+-- Ajustes de la IA que el dueño cambia desde el panel de administración (D108). Una fila: clave 'ia',
+-- valor = JSON { modelos, topeJugador, topeRed, topeTotal }. Sin fila, se usan los valores de wrangler.toml.
+CREATE TABLE IF NOT EXISTS ajustes (
+  clave TEXT PRIMARY KEY,
+  valor TEXT NOT NULL
+);

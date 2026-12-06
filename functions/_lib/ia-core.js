@@ -10,6 +10,7 @@ import { configOf, isConfigured } from './config.js';
 import { hasValidShape, MAX_BODY_BYTES } from './shape.js';
 import { trustedData } from './trusted.js';
 import { askModel } from './openrouter.js';
+import { effectiveEnv } from './ajustes.js';
 import { bump, dayOf, digest, purgeOld, readCount } from './uso.js';
 
 const STATUS = { ok: 200, rejected: 400, forbidden: 403, tooLarge: 413, busy: 429, failed: 502, unavailable: 503, method: 405 };
@@ -72,9 +73,10 @@ export function isSameOrigin(request, extraOrigins = []) {
 }
 
 /** Atiende `POST /api/ia`. Nunca lanza: todo fallo vuelve como respuesta con `motivo`. */
-export async function handleAiRequest(request, env = {}, { fetchFn = globalThis.fetch, now = Date.now() } = {}) {
+export async function handleAiRequest(request, baseEnv = {}, { fetchFn = globalThis.fetch, now = Date.now() } = {}) {
   try {
     if (request.method !== 'POST') return fail('method', STATUS.method);
+    const env = await effectiveEnv(baseEnv, now);
     const config = configOf(env);
     if (!isSameOrigin(request, config.extraOrigins)) return fail('rejected', STATUS.forbidden);
 
@@ -125,12 +127,14 @@ export async function handleAiRequest(request, env = {}, { fetchFn = globalThis.
       const packed = packAnswer(operacion, answer.text, trusted);
       if (packed !== null) {
         await bump(db, day, 'resultado', 'ok');
+        await bump(db, day, 'op_ok', operacion);
         return json({ ok: true, texto: packed });
       }
       busy = false;
     }
     const motivo = busy ? 'busy' : 'failed';
     await bump(db, day, 'resultado', motivo);
+    await bump(db, day, 'op_fallo', operacion);
     return fail(motivo);
   } catch {
     return fail('failed');
@@ -138,8 +142,9 @@ export async function handleAiRequest(request, env = {}, { fetchFn = globalThis.
 }
 
 /** Atiende `GET /api/ia/estado`: ¿hay IA disponible hoy? Sin datos del jugador. */
-export async function handleStatusRequest(_request, env = {}, { now = Date.now() } = {}) {
+export async function handleStatusRequest(_request, baseEnv = {}, { now = Date.now() } = {}) {
   try {
+    const env = await effectiveEnv(baseEnv, now);
     if (!isConfigured(env)) return json({ disponible: false });
     const { topeTotal } = configOf(env);
     const used = await readCount(env.DB, dayOf(now), 'total');

@@ -83,13 +83,16 @@ El dueño ve cuántos usos de IA hubo y sabe que nadie puede usar su clave de Op
 - **FR-001**: El juego MUST tener un adaptador de IA nuevo, "IA del servidor", que cumple el puerto de IA existente (`src/application/ports.js`) sin cambiar el dominio ni las zonas.
 - **FR-002**: El servidor MUST aceptar solo las operaciones del juego (opciones de una puerta, revisión, porqué de una recomendación y ficha de "Otra"). Las instrucciones para la IA las arma el servidor con los datos recibidos; nunca acepta un texto libre para reenviarlo a la IA.
 - **FR-003**: La clave de OpenRouter MUST vivir solo en el servidor, como secreto de Cloudflare. Nunca llega al navegador ni al repositorio.
-- **FR-004**: El servidor MUST usar IA gratuitas de OpenRouter, con una lista ordenada de modelos de respaldo que el dueño puede cambiar sin sacar una versión nueva del juego.
+- **FR-004**: El servidor MUST usar IA de OpenRouter que no guardan ni entrenan con los textos (gratuitas si las hay; si no, de pago muy baratas, D109), con una lista ordenada de modelos de respaldo. El dueño cambia la lista y los topes desde la página "Ajustes de IA" de su panel de administración, y el cambio se aplica al momento, sin volver a publicar (D108).
 - **FR-005**: El juego MUST seguir validando cada respuesta como hoy. La IA nunca aprueba nada por el jugador.
 - **FR-006**: Si el servidor no responde, responde con error o se acabó el límite, el juego MUST pasar al modo guía sin perder decisiones aprobadas.
 - **FR-007**: El servidor MUST NOT guardar lo que escribe el jugador ni las respuestas de la IA. Solo cuenta usos y errores, sin texto.
 - **FR-008**: El servidor MUST limitar los pedidos por origen y por día, y tener un tope diario total para proteger el límite de la cuenta.
 - **FR-009**: El juego MUST mostrar el aviso de privacidad de la US3 antes del primer uso y guardar la respuesta del jugador en su navegador.
-- **FR-010**: Abrir el juego MUST NOT avisar a terceros (D65): el servidor solo recibe algo cuando el jugador usa la IA.
+- **FR-010**: Abrir el juego MUST NOT avisar a terceros (D65). Al abrir, el juego solo consulta a su propio servidor si la IA está disponible, sin enviar datos del jugador (D107); lo que escribe el jugador solo se envía cuando usa la IA.
+- **FR-012**: La página "Ajustes de IA" (`/admin/`) MUST permitir ver y cambiar la lista ordenada de modelos y los topes (por jugador, por conexión y total diario), y mostrar los usos de hoy. Es la primera parte del panel de administración (D95).
+- **FR-013**: El panel y su API (`/api/admin/`) MUST quedar protegidos con Cloudflare Access: solo entra el correo del dueño, sin contraseñas guardadas por el juego. El servidor MUST verificar la firma del acceso en cada pedido de la API de administración.
+- **FR-014**: Los ajustes MUST guardarse en la base D1. El servidor MUST rechazar modelos que no sean gratuitos y topes fuera de rango; si no hay ajustes guardados, usa los valores por defecto de `wrangler.toml`.
 - **FR-011**: El código del servidor MUST quedar en una carpeta propia del repositorio, con pruebas, y MUST NOT incluir datos personales ni rutas locales del dueño.
 
 ### Key Entities

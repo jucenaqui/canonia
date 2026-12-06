@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Ajustes de IA · Canonia</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Panel de Canonia</h1>
+    <nav aria-label="Secciones">
+      <span class="tab on" aria-current="page">Ajustes de IA</span>
+      <span class="tab off" aria-disabled="true">Anuncios <small>Próximamente</small></span>
+    </nav>
+  </header>
+  <main>
+    <p id="msg" class="msg" role="status" hidden></p>
+
+    <section class="card" aria-labelledby="h-modelos">
+      <h2 id="h-modelos">IA que responde</h2>
+      <p class="help">Se prueba de arriba abajo: si la primera falla, el juego usa la siguiente.</p>
+      <ol id="modelos" class="models"></ol>
+      <form id="add" class="row">
+        <label for="nuevo" class="sr">Identificador de la IA</label>
+        <input id="nuevo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="proveedor/nombre:free">
+        <button type="submit" class="btn">Añadir</button>
+      </form>
+      <p class="help small">Ejemplo: <code>meta-llama/llama-3.3-70b-instruct:free</code></p>
+      <p id="add-msg" class="msg warn" hidden></p>
+    </section>
+
+    <section class="card" aria-labelledby="h-topes">
+      <h2 id="h-topes">Topes de uso</h2>
+      <label class="field" for="topeJugador"><span>Usos por jugador al día</span>
+        <input id="topeJugador" type="text" inputmode="numeric"></label>
+      <label class="field" for="topeRed"><span>Usos por conexión al día</span>
+        <input id="topeRed" type="text" inputmode="numeric"></label>
+      <label class="field" for="topeTotal"><span>Usos totales al día</span>
+        <input id="topeTotal" type="text" inputmode="numeric"></label>
+      <p class="help small">Una conexión es una misma red o wifi; sirve para frenar abusos aunque cambien de jugador.</p>
+      <p id="defaults" class="note" hidden></p>
+      <ul id="errores" class="errors" hidden></ul>
+      <button id="guardar" type="button" class="btn primary" disabled>Guardar</button>
+    </section>
+
+    <section class="card" aria-labelledby="h-uso">
+      <h2 id="h-uso">Usos de hoy</h2>
+      <p id="uso-fecha" class="help small"></p>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Usos de hoy frente al tope"><i id="uso-barra"></i></div>
+      <p id="uso-texto" class="big"></p>
+      <ul id="uso-ops" class="ops"></ul>
+    </section>
+  </main>
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

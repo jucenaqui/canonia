@@ -30,6 +30,7 @@ async function fixture({ threeVersion = '0.160.0' } = {}) {
   await put(path.join(root, 'src', 'presentation', 'world3d', 'three.js'),
     "export * as THREE from 'three';\nexport { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\n");
   await put(path.join(root, 'assets', 'models', 'packed', 'pix.js'), '// modelo');
+  await put(path.join(root, 'admin', 'index.html'), '<html></html>');
   for (const hidden of ['specs/008/plan.md', 'docs/servidor/publicar.md', 'factoria-aiif/x.md', 'spike/a.js',
     'tests/a.test.js', 'functions/api/ia.js', 'ESTADO.md', 'package.json', '.env']) {
     await put(path.join(root, hidden), 'no se publica');
@@ -49,7 +50,7 @@ test('copia solo index.html, src/, assets/ y three.js local', async () => {
   const f = await fixture();
   try {
     await buildWeb({ root: f.root, threeDir: f.three });
-    for (const kept of ['index.html', 'src/main.js', 'assets/models/packed/pix.js',
+    for (const kept of ['index.html', 'src/main.js', 'assets/models/packed/pix.js', 'admin/index.html',
       'vendor/three/build/three.module.js', 'vendor/three/examples/jsm/loaders/GLTFLoader.js',
       'vendor/three/examples/jsm/utils/BufferGeometryUtils.js', 'vendor/three/LICENSE']) {
       assert.ok(await exists(path.join(f.out, kept)), `debe copiar ${kept}`);

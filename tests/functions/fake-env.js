@@ -11,6 +11,7 @@ export const PLAYER = 'jugador-de-prueba-01';
 /** D1 falsa con las tres sentencias de functions/_lib/uso.js. `rows` queda a la vista para revisarla. */
 export function fakeDb() {
   const rows = new Map();
+  const settings = new Map();
   const keyOf = (a) => a.slice(0, 3).join('|');
   return {
     rows,
@@ -18,9 +19,12 @@ export function fakeDb() {
       return {
         bind(...args) {
           return {
-            async first() { return sql.startsWith('SELECT') ? (rows.has(keyOf(args)) ? { cantidad: rows.get(keyOf(args)) } : null) : null; },
+            async first() {
+              if (sql.includes('FROM ajustes')) return settings.has(args[0]) ? { valor: settings.get(args[0]) } : null;
+              return sql.startsWith('SELECT') ? (rows.has(keyOf(args)) ? { cantidad: rows.get(keyOf(args)) } : null) : null; },
             async run() {
-              if (sql.startsWith('INSERT')) rows.set(keyOf(args), (rows.get(keyOf(args)) ?? 0) + 1);
+              if (sql.includes('INTO ajustes')) settings.set(args[0], args[1]);
+              else if (sql.startsWith('INSERT')) rows.set(keyOf(args), (rows.get(keyOf(args)) ?? 0) + 1);
               else if (sql.startsWith('DELETE')) for (const k of [...rows.keys()]) if (k.split('|')[0] < args[0]) rows.delete(k);
               return { success: true };
             },

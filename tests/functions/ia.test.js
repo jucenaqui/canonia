@@ -82,7 +82,7 @@ test('si ningún modelo sirve responde failed; si todos dicen límite, busy', as
 });
 
 test('sin clave, sin modelos o sin base de contadores responde unavailable', async () => {
-  for (const env of [makeEnv({ OPENROUTER_API_KEY: '' }), makeEnv({ MODELOS: '' }), makeEnv({ DB: undefined }), makeEnv({ SAL: '' }), makeEnv({ MODELOS: 'proveedor/de-pago' })]) {
+  for (const env of [makeEnv({ OPENROUTER_API_KEY: '' }), makeEnv({ MODELOS: '' }), makeEnv({ DB: undefined }), makeEnv({ SAL: '' }), makeEnv({ MODELOS: ' , ' })]) {
     const { data, or } = await run(validBody(), env, [GOOD_TEXT]);
     assert.deepEqual(data, { ok: false, motivo: 'unavailable' });
     assert.equal(or.calls.length, 0);
@@ -132,7 +132,7 @@ test('FR-007: los contadores no guardan texto del jugador, de la IA ni la direcc
     assert.equal(stored.includes(forbidden), false, forbidden);
   }
   const types = new Set([...env.DB.rows.keys()].map((k) => k.split('|')[1]));
-  assert.deepEqual([...types].sort(), ['jugador', 'operacion', 'red', 'resultado', 'total']);
+  assert.deepEqual([...types].sort(), ['jugador', 'op_ok', 'operacion', 'red', 'resultado', 'total']);
 });
 
 function NICHE_TEXT() { return JSON.parse(GOOD_TEXT)[0].text; }
@@ -165,13 +165,13 @@ Y más texto libre al final.`;
   assert.equal(packAnswer('explainRecommendation', '{"reason": "Porque sí encaja."}', {}), JSON.stringify({ reason: 'Porque sí encaja.' }));
 });
 
-test('S019: el tope por red agrupa IPv6 por su bloque /64 y los modelos de pago se ignoran', async () => {
+test('S019: el tope por red agrupa IPv6 por su bloque /64 y acepta modelos de pago (D109)', async () => {
   assert.equal(networkOf('203.0.113.7'), '203.0.113.7');
   assert.equal(networkOf('2001:db8:aa:bb::1'), networkOf('2001:0db8:00aa:00bb:ffff:1:2:3'));
   assert.notEqual(networkOf('2001:db8:aa:bb::1'), networkOf('2001:db8:aa:bc::1'));
   assert.equal(networkOf(null), 'sin-red');
   const { modelsOf } = await import('../../functions/_lib/config.js');
-  assert.deepEqual(modelsOf({ MODELOS: 'a/b:free, c/d, e/f:free' }), ['a/b:free', 'e/f:free']);
+  assert.deepEqual(modelsOf({ MODELOS: 'a/b:free, c/d, e/f:free, c/d' }), ['a/b:free', 'c/d', 'e/f:free']);
   // Cambiar el número de jugador desde otra IPv6 del mismo bloque no salta el tope por red.
   const env = makeEnv({ TOPE_RED: '1' });
   const or = fakeOpenRouter([GOOD_TEXT]);

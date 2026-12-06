@@ -5,7 +5,8 @@
 # como secretos en Cloudflare, nunca en este archivo ni en el repositorio.
 #
 # Ojo: con este archivo, Cloudflare toma de aquí las variables y la base de datos, y en su panel se
-# ven pero no se pueden editar. Para cambiar MODELOS o un tope: se cambia aquí y se vuelve a publicar.
+# ven pero no se pueden editar. Estos valores son solo los de respaldo: el dueño cambia MODELOS y los
+# topes al momento desde la página "Ajustes de IA" del panel de administración (D108).
 # La carpeta functions/ (el servidor) se lee de la raíz del proyecto; dist/ solo lleva el juego.
 
 name = "canonia"
@@ -13,9 +14,9 @@ pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-01"
 
 [vars]
-# Modelos gratuitos (terminan en ":free"), separados por comas, en orden de preferencia.
+# Modelos baratos que no guardan ni entrenan con los textos (D102, D109), separados por comas, en orden de preferencia.
 # Vacío = la IA del servidor queda apagada y el juego usa el modo guía. La lista inicial sale de S021.
-MODELOS = ""
+MODELOS = "google/gemma-4-26b-a4b-it,mistralai/mistral-small-3.2-24b-instruct,qwen/qwen3.7-flash,openai/gpt-oss-120b"
 # Usos de la IA por jugador al día.
 TOPE_JUGADOR = "60"
 # Usos por conexión (dirección de red) al día.
@@ -32,4 +33,10 @@ ORIGENES = ""
 [[d1_databases]]
 binding = "DB"
 database_name = "canonia-uso"
-database_id = "PEGA-AQUI-EL-ID-DE-LA-BASE-D1"
+database_id = "8dfb9cfa-fbad-4821-84ae-ae1970e2595a"
+
+# Protección del panel de administración con Cloudflare Access (S024). Sin valores aquí: se rellenan al
+# publicar (nombre del equipo de Zero Trust y "Application Audience (AUD) Tag" de la aplicación).
+# Mientras estén vacíos, /api/admin/ responde siempre 403.
+# ACCESS_EQUIPO = ""
+# ACCESS_AUD = ""

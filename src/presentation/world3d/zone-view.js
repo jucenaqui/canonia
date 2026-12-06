@@ -809,7 +809,23 @@ export function startZoneView({
     if (!next) return;
     try { session.setResume({ worldId, ...next }); session.saveNow?.(); } catch { /* sin guardado: se reaparece en la sala */ }
   }
+  /**
+   * 008: aviso de IA antes del primer uso. Si al entrar hay otra pantalla o PIX está presentando, queda
+   * pendiente y sale en cuanto el mundo quede libre.
+   */
+  let aiNoticePending = false;
+  function askAiNotice() {
+    if (!aiChoice?.available || aiChoice.noticeAnswered()) { aiNoticePending = false; return false; }
+    if (!worldFree()) { aiNoticePending = true; return false; }
+    aiNoticePending = false;
+    pauseActive = true; // el mundo queda quieto mientras se lee; "Usar la IA" o "Prefiero el modo guía" lo sueltan
+    world.pause();
+    openAiNotice(() => { pauseActive = false; world.setScreenOpen(false); world.resume(); });
+    return true;
+  }
+
   const watcher = setInterval(() => {
+    if (aiNoticePending && worldFree()) askAiNotice();
     if (world.paused) return;
     const { x, z } = world.body;
     const area = areaOf(layout, x, z);
@@ -828,13 +844,7 @@ export function startZoneView({
     minigames,
     zoneGames,
     /** Aviso de IA del servidor si aún no se respondió (008). Devuelve true si lo mostró. */
-    askAiNoticeIfNeeded() {
-      if (!aiChoice?.available || aiChoice.noticeAnswered() || !worldFree()) return false;
-      pauseActive = true; // el mundo queda quieto mientras se lee; "Usar la IA" o "Prefiero el modo guía" lo sueltan
-      world.pause();
-      openAiNotice(() => { pauseActive = false; world.setScreenOpen(false); world.resume(); });
-      return true;
-    },
+    askAiNoticeIfNeeded() { return askAiNotice(); },
     start() { world.start(); return world.loadModels().finally(preloadUpcoming); },
     voice,
     destroy() {

@@ -203,7 +203,7 @@ export const es = Object.freeze({
     title: 'Antes de usar la IA',
     lead: 'Para escribirte opciones, PIX le pide ayuda a una IA. Esto es lo que pasa con tus datos:',
     what: 'Qué se envía: lo que decides y escribes en las zonas.',
-    who: 'A quién: al servidor de Canonia y a OpenRouter, que lo pasa a una IA gratuita que no guarda ni entrena con tu texto.',
+    who: 'A quién: al servidor de Canonia y a OpenRouter, que lo pasa a una IA que no guarda ni entrena con tu texto.',
     kept: 'Qué guarda el juego: nada de eso. Solo se queda tu partida en este navegador.',
     accept: 'Usar la IA',
     decline: 'Prefiero el modo guía',

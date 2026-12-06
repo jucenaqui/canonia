@@ -14,11 +14,11 @@ function number(value, fallback) {
 }
 
 /**
- * Lista de modelos de `env.MODELOS` (separados por comas), sin vacíos ni repetidos. Solo se aceptan los
- * gratuitos (terminan en ":free", FR-004): uno de pago escrito por error se ignora y no gasta créditos.
+ * Lista de modelos de `env.MODELOS` (separados por comas), sin vacíos ni repetidos. Desde D109 se aceptan
+ * modelos de pago baratos; el gasto lo limitan el tope mensual de la clave y los topes de uso.
  */
 export function modelsOf(env) {
-  return [...new Set(String(env?.MODELOS ?? '').split(',').map((m) => m.trim()).filter((m) => m.endsWith(':free')))];
+  return [...new Set(String(env?.MODELOS ?? '').split(',').map((m) => m.trim()).filter(Boolean))];
 }
 
 export function configOf(env = {}) {

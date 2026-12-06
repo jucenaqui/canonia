@@ -24,7 +24,13 @@ export async function askModel({ env, fetchFn, model, prompt, timeoutMs }) {
       }),
       signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined,
     });
-    if (!response.ok) return { ok: false, busy: response.status === 429 };
+    if (!response.ok) {
+      // Diagnóstico sin texto del jugador: solo modelo, estado y el mensaje de error de OpenRouter.
+      let detail = '';
+      try { detail = String((await response.json())?.error?.message ?? '').slice(0, 200); } catch { /* sin cuerpo */ }
+      console.log(JSON.stringify({ evento: 'openrouter_error', modelo: model, estado: response.status, detalle: detail }));
+      return { ok: false, busy: response.status === 429 };
+    }
     const data = await response.json();
     const text = data?.choices?.[0]?.message?.content;
     return typeof text === 'string' && text.trim() ? { ok: true, text } : { ok: false, busy: false };

@@ -24,7 +24,7 @@ El juego y el servidor se publican juntos en **Cloudflare Pages**, en la misma d
 
 **Performance Goals**: respuesta de la IA en menos de 15 segundos en condiciones normales (SC-005); tiempo máximo de espera de 30 segundos.
 
-**Constraints**: la clave de OpenRouter solo como secreto de Cloudflare (FR-003); solo modelos gratuitos (`:free`) y solo proveedores que no guardan ni entrenan (D102); la clave con un tope de gasto en cero en OpenRouter, para que nunca cobre; abrir el juego no avisa a terceros (D65).
+**Constraints**: la clave de OpenRouter solo como secreto de Cloudflare (FR-003); solo modelos gratuitos (`:free`) y solo proveedores que no guardan ni entrenan (D102); la clave con un tope de gasto de 1 dólar en OpenRouter (D105); abrir el juego no avisa a terceros (D65).
 
 **Scale/Scope**: un adaptador nuevo, una función de servidor, una pantalla de aviso, un paso que prepara los archivos para publicar.
 
@@ -75,14 +75,14 @@ Reglas: solo `POST` y con el origen del propio juego; cuerpo de 32 KB como máxi
 
 ## Protección del gasto y del límite diario
 
-- **Clave sin gasto:** la clave de OpenRouter se crea con tope de crédito en cero y solo se usan modelos `:free`. Aunque alguien abusara, no hay cobro. Lo único que se puede agotar es el límite diario de usos gratuitos (1.000 al día tras la compra de D101).
+- **Clave sin gasto:** la clave de OpenRouter se crea con tope de crédito de 1 dólar (D105) y solo se usan modelos `:free`. Aunque alguien abusara, no hay cobro. Lo único que se puede agotar es el límite diario de usos gratuitos (1.000 al día tras la compra de D101).
 - **Por jugador:** el número al azar del navegador y la dirección de la conexión (guardada solo como resumen irreversible) tienen un tope diario de usos, por ejemplo 60. Se cuenta en D1.
 - **Total:** al llegar al 95 % del límite diario de la cuenta, `estado` responde "no disponible" y los jugadores pasan al modo guía con aviso de PIX.
 - **Ráfagas:** una regla de límite de pedidos por minuto en el panel de Cloudflare (incluida en el plan gratuito).
 
 ## Lista de modelos
 
-Variable de Cloudflare `MODELOS`, con modelos gratuitos separados por comas en orden de preferencia. El dueño la cambia desde el panel de Cloudflare sin tocar el código del juego (FR-004). La lista inicial se elige al construir, probando qué modelos gratuitos sin registro de textos devuelven respuestas que pasan la validación del juego.
+Variable de Cloudflare `MODELOS`, con modelos gratuitos separados por comas en orden de preferencia. Se cambia desde la página "Ajustes de IA" del panel de administración y se guarda en D1 (D108); `wrangler.toml` solo da los valores por defecto. La lista inicial se elige al construir, probando qué modelos gratuitos sin registro de textos devuelven respuestas que pasan la validación del juego.
 
 ## Reparto entre subagentes
 
@@ -101,7 +101,7 @@ Variable de Cloudflare `MODELOS`, con modelos gratuitos separados por comas en o
 3. Pantalla de aviso y elección del modo.
 4. `build-web.js` y prueba local con la herramienta de Cloudflare.
 5. Revisión de seguridad.
-6. **Pasos del dueño** (no los puede hacer Claude): crear las cuentas de Cloudflare y OpenRouter, crear la clave con tope cero, apagar en OpenRouter el uso de proveedores que guardan textos y pegar la clave como secreto en Cloudflare. Se le darán las instrucciones paso a paso.
+6. **Pasos del dueño** (no los puede hacer Claude): crear las cuentas de Cloudflare y OpenRouter, crear la clave con tope de 1 dólar, apagar en OpenRouter el uso de proveedores que guardan textos y pegar la clave como secreto en Cloudflare. Se le darán las instrucciones paso a paso.
 7. Publicar en la dirección de Cloudflare y prueba de aceptación en teléfono (SC-001 a SC-005).
 
 ## Riesgos
