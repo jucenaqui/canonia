@@ -306,12 +306,23 @@ const NEW_KEYS = [
   'world.proposalsFailed', 'world.bossAnnounce',
 ];
 
+const AUDIENCE_LATER = ['taken', 'takenPrimary', 'takenSecondary', 'full', 'released', 'swapped', 'ownLimit', 'ownCreated', 'waitingSlow', 'chosen'].map((k) => `audience.${k}`);
+
+test('las frases de la cápsula y el cierre de la audiencia tienen clave y audio grabado', async () => {
+  const { existsSync } = await import('node:fs');
+  for (const key of AUDIENCE_LATER) {
+    assert.ok(PIX_LINES[key], `falta ${key}`);
+    assert.ok(existsSync(new URL(`../../assets/audio/pix/${key}.mp3`, import.meta.url)), `falta el audio de ${key}`);
+  }
+});
+
 test('están las 29 frases nuevas de PIX con sus claves exactas, y la ya grabada se reutiliza', () => {
   assert.equal(NEW_KEYS.length, 29);
   for (const key of NEW_KEYS) assert.ok(PIX_LINES[key], `falta ${key}`);
   // Las 23 de la escalada (niche.climb.* y niche.stall.*, T060) las comprueba su propia prueba en pix-voice.test.js.
   const played = Object.keys(PIX_LINES).filter((k) => /^(niche|audience|timeAvailable|goal90Days)\./.test(k) || /^world\.(proposalsFailed|bossAnnounce)$/.test(k))
-    .filter((k) => !/^niche\./.test(k)); // las de la zona 2 son de la escalada y las comprueba pix-voice.test.js
+    .filter((k) => !/^niche\./.test(k) && !AUDIENCE_LATER.includes(k)) // grabadas después (2026-12-07): avisos de la cápsula y cierre
+    // las de la zona 2 son de la escalada y las comprueba pix-voice.test.js
   assert.deepEqual([...played].sort(), [...NEW_KEYS].sort(), 'hay claves de más');
   assert.ok(PIX_LINES['incomeSource.recommended'], 'incomeSource.recommended ya existía y se reutiliza');
 });

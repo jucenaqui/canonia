@@ -54,7 +54,7 @@ export const AUDIENCE_ZONE = Object.freeze({
       unevaluated: 'Sin evaluar',
     }),
     waiting: 'Invitando personas a la plaza…',
-    waitingSlow: 'PIX sigue buscando personas para tu nicho. Tarda un poco más de lo normal; puedes seguir explorando.',
+    waitingSlow: 'Sigo buscando personas para tu nicho. Tarda un poco más de lo normal; puedes seguir explorando.',
     capsuleButtons: Object.freeze({ remove: 'Sacar', makePrimary: 'Hacer principal' }),
     mismatchWarning: 'Esta persona no encaja del todo con tu nicho. Puedes aprobarla igual.',
     /** Ficha corta al hablar con una persona (screens/persona.js). */
@@ -95,7 +95,7 @@ export const AUDIENCE_ZONE = Object.freeze({
         invalid: 'Ese valor no me sirve. Elige una de las opciones.',
       }),
     }),
-    /** Frases cortas del juego que no se graban (texto de PIX en pantalla). */
+    /** Frases cortas de PIX en la cápsula. Su voz grabada está en pix-lines.js con la clave audience.<nombre> (2026-12-07). */
     messages: Object.freeze({
       taken: 'Lista en la cápsula.',
       takenPrimary: 'Ahora es la persona principal de tu cápsula.',

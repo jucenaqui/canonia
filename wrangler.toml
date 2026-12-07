@@ -30,13 +30,12 @@ ESPERA_MODELO_MS = "12000"
 # Direcciones extra desde las que se acepta el juego (por ejemplo un dominio propio), separadas por comas.
 ORIGENES = ""
 
+# Protección del panel de administración con Cloudflare Access (S024). Se rellenan al publicar (nombre del equipo de Zero Trust y "Application Audience (AUD) Tag" de la aplicación).
+# Mientras estén vacíos, /api/admin/ responde siempre 403.
+ACCESS_EQUIPO = "green-sea-f255"
+ACCESS_AUD = "f84c21872ae9103955db3aa3f079b9996167727c558ce01ce7199f1146b5dc31"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "canonia-uso"
 database_id = "8dfb9cfa-fbad-4821-84ae-ae1970e2595a"
-
-# Protección del panel de administración con Cloudflare Access (S024). Sin valores aquí: se rellenan al
-# publicar (nombre del equipo de Zero Trust y "Application Audience (AUD) Tag" de la aplicación).
-# Mientras estén vacíos, /api/admin/ responde siempre 403.
-# ACCESS_EQUIPO = ""
-# ACCESS_AUD = ""

@@ -232,7 +232,7 @@ Si el panel no te deja poner la ruta en la dirección `pages.dev`, no protejas t
 
 1. Abre `https://canonia.pages.dev/admin/` (con la barra final).
 2. Cloudflare te pide tu correo. Escríbelo y pulsa enviar. Te llega un código: pégalo.
-3. Se abre **Ajustes de IA**: puedes ordenar, añadir y quitar modelos (solo los que terminan en `:free`), cambiar los topes y ver los usos de hoy. Al pulsar **Guardar** te pide confirmar y el cambio se aplica enseguida.
+3. Se abre **Ajustes de IA**: puedes ordenar, añadir y quitar modelos (los de pago muestran un aviso de costo), cambiar los topes y ver los usos de hoy. Al pulsar **Guardar** te pide confirmar y el cambio se aplica enseguida.
 4. Prueba de control: abre la misma dirección en una ventana privada y escribe otro correo. No debe llegar ningún código y no debe dejarte entrar.
 
 ---

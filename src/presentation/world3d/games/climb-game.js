@@ -108,7 +108,23 @@ export function createClimbGame(ctx) {
 
   let destroyed = false;
   const said = new Set();
-  const sayOnce = (key) => { if (said.has(key)) return Promise.resolve(false); said.add(key); return Promise.resolve(ctx.say(key)).catch(() => false); };
+  // Las pistas de la escalada van en fila: cada una espera a que termine la anterior. Con la IA del servidor
+  // las opciones tardan unos segundos y, si se cortaban entre sí, PIX empezaba tres frases y no acababa ninguna.
+  // "when" se revisa justo antes de hablar: si ya no aplica (por ejemplo, las opciones ya llegaron), se omite.
+  // "interrupt": al pisar otra plataforma o bajar, PIX corta lo que dice, olvida las pistas en fila y habla de ese piso.
+  let speechChain = Promise.resolve();
+  let speechGen = 0;
+  const sayOnce = (key, { when, interrupt = false } = {}) => {
+    if (said.has(key)) return Promise.resolve(false);
+    said.add(key);
+    if (interrupt) { speechGen += 1; speechChain = Promise.resolve(); }
+    const gen = speechGen;
+    const turn = speechChain.then(() => (destroyed || gen !== speechGen || (when && !when()) ? false : Promise.resolve(ctx.say(key)).catch(() => false)));
+    speechChain = turn.catch(() => false);
+    return turn;
+  };
+  /** Pistas del piso de abajo: solo si el jugador sigue en él cuando le toca hablar a PIX. */
+  const onBase = () => !approvedMode && logic.current?.floor === FLOOR.BASE;
 
   const logic = createClimbLogic({
     onOpenCard: (choice) => ctx.requestApproval(choice, { onRetry: () => retryFromSummit() }),
@@ -531,7 +547,7 @@ export function createClimbGame(ctx) {
     shown = null; idle = 0; jumped = false;
     updateStatus(); refreshVisibility();
     if (approvedMode) { guideToPortal(); updateBar(); sayOnce('niche.climb.approved'); return true; }
-    Promise.resolve(sayOnce('niche.climb.base')).then((spoke) => { if (spoke) return sayOnce('niche.climb.edges'); return false; });
+    Promise.resolve(sayOnce('niche.climb.base', { interrupt: true })).then((spoke) => { if (spoke) return sayOnce('niche.climb.edges', { when: onBase }); return false; });
     ensureOptions(); updateBar();
     return true;
   }
@@ -691,7 +707,7 @@ export function createClimbGame(ctx) {
     const mine = ++token;
     pendingSig = sig;
     setBusy(true);
-    const timer = setTimeout(() => sayOnce('niche.climb.waiting'), 1200);
+    const timer = setTimeout(() => sayOnce('niche.climb.waiting', { when: () => busy && onBase() }), 1200);
     let result;
     const early = fresh ? null : prefetch.take(sig); // lo pedido de antemano, si lo hay
     try {
@@ -737,7 +753,7 @@ export function createClimbGame(ctx) {
     syncVisuals();
     updateBar(notice);
     if (deck.level === 'sub') prefetchMicros();
-    if (list.length) sayOnce('niche.climb.options'); // la pista de "otras opciones" se dice una vez por zona, tras ver las primeras
+    if (list.length) sayOnce('niche.climb.options', { when: onBase }); // la pista de "otras opciones" se dice una vez por zona, tras ver las primeras
   }
 
   async function reviewAt(deck, sig, index, notice) {
@@ -876,9 +892,9 @@ export function createClimbGame(ctx) {
   function arrived(result) {
     const floor = result.level.floor;
     idle = 0;
-    if (floor === FLOOR.SUB) sayOnce('niche.climb.sub');
-    else if (floor === FLOOR.MICRO) sayOnce('niche.climb.micro');
-    else if (floor === FLOOR.SUMMIT) sayOnce('niche.climb.summit');
+    if (floor === FLOOR.SUB) sayOnce('niche.climb.sub', { interrupt: true });
+    else if (floor === FLOOR.MICRO) sayOnce('niche.climb.micro', { interrupt: true });
+    else if (floor === FLOOR.SUMMIT) sayOnce('niche.climb.summit', { interrupt: true });
     afterMove();
   }
 
@@ -918,7 +934,7 @@ export function createClimbGame(ctx) {
         if (fall) {
           const target = visuals.get(fall.level) ?? visuals.get(baseLevel);
           if (target) placeOn(target);
-          if (fall.kind === 'below') sayOnce('niche.climb.down');
+          if (fall.kind === 'below') sayOnce('niche.climb.down', { interrupt: true });
           afterMove();
         }
       }
@@ -944,7 +960,7 @@ export function createClimbGame(ctx) {
         if (result.type === 'down' && result.level) {
           const vis = visuals.get(result.level);
           if (vis) placeOn(vis);
-          sayOnce('niche.climb.down');
+          sayOnce('niche.climb.down', { interrupt: true });
           afterMove();
         }
       }

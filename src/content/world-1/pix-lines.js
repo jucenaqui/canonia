@@ -119,6 +119,16 @@ export const PIX_LINES = Object.freeze({
   'audience.noPrimary': 'Para aprobar necesito al menos una persona principal en la cápsula.',
   'audience.mismatch': 'Esta persona no brilla con tu nicho. Puedes llevarla igual, pero quizá no encuentre en tu contenido lo que busca. Tú decides.',
   'audience.focus.other': 'Esta terminal es para otra persona. Descríbela con tus palabras y aparecerá en la plaza como una más.',
+  'audience.taken': 'Lista en la cápsula.',
+  'audience.takenPrimary': 'Ahora es la persona principal de tu cápsula.',
+  'audience.takenSecondary': 'Va como persona secundaria.',
+  'audience.full': 'La cápsula ya tiene dos personas. Saca a una para traer a otra.',
+  'audience.released': 'Volvió a la plaza.',
+  'audience.swapped': 'Ahora es la principal.',
+  'audience.ownLimit': 'Ya creaste todas las personas propias que caben en la plaza.',
+  'audience.ownCreated': 'Ya está en la plaza, como una más. Sin evaluar: eso solo lo hace la IA.',
+  'audience.waitingSlow': 'Sigo buscando personas para tu nicho. Tarda un poco más de lo normal; puedes seguir explorando.',
+  'audience.chosen': '¡Listo! Ya elegiste a tu audiencia. Sigue el haz de luz hacia la siguiente zona.',
 
   // --- Zona 4 · Tiempo disponible (007, contenido.md sección 8) ---
   'timeAvailable.intro': 'Esta es la zona del tiempo. Aquí vale más poco y constante que mucho y abandonar. Si no sabes cuántas horas tienes, la balanza te ayuda a estimarlo. Si ya lo sabes, sube directo a la torre.',

@@ -144,7 +144,7 @@ export function createAudienceGame(ctx) {
     if (slow && text.waitingSlow) toast.textContent = text.waitingSlow;
     whenQuiet(() => {
       if (!inFlight) return;
-      if (slow) pixText(text.waitingSlow); else say('audience.waiting');
+      if (slow) say('audience.waitingSlow'); else say('audience.waiting');
     });
   }
 
@@ -164,7 +164,7 @@ export function createAudienceGame(ctx) {
       slow = true;
       if (quietAsk) return; // sigue en silencio hasta que el jugador entre
       if (text.waitingSlow) toast.textContent = text.waitingSlow;
-      whenQuiet(() => { if (inFlight) pixText(text.waitingSlow); });
+      whenQuiet(() => { if (inFlight) say('audience.waitingSlow'); });
     }, SLOW_AFTER_MS);
     timers.add(slowTimer);
     let result;
@@ -207,13 +207,13 @@ export function createAudienceGame(ctx) {
     const result = logic.capsuleAdd(id);
     if (!result.ok) {
       const message = result.reason === 'full' ? messages.full : '';
-      pixText(message);
+      if (message) say('audience.full');
       return { ok: false, message };
     }
     restored = true;
     sync();
     if (result.warn) say('audience.mismatch');
-    else pixText(result.role === 'primary' ? messages.takenPrimary : messages.takenSecondary);
+    else say(result.role === 'primary' ? 'audience.takenPrimary' : 'audience.takenSecondary');
     return { ok: true };
   }
 
@@ -239,8 +239,8 @@ export function createAudienceGame(ctx) {
         const { primaryId, secondaryId } = logic.capsule;
         return { primary: primaryId ? logic.sheet(primaryId) : null, secondary: secondaryId ? logic.sheet(secondaryId) : null };
       },
-      onRemove(id) { if (logic.capsuleRemove(id).ok) { restored = true; sync(); pixText(messages.released); } },
-      onMakePrimary(id) { if (logic.capsuleMakePrimary(id).ok) { restored = true; pixText(messages.swapped); } },
+      onRemove(id) { if (logic.capsuleRemove(id).ok) { restored = true; sync(); say('audience.released'); } },
+      onMakePrimary(id) { if (logic.capsuleMakePrimary(id).ok) { restored = true; say('audience.swapped'); } },
       onApprove() {
         const result = logic.choice();
         if (!result.ok) { say('audience.noPrimary'); return; }
@@ -252,7 +252,7 @@ export function createAudienceGame(ctx) {
   }
 
   function openOwn() {
-    if (!logic.canAddOwn) { pixText(messages.ownLimit); return; }
+    if (!logic.canAddOwn) { say('audience.ownLimit'); return; }
     openPanel((close) => openOwnPersonaScreen({
       container, text, cancelLabel,
       onSubmit(fields) {
@@ -260,7 +260,7 @@ export function createAudienceGame(ctx) {
         if (!result.ok) return { ok: false, field: result.field, message: text.ownForm.errors[result.reason] ?? text.ownForm.errors.invalid };
         sync();
         runtime.markRecommended(zoneId, null);
-        pixText(messages.ownCreated);
+        say('audience.ownCreated');
         return { ok: true };
       },
       onClose: close,
