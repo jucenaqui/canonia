@@ -322,6 +322,7 @@ test('están las 29 frases nuevas de PIX con sus claves exactas, y la ya grabada
   // Las 23 de la escalada (niche.climb.* y niche.stall.*, T060) las comprueba su propia prueba en pix-voice.test.js.
   const played = Object.keys(PIX_LINES).filter((k) => /^(niche|audience|timeAvailable|goal90Days)\./.test(k) || /^world\.(proposalsFailed|bossAnnounce)$/.test(k))
     .filter((k) => !/^niche\./.test(k) && !AUDIENCE_LATER.includes(k)) // grabadas después (2026-12-07): avisos de la cápsula y cierre
+    .filter((k) => !/^goal90Days\.(msg|practice|trap)\./.test(k)) // práctica de la zona 5 (D113), grabadas el 2026-12-11; las comprueba goal-logic.test.js
     // las de la zona 2 son de la escalada y las comprueba pix-voice.test.js
   assert.deepEqual([...played].sort(), [...NEW_KEYS].sort(), 'hay claves de más');
   assert.ok(PIX_LINES['incomeSource.recommended'], 'incomeSource.recommended ya existía y se reutiliza');

@@ -4,3 +4,4 @@
 export * as THREE from 'three';
 export { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+export { OrbitControls } from 'three/addons/controls/OrbitControls.js'; // cámara libre del modo editor (world-editor.js)

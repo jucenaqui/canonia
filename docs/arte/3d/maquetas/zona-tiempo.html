@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maqueta · Zona del tiempo</title>
+<meta name="claude:search" content="Maqueta de una zona de un juego 3D donde se elige cuántas horas a la semana dedicar. Se ve la zona en 3D con una torre de pisos, una balanza y una terminal, y se juega un minijuego de colocar tareas en los días de la semana con imprevistos. Incluye la imagen de diseño y cómo se ve hoy.">
+<style>/* VOICE juego, claro y amable · IDEA una semana como tablero · PICTURE la zona 3D · COLOUR blanco, cian, violeta, oro · LAYOUT pestañas */</style>
+<style>
+  :root { --cian:#19c6e6; --violeta:#7b5cff; --oro:#d9b25a; --tinta:#1d1b3a; --suave:#5b5a78; --fondo:#f3f2fb; --panel:#ffffff; --borde:#e1def2; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Space Grotesk","Segoe UI",system-ui,sans-serif; color:var(--tinta); background:var(--fondo); }
+  header { padding:18px 20px 8px; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:24px; }
+  header p { margin:0; color:var(--suave); font-size:15px; line-height:1.45; }
+  nav { display:flex; gap:8px; flex-wrap:wrap; max-width:1100px; margin:12px auto 0; padding:0 20px; }
+  nav button { border:1px solid var(--borde); background:var(--panel); color:var(--tinta); border-radius:999px; padding:9px 16px; font:inherit; font-size:14px; cursor:pointer; }
+  nav button[aria-selected="true"] { background:linear-gradient(90deg,var(--cian),var(--violeta)); color:#fff; border-color:transparent; }
+  main { max-width:1100px; margin:14px auto 40px; padding:0 20px; }
+  section[hidden] { display:none; }
+  .cuadro { background:var(--panel); border:1px solid var(--borde); border-radius:16px; padding:16px; }
+  #vista { position:relative; height:min(68vh,560px); border-radius:16px; overflow:hidden; background:linear-gradient(#cfe9f7,#eef3fb); }
+  #vista canvas { display:block; width:100%; height:100%; touch-action:none; }
+  .botones3d { position:absolute; left:12px; top:12px; display:flex; gap:6px; flex-wrap:wrap; }
+  .botones3d button { border:0; border-radius:999px; padding:8px 12px; font:inherit; font-size:13px; background:rgba(255,255,255,.92); box-shadow:0 2px 8px rgba(0,0,0,.12); cursor:pointer; }
+  .leyenda { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px; margin-top:12px; }
+  .leyenda div { background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:10px 12px; font-size:14px; line-height:1.4; }
+  .leyenda b { display:block; margin-bottom:2px; }
+  .comparar { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+  .comparar figure { margin:0; background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:10px; }
+  .comparar img { width:100%; border-radius:10px; display:block; }
+  .comparar figcaption { font-size:14px; color:var(--suave); margin-top:8px; line-height:1.4; }
+  ul.lista { margin:8px 0 0; padding-left:20px; line-height:1.5; font-size:15px; }
+  /* Minijuego */
+  .juego-top { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+  .pisos { display:flex; gap:6px; flex-wrap:wrap; }
+  .pisos button { border:2px solid var(--borde); background:#fff; border-radius:12px; padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; }
+  .pisos button[aria-pressed="true"] { border-color:var(--violeta); background:#f1edff; }
+  .pix { display:flex; gap:10px; align-items:flex-start; background:#f6f5ff; border-radius:12px; padding:10px 12px; margin:12px 0; font-size:15px; line-height:1.45; min-height:48px; }
+  .pix b { color:var(--violeta); }
+  .semana { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .dia { border:2px solid var(--borde); border-radius:12px; padding:6px 4px; min-height:190px; display:flex; flex-direction:column; align-items:stretch; gap:4px; background:#fff; cursor:pointer; position:relative; transition:transform .15s; }
+  .dia.listo { border-color:var(--cian); box-shadow:0 0 0 3px rgba(25,198,230,.18); }
+  .dia.caido { background:repeating-linear-gradient(45deg,#fbe9ec,#fbe9ec 8px,#fff 8px,#fff 16px); border-color:#e57a8c; cursor:not-allowed; }
+  .dia h4 { margin:0; text-align:center; font-size:14px; }
+  .dia small { text-align:center; color:var(--suave); font-size:12px; }
+  .hueco { height:14px; border-radius:6px; background:#eef0f6; border:1px dashed #c9cbe0; }
+  .ficha { height:14px; border-radius:6px; font-size:10px; line-height:14px; color:#fff; text-align:center; overflow:hidden; white-space:nowrap; }
+  .f-crear { background:var(--violeta); } .f-editar { background:var(--cian); } .f-responder { background:var(--oro); } .f-planear { background:#4bb58a; }
+  .mano { display:flex; gap:6px; flex-wrap:wrap; min-height:40px; margin:12px 0; padding:8px; border-radius:12px; background:#faf9ff; border:1px dashed var(--borde); }
+  .mano button { border:0; border-radius:10px; padding:8px 10px; font:inherit; font-size:13px; color:#fff; cursor:pointer; }
+  .mano button[aria-pressed="true"] { outline:3px solid var(--tinta); }
+  .medidor { height:12px; border-radius:999px; background:#ecebf5; overflow:hidden; margin-top:6px; }
+  .medidor i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--cian),var(--violeta)); transition:width .3s; }
+  .acciones { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .acciones button { border:0; border-radius:999px; padding:10px 16px; font:inherit; font-size:15px; cursor:pointer; background:#ecebf5; color:var(--tinta); }
+  .acciones button.prim { background:linear-gradient(90deg,var(--cian),var(--violeta)); color:#fff; }
+  .acciones button[hidden] { display:none; }
+  .sacudir { animation:sac .45s; } @keyframes sac { 20%{transform:translateX(-5px)} 40%{transform:translateX(5px)} 60%{transform:translateX(-3px)} 80%{transform:translateX(3px)} }
+  @media (max-width:560px) { .dia { min-height:160px; } .dia h4 { font-size:12px; } .ficha { font-size:0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Zona del tiempo · maqueta para aprobar</h1>
+  <p>Así quedaría la zona 4 del Mundo 1. Las opciones son las ya decididas (D67): balanza para estimar, torre con pisos de 2, 5 y 10 horas a la semana y "Otra cantidad". Lo nuevo es el orden, el tamaño, el aspecto según la imagen de diseño y un minijuego al elegir un piso.</p>
+</header>
+<nav role="tablist">
+  <button role="tab" aria-selected="true" data-tab="t3d">1 · La zona en 3D</button>
+  <button role="tab" aria-selected="false" data-tab="tjuego">2 · Semana de prueba (minijuego)</button>
+  <button role="tab" aria-selected="false" data-tab="tcomp">3 · Diseño y hoy</button>
+</nav>
+<main>
+  <section id="t3d">
+    <div id="vista">
+      <div class="botones3d">
+        <button data-cam="arriba">Vista de arriba</button>
+        <button data-cam="entrada">Desde el puente de entrada</button>
+        <button data-cam="jugador">A la altura del jugador</button>
+      </div>
+    </div>
+    <div class="leyenda">
+      <div><b>Torre de tiempo (centro, al fondo)</b>Se ve nada más cruzar el puente. Es la de la imagen de diseño: columna blanca, anillos con luz cian y relojes dorados. Sus tres pisos son balcones redondos que suben en espiral: 2 h (0,7 m), 5 h (1,4 m) y 10 h (2,1 m). Se sube saltando de uno a otro.</div>
+      <div><b>Balanza (a la derecha al entrar)</b>Una balanza de verdad, de platos dorados, de 1,6 m. Al usarla se abre la pantalla de la semana que ya existe. Opcional: es la ayuda "No estoy seguro, ayúdame a estimarlo".</div>
+      <div><b>Otra cantidad (a la izquierda al entrar)</b>La terminal de siempre, para escribir tus horas (1 a 40). Muestra la rutina del piso más cercano.</div>
+      <div><b>Carteles grandes</b>Cada objeto lleva su cartel flotante, como los puestos de la zona 2, legible desde lejos. Los pisos muestran "2 h a la semana" y cuántas publicaciones son.</div>
+      <div><b>Proporción</b>La figura cian mide 1,55 m, como el avatar. Plataforma de 20 × 18 m. Los pasillos al puente de entrada (norte) y a la zona 5 (oeste) quedan libres.</div>
+      <div><b>"Otra persona" ya no se ve mezclada</b>Ese cartel es de la zona 3 (audiencia), que se ve al fondo desde aquí. No es parte de esta zona.</div>
+    </div>
+  </section>
+
+  <section id="tjuego" hidden>
+    <div class="cuadro">
+      <div class="juego-top">
+        <div>
+          <b>Semana de prueba</b><br>
+          <small style="color:var(--suave)">Sale al subir a un piso y pulsar "Probar este piso". Como los minijuegos de la zona 1: enseña y después dejas elegir.</small>
+        </div>
+        <div class="pisos" id="pisos">
+          <button data-piso="2">Piso 2 h</button>
+          <button data-piso="5" aria-pressed="true">Piso 5 h</button>
+          <button data-piso="10">Piso 10 h</button>
+        </div>
+      </div>
+      <div class="pix"><b>PIX</b><span id="pixTexto"></span></div>
+      <div class="semana" id="semana"></div>
+      <div class="mano" id="mano" aria-label="Tareas por colocar"></div>
+      <div><small>Constancia de tu semana</small><div class="medidor"><i id="medidor"></i></div></div>
+      <div class="acciones">
+        <button id="btnImprevisto" class="prim" hidden>Seguir la semana</button>
+        <button id="btnElegir" class="prim" hidden>Elegir este piso</button>
+        <button id="btnOtro" hidden>Probar otro piso</button>
+        <button id="btnReiniciar">Empezar de nuevo</button>
+      </div>
+    </div>
+    <ul class="lista">
+      <li>Cada ficha es media hora de la rutina fija del piso (crear, editar, responder y planear). Toca una ficha y luego un día con hueco.</li>
+      <li>Los huecos son una semana típica. Si usaste la balanza, salen de tus horas libres (solo en el teléfono, no se guardan ni se envían).</li>
+      <li>Luego llegan dos imprevistos y hay que recolocar lo que se cae. Con 10 horas, una semana típica no aguanta: así se aprende "mejor poco y constante".</li>
+      <li>Nada se aprueba aquí: "Elegir este piso" abre la tarjeta de aprobación de siempre. Sin IA.</li>
+    </ul>
+  </section>
+
+  <section id="tcomp" hidden>
+    <div class="comparar">
+      <figure><img src="zona-tiempo/torre-diseno.png" alt="Imagen de diseño de la torre de tiempo"><figcaption><b>Imagen de diseño aprobada (torre de tiempo).</b> Base redonda blanca, tres anillos con luz cian, relojes dorados y escalera en espiral. La maqueta 3D la sigue.</figcaption></figure>
+      <figure><img src="zona-tiempo/hoy.jpg" alt="La zona del tiempo hoy en el juego"><figcaption><b>Hoy en el juego.</b> Cajas de colores para los pisos, un cilindro amarillo como balanza, la torre como caja morada y carteles diminutos.</figcaption></figure>
+    </div>
+    <div class="cuadro" style="margin-top:12px">
+      <b>Para decidir</b>
+      <ul class="lista">
+        <li><b>Torre por código (recomendado, gratis):</b> se arma con formas en el juego siguiendo la imagen, y así los balcones se pisan sin problemas de choque.</li>
+        <li><b>Torre como modelo 3D de Magnific (unos 1.000 créditos):</b> más detalle, pero hay que añadir aparte los balcones que se pisan.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- Pestañas ---------- */
+const tabs = document.querySelectorAll('nav button');
+tabs.forEach((b) => b.addEventListener('click', () => {
+  tabs.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  document.querySelectorAll('main > section').forEach((s) => { s.hidden = s.id !== b.dataset.tab; });
+  if (b.dataset.tab === 't3d') resize();
+}));
+
+/* ---------- Escena 3D ---------- */
+const CIAN = 0x19c6e6, VIOLETA = 0x7b5cff, ORO = 0xd9b25a, BLANCO = 0xf7f8fc;
+const box = document.getElementById('vista');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+box.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfeef8);
+scene.fog = new THREE.Fog(0xdfeef8, 40, 90);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls.minDistance = 3; controls.maxDistance = 45;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8c4e0, 1.1));
+const sol = new THREE.DirectionalLight(0xffffff, 1.4);
+sol.position.set(-10, 18, -8); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
+Object.assign(sol.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 });
+scene.add(sol);
+
+const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.05, ...extra });
+const blanco = mat(BLANCO), oro = mat(ORO, { metalness: 0.6, roughness: 0.3 });
+const glow = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.3, roughness: 0.4 });
+function add(geo, m, x = 0, y = 0, z = 0, parent = scene) {
+  const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o;
+}
+
+// Coordenadas locales de la zona: centro (0,0) = (26,25) del mundo. x de -10 a 10, z de -9 a 9.
+// Norte (z negativo) = puente de entrada; oeste (x negativo) = puente a la zona 5.
+const TOP = 0; // la cara de la plataforma
+add(new THREE.BoxGeometry(20, 0.6, 18), mat(0xeef0f7), 0, -0.3, 0);
+for (const [w, d, x, z] of [[20.2, 0.1, 0, -9.05], [20.2, 0.1, 0, 9.05], [0.1, 18.2, -10.05, 0], [0.1, 18.2, 10.05, 0]]) add(new THREE.BoxGeometry(w, 0.1, d), glow(CIAN), x, -0.05, z);
+add(new THREE.BoxGeometry(19.6, 0.02, 17.6), mat(0xf4f5fa), 0, 0.005, 0);
+// Pasillos libres (marcados suavemente)
+add(new THREE.BoxGeometry(4, 0.02, 9), mat(0xe7e9f3), 0, 0.012, -4.5);
+add(new THREE.BoxGeometry(10, 0.02, 4), mat(0xe7e9f3), -5, 0.012, 0);
+// Puentes
+add(new THREE.BoxGeometry(3.2, 0.4, 6), mat(0xe9ecf6), 0, -0.2, -12);
+add(new THREE.BoxGeometry(6, 0.4, 3.2), mat(0xe9ecf6), -13, -0.45, 0);
+
+/* Cartel flotante legible (como los puestos de la zona 2) */
+function cartel(lineas, { ancho = 2.6, color = CIAN, y = 3, x = 0, z = 0, parent = scene } = {}) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 400;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(29,27,58,0.92)'; g.beginPath(); g.roundRect(8, 8, 1008, 384, 60); g.fill();
+  g.lineWidth = 14; g.strokeStyle = '#' + color.toString(16).padStart(6, '0'); g.stroke();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 128px "Space Grotesk","Segoe UI",sans-serif'; g.fillText(lineas[0], 512, lineas[1] ? 150 : 200);
+  if (lineas[1]) { g.font = '500 76px "Space Grotesk","Segoe UI",sans-serif'; g.fillStyle = '#cfd3ff'; g.fillText(lineas[1], 512, 282); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  s.scale.set(ancho, ancho * 400 / 1024, 1); s.position.set(x, y, z); parent.add(s); return s;
+}
+
+/* Reloj dorado */
+function reloj(parent, x, y, z, rotY) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY; parent.add(g);
+  add(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 32), oro, 0, 0, 0, g).rotation.x = Math.PI / 2;
+  add(new THREE.CylinderGeometry(0.22, 0.22, 0.09, 32), mat(0xfff7e0), 0, 0, 0.01, g).rotation.x = Math.PI / 2;
+  add(new THREE.BoxGeometry(0.03, 0.16, 0.02), mat(0x3a2f10), 0, 0.06, 0.06, g);
+  add(new THREE.BoxGeometry(0.12, 0.03, 0.02), mat(0x3a2f10), 0.05, 0, 0.06, g);
+}
+
+/* ---- Torre de tiempo (según la imagen de diseño) ---- */
+const torre = new THREE.Group(); torre.position.set(2.5, TOP, 4.6); scene.add(torre);
+add(new THREE.CylinderGeometry(2.6, 2.75, 0.3, 64), blanco, 0, 0.15, 0, torre);
+add(new THREE.TorusGeometry(2.3, 0.05, 8, 80), glow(CIAN), 0, 0.31, 0, torre).rotation.x = Math.PI / 2;
+add(new THREE.TorusGeometry(2.66, 0.05, 8, 80), oro, 0, 0.3, 0, torre).rotation.x = Math.PI / 2;
+add(new THREE.CylinderGeometry(0.55, 0.75, 6.2, 32), blanco, 0, 3.4, 0, torre);
+for (let i = 0; i < 4; i++) { // franjas de luz de la columna
+  const a = i * Math.PI / 2; add(new THREE.BoxGeometry(0.08, 5.6, 0.08), glow(CIAN), Math.cos(a) * 0.62, 3.4, Math.sin(a) * 0.62, torre);
+}
+add(new THREE.ConeGeometry(0.5, 1.8, 32), blanco, 0, 7.4, 0, torre);
+add(new THREE.SphereGeometry(0.16, 16, 16), oro, 0, 8.35, 0, torre);
+// Puerta en la base
+add(new THREE.BoxGeometry(0.7, 1.1, 0.2), glow(CIAN), 0, 0.85, -0.68, torre);
+
+const PISOS = [
+  { h: 2, alto: 0.7, ang: -Math.PI / 2 - 0.15, color: CIAN, sub: '2 publicaciones' },
+  { h: 5, alto: 1.4, ang: -Math.PI / 2 + 1.75, color: VIOLETA, sub: '3 publicaciones' },
+  { h: 10, alto: 2.1, ang: -Math.PI / 2 + 3.65, color: ORO, sub: '5 publicaciones' },
+];
+const R_BALCON = 3.3;
+for (const p of PISOS) {
+  const x = Math.cos(p.ang) * R_BALCON, z = Math.sin(p.ang) * R_BALCON;
+  // brazo a la columna
+  const brazo = add(new THREE.BoxGeometry(R_BALCON - 0.5, 0.18, 0.5), blanco, Math.cos(p.ang) * R_BALCON / 2, p.alto - 0.09, Math.sin(p.ang) * R_BALCON / 2, torre);
+  brazo.rotation.y = -p.ang;
+  // anillo de la columna a esa altura, con su reloj (como en la imagen)
+  add(new THREE.CylinderGeometry(1.05, 1.05, 0.22, 40), blanco, 0, p.alto - 0.11, 0, torre);
+  add(new THREE.TorusGeometry(1.08, 0.07, 10, 48), glow(CIAN), 0, p.alto - 0.11, 0, torre).rotation.x = Math.PI / 2;
+  // balcón redondo que se pisa
+  add(new THREE.CylinderGeometry(1.35, 1.25, 0.24, 48), blanco, x, p.alto - 0.12, z, torre);
+  add(new THREE.TorusGeometry(1.32, 0.06, 8, 64), glow(p.color), x, p.alto - 0.02, z, torre).rotation.x = Math.PI / 2;
+  add(new THREE.TorusGeometry(1.36, 0.035, 8, 64), oro, x, p.alto - 0.2, z, torre).rotation.x = Math.PI / 2;
+  // soporte hasta el suelo
+  add(new THREE.CylinderGeometry(0.12, 0.16, p.alto - 0.2, 12), blanco, x, (p.alto - 0.2) / 2 + 0.3 * 0, z, torre);
+  reloj(torre, x + Math.cos(p.ang) * 1.38, p.alto - 0.1, z + Math.sin(p.ang) * 1.38, -p.ang + Math.PI / 2);
+  cartel([`${p.h} h a la semana`, p.sub], { color: p.color, ancho: 2.4, x, y: p.alto + 2.3, z, parent: torre });
+}
+// Escalones bajos hasta el primer balcón (como la escalera de la imagen): 2 peldaños de 0,23 m
+const p0 = PISOS[0];
+for (let i = 1; i <= 2; i++) {
+  const r = R_BALCON + 1.35 + (3 - i) * 0.55 - 0.2;
+  add(new THREE.BoxGeometry(1.1, 0.23 * i, 0.55), blanco, Math.cos(p0.ang) * r, 0.115 * i, Math.sin(p0.ang) * r, torre).rotation.y = -p0.ang + Math.PI / 2;
+}
+cartel(['Torre de tiempo', 'Sube al piso que puedes sostener'], { color: VIOLETA, ancho: 3.2, y: 9.3, parent: torre });
+
+/* ---- Balanza ---- */
+const bal = new THREE.Group(); bal.position.set(-5.6, TOP, -4.8); scene.add(bal);
+add(new THREE.CylinderGeometry(0.9, 1.0, 0.2, 40), blanco, 0, 0.1, 0, bal);
+add(new THREE.TorusGeometry(0.9, 0.04, 8, 48), glow(CIAN), 0, 0.2, 0, bal).rotation.x = Math.PI / 2;
+add(new THREE.CylinderGeometry(0.09, 0.12, 1.3, 16), oro, 0, 0.85, 0, bal);
+const brazoBal = new THREE.Group(); brazoBal.position.y = 1.5; bal.add(brazoBal);
+add(new THREE.BoxGeometry(1.9, 0.07, 0.1), oro, 0, 0, 0, brazoBal);
+add(new THREE.SphereGeometry(0.12, 16, 16), oro, 0, 0.05, 0, brazoBal);
+for (const s of [-1, 1]) {
+  const lado = new THREE.Group(); lado.position.x = s * 0.9; brazoBal.add(lado);
+  add(new THREE.CylinderGeometry(0.01, 0.01, 0.5, 6), oro, 0, -0.25, 0, lado);
+  add(new THREE.CylinderGeometry(0.38, 0.28, 0.08, 32), oro, 0, -0.52, 0, lado);
+  add(new THREE.BoxGeometry(0.22, 0.14, 0.22), mat(s < 0 ? VIOLETA : CIAN), s < 0 ? 0.02 : 0, -0.41, 0, lado);
+}
+cartel(['Balanza', '¿No sabes cuánto tienes?'], { color: ORO, ancho: 2.4, y: 2.9, parent: bal });
+
+/* ---- Terminal "Otra cantidad" ---- */
+const ter = new THREE.Group(); ter.position.set(5.6, TOP, -4.8); ter.rotation.y = -0.5; scene.add(ter);
+add(new THREE.CylinderGeometry(0.6, 0.7, 0.16, 32), blanco, 0, 0.08, 0, ter);
+add(new THREE.BoxGeometry(0.5, 1.0, 0.35), blanco, 0, 0.66, 0, ter);
+const pantalla = add(new THREE.BoxGeometry(0.85, 0.55, 0.06), glow(CIAN), 0, 1.35, 0.12, ter); pantalla.rotation.x = -0.35;
+cartel(['Otra cantidad', 'Escribe tus horas'], { color: CIAN, ancho: 2.4, y: 2.7, parent: ter });
+
+/* ---- Avatar de referencia, 1,55 m ---- */
+function avatar(x, z) {
+  const g = new THREE.Group(); g.position.set(x, TOP, z); scene.add(g);
+  const piel = mat(0x8fe3f5, { emissive: 0x19c6e6, emissiveIntensity: 0.15 });
+  add(new THREE.CapsuleGeometry(0.16, 0.62, 6, 12), piel, 0, 0.88, 0, g);
+  add(new THREE.SphereGeometry(0.13, 16, 16), piel, 0, 1.42, 0, g);
+  add(new THREE.CapsuleGeometry(0.06, 0.6, 4, 8), piel, -0.08, 0.36, 0, g);
+  add(new THREE.CapsuleGeometry(0.06, 0.6, 4, 8), piel, 0.08, 0.36, 0, g);
+  add(new THREE.TorusGeometry(0.45, 0.03, 8, 40), glow(CIAN), 0, 0.02, 0, g).rotation.x = Math.PI / 2;
+  return g;
+}
+avatar(0, -6.5);
+avatar(2.5 + Math.cos(PISOS[1].ang) * R_BALCON, 4.6 + Math.sin(PISOS[1].ang) * R_BALCON).position.y = PISOS[1].alto;
+
+/* ---- Cámaras ---- */
+const CAMS = {
+  entrada: { p: [0, 4.2, -15.5], t: [0.5, 1.6, 2] },
+  arriba: { p: [0.1, 30, 6], t: [0, 0, 0.5] },
+  jugador: { p: [0.6, 1.9, -9.2], t: [1.5, 1.8, 2] },
+};
+function irA(n) { const c = CAMS[n]; camera.position.set(...c.p); controls.target.set(...c.t); controls.update(); }
+document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => irA(b.dataset.cam)));
+irA('entrada');
+
+function resize() {
+  const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+const reloj0 = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const t = reloj0.getElapsedTime();
+  brazoBal.rotation.z = Math.sin(t * 0.8) * 0.12;
+  controls.update(); renderer.render(scene, camera);
+});
+
+/* ---------- Minijuego: Semana de prueba ---------- */
+// Medias horas libres de una "semana típica" (22 medias horas = 11 h).
+const LIBRES = { L: 2, M: 3, X: 2, J: 3, V: 2, S: 6, D: 4 };
+const NOMBRES = { L: 'Lun', M: 'Mar', X: 'Mié', J: 'Jue', V: 'Vie', S: 'Sáb', D: 'Dom' };
+// Rutina fija de cada piso en medias horas (sale de las rutinas del contenido, zone-time.js).
+const RUTINAS = {
+  2: [['crear', 2], ['editar', 1], ['responder', 1]],
+  5: [['crear', 4], ['editar', 3], ['responder', 2], ['planear', 1]],
+  10: [['crear', 8], ['editar', 6], ['responder', 4], ['planear', 2]],
+};
+const ETIQ = { crear: 'Crear', editar: 'Editar', responder: 'Responder', planear: 'Planear' };
+const IMPREVISTOS = [
+  { dia: 'J', texto: 'Imprevisto: el jueves te piden horas extra en el trabajo. Ese día no hay hueco. Recoloca lo que se cayó.' },
+  { dia: 'S', texto: 'Otro imprevisto: el sábado hay cumpleaños familiar. Solo te quedan 2 medias horas ese día.', quedan: 2 },
+];
+const $ = (id) => document.getElementById(id);
+let piso = 5, mano = [], dias = {}, elegida = null, fase = 0;
+
+function empezar() {
+  mano = []; let n = 0;
+  for (const [tipo, cant] of RUTINAS[piso]) for (let i = 0; i < cant; i++) mano.push({ id: n++, tipo });
+  dias = Object.fromEntries(Object.keys(LIBRES).map((d) => [d, { cap: LIBRES[d], fichas: [], caido: false }]));
+  elegida = null; fase = 0;
+  decir(`Piso de ${piso} horas: ${mano.length} medias horas de rutina. Toca una tarea y luego un día con hueco para colocarla.`);
+  pintar();
+}
+function decir(t) { $('pixTexto').textContent = ' ' + t; }
+function pintar() {
+  const sem = $('semana'); sem.innerHTML = '';
+  for (const [d, info] of Object.entries(dias)) {
+    const el = document.createElement('div');
+    el.className = 'dia' + (info.caido ? ' caido' : '') + (!info.caido && info.fichas.length === info.cap && info.cap > 0 ? ' listo' : '');
+    el.innerHTML = `<h4>${NOMBRES[d]}</h4><small>${info.cap / 2} h libres</small>`;
+    for (const f of info.fichas) el.insertAdjacentHTML('beforeend', `<div class="ficha f-${f.tipo}">${ETIQ[f.tipo]}</div>`);
+    for (let i = info.fichas.length; i < info.cap; i++) el.insertAdjacentHTML('beforeend', '<div class="hueco"></div>');
+    el.addEventListener('click', () => colocar(d, el));
+    sem.appendChild(el);
+  }
+  const m = $('mano'); m.innerHTML = '';
+  for (const f of mano) {
+    const b = document.createElement('button'); b.className = 'f-' + f.tipo; b.textContent = ETIQ[f.tipo];
+    b.setAttribute('aria-pressed', String(elegida === f.id));
+    b.addEventListener('click', () => { elegida = f.id; pintar(); });
+    m.appendChild(b);
+  }
+  if (!mano.length) m.innerHTML = '<small style="color:var(--suave)">Todo colocado.</small>';
+  const total = RUTINAS[piso].reduce((s, [, c]) => s + c, 0);
+  $('medidor').style.width = `${Math.round(100 * (total - mano.length) / total)}%`;
+  document.querySelectorAll('#pisos button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.piso) === piso)));
+  revisar();
+}
+function colocar(d, el) {
+  const info = dias[d];
+  if (elegida === null && mano.length) { decir('Primero toca una tarea de abajo.'); return; }
+  if (info.caido || info.fichas.length >= info.cap) { el.classList.add('sacudir'); setTimeout(() => el.classList.remove('sacudir'), 450); decir(`El ${NOMBRES[d].toLowerCase()} ya no tiene hueco.`); return; }
+  const i = mano.findIndex((f) => f.id === elegida); if (i < 0) return;
+  info.fichas.push(mano.splice(i, 1)[0]);
+  elegida = mano[0]?.id ?? null; pintar();
+}
+const libre = () => Object.values(dias).reduce((s, x) => s + (x.caido ? 0 : x.cap - x.fichas.length), 0);
+function revisar() {
+  const bI = $('btnImprevisto'), bE = $('btnElegir'), bO = $('btnOtro');
+  bI.hidden = bE.hidden = bO.hidden = true;
+  if (mano.length && libre() >= mano.length) return; // aún se puede colocar
+  if (mano.length && libre() < mano.length) {
+    decir(`Esta semana no aguantó: ${mano.length === 1 ? 'queda 1 media hora' : `quedan ${mano.length} medias horas`} sin sitio. No es culpa tuya: es mucho para una semana normal. Mejor poco y constante que mucho y abandonar.`);
+    bO.hidden = false; bE.hidden = false; bE.textContent = 'Elegir este piso igual'; return;
+  }
+  if (fase < IMPREVISTOS.length) { bI.hidden = false; decir(fase === 0 ? '¡Semana armada! Pero la vida pasa. Sigue y mira si aguanta.' : 'Recolocado. Sigue la semana.'); return; }
+  decir(`¡Tu rutina de ${piso} horas aguantó la semana con imprevistos! Ese ritmo se puede sostener 90 días.`);
+  bE.hidden = false; bE.textContent = 'Elegir este piso'; bO.hidden = false;
+}
+$('btnImprevisto').addEventListener('click', () => {
+  const imp = IMPREVISTOS[fase++]; const info = dias[imp.dia];
+  const quedan = imp.quedan ?? 0;
+  const caen = info.fichas.splice(quedan);
+  info.cap = quedan; info.caido = quedan === 0;
+  mano.push(...caen); elegida = mano[0]?.id ?? null;
+  pintar(); decir(caen.length ? imp.texto : imp.texto.replace(/ Recoloca.*$| Solo te quedan.*$/, '') + ' Por suerte, ese día no tenías nada de la rutina.'); if (!caen.length) setTimeout(revisar, 2600);
+});
+$('btnElegir').addEventListener('click', () => decir('Aquí se abriría la tarjeta de aprobación de siempre, con las horas y su rutina. Elegir no aprueba nada todavía.'));
+$('btnOtro').addEventListener('click', () => decir('Bajas del balcón y subes a otro piso de la torre para probarlo.'));
+$('btnReiniciar').addEventListener('click', empezar);
+document.querySelectorAll('#pisos button').forEach((b) => b.addEventListener('click', () => { piso = Number(b.dataset.piso); empezar(); }));
+empezar();
+</script>
+</body>
+</html>

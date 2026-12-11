@@ -36,6 +36,70 @@ export const TIME_ZONE = Object.freeze({
       { floor: 5, weeklyPosts: 3, routine: ROUTINES[5] },
       { floor: 10, weeklyPosts: 5, routine: ROUTINES[10] },
     ].map((f) => Object.freeze(f))),
+    /**
+     * "Tu semana en directo" (minijuego al subir a un piso, D112): la semana pasa día a día y en cada día se elige qué hacer.
+     * `cost` es la energía que gasta un bloque de trabajo según el piso; en cada opción, `energy` son veces ese coste y
+     * `restore` energía que se recupera (fija). `constancy` suma o resta. Sin IA; nada se aprueba aquí.
+     * `debt` deja trabajo para mañana (se paga en el paso con `paysDebt`); `sunday` lo pasa al domingo (se paga en el paso con `paysSunday`).
+     */
+    week: Object.freeze({
+      start: Object.freeze({ constancy: 50, energy: 100 }),
+      holdsConstancy: 60,
+      cost: Object.freeze({ 2: 6, 5: 13, 10: 27 }),
+      routines: Object.freeze({
+        2: Object.freeze({ create: '50 minutos', edit: '40 minutos', reply: '30 minutos', posts: 2 }),
+        5: Object.freeze({ create: '2 horas', edit: '1 hora y media', reply: '1 hora', posts: 3 }),
+        10: Object.freeze({ create: '4 horas', edit: '3 horas', reply: '2 horas', posts: 5 }),
+      }),
+      steps: Object.freeze([
+        {
+          day: 0, kicker: 'Lunes · crear', title: 'Toca crear tu contenido: {create}.', text: 'Generar las imágenes o videos de tu influencer con IA.',
+          options: [
+            { label: 'Lo hago hoy', energy: 1, constancy: 12, pix: 'Bien: empezar la semana cumpliendo da impulso.' },
+            { label: 'Lo dejo para mañana', energy: 0, constancy: -10, pix: 'Se acumula: mañana tendrás doble trabajo.', debt: true },
+          ],
+        },
+        {
+          day: 1, kicker: 'Martes · editar', title: 'Toca editar y escribir el texto: {edit}.', text: 'Recortar, poner subtítulos y escribir la publicación.',
+          debtNote: 'Además, lo del lunes sigue pendiente.', paysDebt: true,
+          options: [
+            { label: 'Lo hago', energy: 1, constancy: 12, pix: 'Publicación lista. Tu audiencia ya sabe cuándo esperarte.' },
+            { label: 'Publico sin editar', energy: 0.3, constancy: -6, pix: 'Salió, pero se nota hecho deprisa.' },
+          ],
+        },
+        {
+          day: 3, kicker: 'Jueves · imprevisto', title: 'Te piden horas extra en el trabajo.', text: 'Hoy tocaba grabar la segunda publicación. ¿Qué haces?',
+          options: [
+            { label: 'Grabo de noche', sub: 'Cumples, pero duermes poco', energy: 1.5, constancy: 12, pix: 'Cumpliste, pero mañana estarás cansado.' },
+            { label: 'Lo paso al domingo', sub: 'Pierdes un día de descanso', energy: 1, constancy: 4, pix: 'Buena salida si el domingo de verdad tienes hueco.', sunday: true },
+            { label: 'Me la salto esta semana', sub: 'Tu audiencia lo nota', energy: 0, constancy: -14, pix: 'Una vez pasa. Si se repite, la gente deja de esperarte.' },
+          ],
+        },
+        {
+          day: 4, kicker: 'Viernes · responder', title: 'Toca responder comentarios: {reply}.', text: 'Contestar a quien te escribió crea comunidad.',
+          options: [
+            { label: 'Respondo a todos', energy: 0.6, constancy: 10, pix: 'La gente vuelve cuando la escuchas.' },
+            { label: 'Respondo a unos pocos', energy: 0.25, constancy: 4, pix: 'Algo es algo.' },
+            { label: 'Hoy no', energy: 0, constancy: -8, pix: 'Los comentarios se quedan sin respuesta.' },
+          ],
+        },
+        {
+          day: 5, kicker: 'Sábado · imprevisto', title: 'Cumpleaños familiar todo el día.', text: 'Te queda un rato libre por la noche.',
+          options: [
+            { label: 'Voy y descanso', sub: 'Recuperas energía', restore: 18, constancy: 0, pix: 'Descansar también es parte del plan.' },
+            { label: 'Voy, pero a la noche adelanto trabajo', energy: 0.8, constancy: 8, pix: 'Adelantas, pero se te acaba la cuerda.' },
+          ],
+        },
+        {
+          day: 6, kicker: 'Domingo · planear', title: 'Último día: planear la próxima semana.', text: 'Mirar qué funcionó y apuntar las ideas.',
+          paysSunday: true, sundayNote: 'Y el domingo también grabaste lo del jueves.',
+          options: [
+            { label: 'Planeo 30 minutos', energy: 0.3, constancy: 8, pix: 'Con un plan, la próxima semana cuesta menos.' },
+            { label: 'Descanso', restore: 12, constancy: 0, pix: 'Recargas para el lunes.' },
+          ],
+        },
+      ]),
+    }),
     /** Resumen de la pieza (`content`): una hora / varias horas a la semana. */
     summary: Object.freeze({ one: '1 hora a la semana', many: '{n} horas a la semana' }),
     /** Balanza: el piso más alto que no supere las horas libres (pista, nunca elige). Cero o menos: ninguno. */
@@ -61,6 +125,40 @@ export const TIME_ZONE = Object.freeze({
     own: Object.freeze({
       outOfRange: 'Escribe un número entre 1 y 40.',
       nearestNote: 'Te muestro la rutina del piso más cercano a tus horas.',
+    }),
+    /** Carteles grandes del mundo y botón de los balcones. */
+    signs: Object.freeze({ floorHours: '{n} h a la semana', floorPosts: '{n} publicaciones', floorAction: 'Probar este piso' }),
+    /** Pantalla "Tu semana en directo" (D112): la semana pasa día a día; el jugador elige qué hacer cada día. */
+    week: Object.freeze({
+      title: 'Tu semana en directo',
+      pix: 'PIX',
+      daysShort: Object.freeze(['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']),
+      daysLong: Object.freeze(['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']),
+      daysLabel: 'Días de la semana',
+      constancyLabel: 'Constancia (cumples lo que prometes)',
+      energyLabel: 'Energía (no te quemas)',
+      floating: Object.freeze({ constancy: '{n} constancia' }),
+      intro: Object.freeze({
+        kicker: 'Piso de {n} horas a la semana',
+        title: '¿Aguantas una semana con este ritmo?',
+        text: 'Son {posts} publicaciones a la semana. Vas a vivir la semana día a día. En cada día eliges qué haces. Mira las dos barras: si la energía llega a cero, te quemas; si la constancia baja mucho, tu audiencia deja de esperarte.',
+      }),
+      endKicker: 'Fin de la semana · piso de {n} horas',
+      endings: Object.freeze({
+        burnt: Object.freeze({
+          title: 'Te quemaste el {day}',
+          text: 'Con {n} horas a la semana no te quedó energía para seguir. Así es como mucha gente abandona a las tres semanas. Mejor poco y constante que mucho y abandonar: prueba un piso más bajo.',
+        }),
+        held: Object.freeze({
+          title: '¡Tu semana aguantó!',
+          text: 'Con {n} horas cumpliste y te quedó energía ({energy}). Ese ritmo se puede sostener 90 días.',
+        }),
+        half: Object.freeze({
+          title: 'Llegaste, pero a medias',
+          text: 'Terminaste la semana, pero te saltaste demasiado (constancia {constancy}). Si eso pasa cada semana, tu audiencia deja de esperarte. Prueba otras decisiones o un piso más bajo.',
+        }),
+      }),
+      buttons: Object.freeze({ begin: 'Empezar la semana', next: 'Siguiente día', last: 'Ver cómo te fue', choose: 'Elegir este piso', chooseAnyway: 'Elegir este piso igual', again: 'Jugar otra vez', exit: 'Salir' }),
     }),
     createNote: 'Crear es generar con IA las imágenes o videos de tu influencer; editar incluye escribir el texto de la publicación.',
     /** Pantalla de la balanza: los bloques solo viven en esta pantalla y en time-logic.js; no se guardan ni se envían. */

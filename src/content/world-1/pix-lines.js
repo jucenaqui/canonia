@@ -10,6 +10,7 @@
 //   <lessonId>.entry.0 | .entry.1 pantalla de entrada del minijuego: el ejemplo de turno y lo que se aprende
 //   world.fell | enemy | defeated  caídas y dron de spam (sin audio grabado: voz del navegador)
 //   world.assistOffer | assistEasier | assistSkip  ayuda tras varios fallos seguidos (sin audio grabado: voz del navegador)
+//   avatar.trait.<zona>          rasgo que se enciende en la silueta al aprobar una pieza; suena durante el momento de luz nueva (light-moment.js)
 //   <lessonId>.end                resumen al terminar el minijuego
 //   tips.<índice>                 consejo desbloqueado con las chispas ("Nuevo consejo de PIX: " + TIPS[índice])
 // Lo que genera la IA (el porqué de la recomendación, la ficha de "Otra") no va aquí: no tiene audio grabado.
@@ -27,6 +28,13 @@ export const PIX_LINES = Object.freeze({
   'world.assistOffer': 'Este tramo se está poniendo difícil. Puedo echarte una mano, o sigues intentando. Tú eliges.',
   'world.assistEasier': 'Listo, por un rato lo hice más fácil. Tómalo con calma.',
   'world.assistSkip': 'Te llevé un poco más adelante. Lo que decidiste sigue igual.',
+
+  // --- Rasgos de la silueta de luz del protagonista (D88): al aprobar una pieza. Sin audio grabado todavía: suenan con la voz del navegador ---
+  'avatar.trait.incomeSource': '¡Motor encendido! Ya sabemos cómo va a ganar dinero tu influencer.',
+  'avatar.trait.niche': 'Mira, ya tienes color. Ese es tu terreno.',
+  'avatar.trait.audience': 'Ahora no le hablas a todo el mundo: le hablas a ellos.',
+  'avatar.trait.timeAvailable': 'Ese es tu ritmo. Mejor constante que agotado.',
+  'avatar.trait.goal90Days': 'Con meta clara, ya no caminas a ciegas.',
 
   // --- La zona ---
   'incomeSource.intro': 'Bienvenido a la sala de fuentes de ingreso. Hay cinco máquinas, una por cada forma posible de tener ingresos con un influencer virtual. Acércate a una y te cuento qué hace. Puedes probarla antes de elegir.',
@@ -100,6 +108,7 @@ export const PIX_LINES = Object.freeze({
   'niche.climb.recommend': 'Te ayudo a elegir un puesto con tu fuente de ingreso y los temas que ya miraste. Solo te pregunto una cosa.',
   'niche.climb.next': 'El puente a la zona de audiencia ya está abierto: síguelo hacia el sur.',
   'niche.climb.flagDone': '¡Bandera arriba! Baja de la torre y cruza la puerta para volver a los puestos.',
+  'niche.climb.flagMoment': '¡Bandera arriba! Mira, ya tienes color: ese es tu terreno. Y ya se abrió el puente a la zona de audiencia.',
   'niche.climb.approved': '¡Bandera arriba! Tu especialidad quedó aprobada y ya se abrió el puente a la zona de audiencia.',
   'niche.stall.tech': 'Inteligencia artificial y tecnología: mucho interés, y todavía quedan rincones poco cubiertos.',
   'niche.stall.lifestyle': 'Lifestyle: un tema muy amplio, con mucho público y muchísimas cuentas. Pide un enfoque claro.',
@@ -151,6 +160,21 @@ export const PIX_LINES = Object.freeze({
   'goal90Days.passed': 'Se iluminó: tiene número y fecha, cabe en tu tiempo y va con tu fuente de ingreso. Recuerda que es una meta, no una promesa.',
   'goal90Days.waiting': 'Estoy armando tres metas con todo lo que decidiste. Un dato: una meta a noventa días sirve para medir tu avance y ajustar el plan.',
   'goal90Days.ready': 'Aquí tienes tres metas buenas. La de la estrella es la que te recomiendo, pero puedes elegir cualquiera.',
+  // Práctica de la zona 5 (D113): frases fijas con audio grabado; goal-game.js las reconoce por su texto.
+  'goal90Days.msg.emptyHand': 'Toma primero una meta de práctica y cruza el arco con ella.',
+  'goal90Days.msg.picked': 'Llévala al detector.',
+  'goal90Days.msg.swapped': 'Cambié la meta que llevas. Llévala al detector.',
+  'goal90Days.msg.guessed': 'Anotado. Ahora cruza el arco con la meta en la mano.',
+  'goal90Days.msg.noNumber': 'A esta meta le falta un número para probarla. Mira las tres metas.',
+  'goal90Days.practice.right': '¡Acertaste!',
+  'goal90Days.practice.wrong': 'No era así.',
+  'goal90Days.practice.example': 'Cumple los cuatro: tiene número, fecha de noventa días, cabe en tu tiempo y va con tu fuente de ingreso. Es una meta que aguanta.',
+  'goal90Days.trap.viral': 'Suena bien, pero no se puede medir ni tiene fecha. Lo viral no se planea.',
+  'goal90Days.trap.famous': 'No dice cuánto ni para cuándo, y la fama no paga sola.',
+  'goal90Days.trap.everyone': 'Nadie le gusta a todo el mundo, y no se puede contar.',
+  'goal90Days.trap.someday': 'Tiene número, pero "algún día" no es una fecha.',
+  'goal90Days.trap.threeaday': 'Ningún piso de la torre sostiene veintiuna publicaciones a la semana.',
+  'goal90Days.trap.postsonly': 'Publicar es el medio. Una buena meta dice qué te acerca a tu fuente de ingreso.',
   'goal90Days.focus.own': 'En esta terminal puedes escribir tu propia meta. La pasamos por el detector igual que las demás.',
   'goal90Days.ownBroken': 'Tu meta no cumple todos los criterios. Puedes aprobarla igual; lo anoto en tu ficha para revisarlo con el jefe.',
 

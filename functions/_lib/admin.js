@@ -15,9 +15,9 @@ const denied = () => json({ ok: false }, 403);
  * por defecto, así que un PUT solo se acepta con cuerpo JSON y desde la misma página (Origin y
  * Sec-Fetch-Site, si el navegador los manda, deben ser del mismo origen).
  */
-export function isSameOriginWrite(request) {
+export function isSameOriginWrite(request, types = ['application/json']) {
   const type = String(request.headers.get('content-type') ?? '').toLowerCase();
-  if (!type.startsWith('application/json')) return false;
+  if (request.method !== 'DELETE' && !types.some((t) => type.startsWith(t))) return false;
   const site = request.headers.get('sec-fetch-site');
   if (site !== null && site !== 'same-origin') return false;
   const origin = request.headers.get('origin');
@@ -25,10 +25,10 @@ export function isSameOriginWrite(request) {
   return true;
 }
 
-async function guarded(request, env, opts, methods, run) {
+export async function guarded(request, env, opts, methods, run, writeTypes) {
   if (!(await hasAccess(request, env, opts))) return denied();
   if (!methods.includes(request.method)) return json({ ok: false }, 405);
-  if (request.method !== 'GET' && !isSameOriginWrite(request)) return denied();
+  if (request.method !== 'GET' && !isSameOriginWrite(request, writeTypes)) return denied();
   try { return await run(); } catch { return json({ ok: false }, 500); }
 }
 

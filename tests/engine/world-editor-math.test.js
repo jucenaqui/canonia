@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { WORLD_1_LAYOUT as L } from '../../src/content/world-1/layout.js';
+import { placeShape, entryOf, boxesOfPlace, insidePlace } from '../../src/presentation/world3d/world-editor-math.js';
+
+test('la entrada de cada lugar queda en el borde de su puente, mirando hacia dentro', () => {
+  const niche = entryOf(L, 'niche');
+  assert.ok(Math.abs(niche.x - 16.3) < 0.01 && niche.z === -23 && niche.dirX === 1);
+  const hall = entryOf(L, 'hall');
+  assert.equal(hall.dirZ, -1);
+  for (const id of ['hall', ...L.zones.map((z) => z.id)]) assert.ok(entryOf(L, id), id);
+  assert.equal(entryOf(L, 'nada'), null);
+});
+
+test('torre del nicho: forma del anexo, entrada del layout mirando al norte', () => {
+  const s = placeShape(L, 'nicheTower');
+  assert.deepEqual([s.cx, s.cz, s.w, s.d, s.top], [26, -55.95, 22, 34, 1]);
+  const e = entryOf(L, 'nicheTower');
+  assert.deepEqual(e, { x: 26, y: 1, z: -41.8, dirX: 0, dirZ: -1 });
+  assert.ok(insidePlace(L, 'nicheTower', 26, -55, 0) && !insidePlace(L, 'nicheTower', 26, -10, 0));
+  const inside = { minX: 25, maxX: 27, minZ: -60, maxZ: -59, minY: 1, maxY: 3 };
+  assert.deepEqual(boxesOfPlace(L, 'nicheTower', [inside], new Set()), [inside]);
+});
+
+test('cajas del lugar: solo las de dentro y sin el suelo', () => {
+  const floor = { minX: 10, maxX: 42, minZ: -32, maxZ: -14, minY: 0.2, maxY: 1 };
+  const inside = { minX: 20, maxX: 21, minZ: -20, maxZ: -19, minY: 1, maxY: 3 };
+  const outside = { minX: 0, maxX: 1, minZ: 0, maxZ: 1, minY: 0, maxY: 3 };
+  const got = boxesOfPlace(L, 'niche', [floor, inside, outside], new Set([floor]));
+  assert.deepEqual(got, [inside]);
+  assert.ok(insidePlace(L, 'hall', 0, 0) && !insidePlace(L, 'hall', 30, 30));
+});

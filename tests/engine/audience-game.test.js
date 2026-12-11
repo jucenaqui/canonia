@@ -17,15 +17,16 @@ globalThis.document = { createElement: () => new FakeNode(), createTextNode: () 
 
 function setup(result = { ok: true }) {
   const said = []; const added = []; const stars = []; const requests = []; let resolve;
+  const container = new FakeNode();
   const game = createAudienceGame({
-    zoneId: 'audience', container: new FakeNode(),
+    zoneId: 'audience', container,
     content: { screen: { waiting: 'esperando', waitingSlow: 'tarda más', persona: {}, capsule: {}, messages: {} }, rulesData: {} },
     texts: { aiErrors: { unavailable: 'sin IA' } },
     runtime: { addObjects: (_z, specs) => added.push(...specs), removeObjects() {}, markRecommended: (_z, id) => stars.push(id) },
     say: (key) => said.push(key), requestApproval() {}, setScreenOpen() {},
     requestProposals: () => { requests.push(1); return new Promise((r) => { resolve = () => r(result); }); },
   });
-  return { game, said, stars, requests, finish: () => resolve() };
+  return { game, said, stars, requests, container, finish: () => resolve() };
 }
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
@@ -63,5 +64,27 @@ test('un fallo silencioso en modo guía no habla al adelantar; al entrar PIX avi
   game.onEnter(); // sin guideBridge no abre la pantalla, pero PIX avisa y no vuelve a pedir
   await tick(450);
   assert.deepEqual(said, ['sin IA']);
+  game.destroy();
+});
+
+test('si las personas no llegan al entrar, la plaza muestra un aviso con botón para reintentar (no queda vacía en silencio)', async () => {
+  const { game, container, finish } = setup({ ok: false, reason: 'failed', canRetry: true });
+  const [stack] = container.children;
+  const [, failBox] = stack.children;
+  assert.equal(failBox.hidden, true);
+  game.onEnter();
+  finish(); await tick();
+  assert.equal(failBox.hidden, false);
+  assert.equal(stack.hidden, false);
+  game.destroy();
+});
+
+test('un fallo silencioso no muestra el aviso de fallo hasta que el jugador entra', async () => {
+  const { game, container, finish } = setup({ ok: false, reason: 'failed', canRetry: true });
+  const [stack] = container.children;
+  const [, failBox] = stack.children;
+  game.onPrepare();
+  finish(); await tick();
+  assert.equal(failBox.hidden, true);
   game.destroy();
 });

@@ -6,7 +6,7 @@ import { AI_MODES, AI_REASONS } from '../../application/ports.js';
 import { createPromptAdapter } from './prompt-adapter.js';
 
 export const SERVER_AI_ENDPOINT = '/api/ia';
-export const SERVER_AI_TIMEOUT_MS = 30000;
+export const SERVER_AI_TIMEOUT_MS = 45000; // el servidor prueba hasta 3 modelos de 12 s: con 30 s el navegador se rendía antes que él
 
 /** Número al azar que identifica al jugador ante el servidor, sin datos personales. */
 export function newPlayerId() {

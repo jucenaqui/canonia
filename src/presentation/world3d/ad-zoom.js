@@ -1,7 +1,7 @@
-// Ampliación de un anuncio a pantalla completa (solo con `?anuncio=1`). Muestra el anuncio grande y nítido
-// (imagen o video silencioso) con la etiqueta "Publicidad" y un botón claro para cerrar. Se cierra con la X,
+// Ampliación de un anuncio a pantalla completa (spec 009). Muestra el anuncio grande y nítido
+// (imagen, o video con sonido y botón para silenciarlo, D117) con la etiqueta "Publicidad" y un botón claro para cerrar. Se cierra con la X,
 // con Esc o tocando fuera. Todo texto entra como texto plano. Sin enlaces que saquen del juego.
-import { createAdZoomContent, createAdZoomStill, adInfo, adCtaRect } from './ad-screen.js';
+import { adInfo } from './ad-screen.js';
 import { es } from '../../content/es.js';
 import { adHost } from './ad-math.js';
 
@@ -17,17 +17,19 @@ const DEFAULT_TEXTS = Object.freeze({
   leaveText: 'Se abrirá la página de {brand} en otra pestaña.',
   go: 'Ir al sitio',
   stay: 'Quedarme',
+  mute: 'Silenciar',
+  unmute: 'Activar sonido',
 });
 
 /**
  * @param {object} options
  * @param {HTMLElement} options.container Capa del juego donde se pone.
- * @param {string} options.adId
+ * @param {object} options.ad Anuncio del servidor ({ id, marca, tipo, boton, enlace, archivo, portada }).
  * @param {() => void} [options.onClose]
  * @returns {{ close: () => void, root: HTMLElement } | null}
  */
-export function openAdZoom({ container, adId, onClose = () => {} }) {
-  const info = adInfo(adId);
+export function openAdZoom({ container, ad, onClose = () => {} }) {
+  const info = adInfo(ad);
   if (!info) return null;
   const t = { ...DEFAULT_TEXTS, ...(es?.adZoom ?? {}) };
   const el = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; return n; };
@@ -48,7 +50,7 @@ export function openAdZoom({ container, adId, onClose = () => {} }) {
     if (closed) return;
     closed = true;
     document.removeEventListener('keydown', onKey, true);
-    try { media.pause?.(); } catch { /* nada */ }
+    try { media?.pause?.(); if (media?.removeAttribute && info.type === 'video') { media.removeAttribute('src'); media.load?.(); } } catch { /* nada */ }
     root.remove();
     onClose();
   }
@@ -98,15 +100,7 @@ export function openAdZoom({ container, adId, onClose = () => {} }) {
     cta.type = 'button';
     cta.setAttribute('aria-label', t.ctaLabel.replace('{cta}', info.cta ?? '').replace('{brand}', info.brand));
     cta.title = cta.getAttribute('aria-label');
-    const place = () => {
-      let r = null;
-      try { r = adCtaRect(adId); } catch { r = null; }
-      if (!r) { cta.hidden = true; return; }
-      cta.hidden = false;
-      Object.assign(cta.style, { left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` });
-    };
-    place();
-    try { document.fonts?.ready?.then(place); } catch { /* sin fuentes */ } // el texto cambia de medida cuando llega la fuente
+    cta.textContent = info.cta;
     cta.addEventListener('click', (event) => {
       event.stopPropagation();
       // El `click` del mismo toque que abrió la ventana no cuenta (celulares).
@@ -114,13 +108,41 @@ export function openAdZoom({ container, adId, onClose = () => {} }) {
     });
     frame.append(cta);
   }
+  /** Imagen, o video que suena (el toque del jugador abrió la ventana) y, si el navegador no deja, empieza mudo. */
+  function makeMedia() {
+    if (info.type !== 'video') {
+      const img = document.createElement('img');
+      img.className = 'ad-zoom-media'; img.alt = info.brand; img.src = info.file || info.cover;
+      img.addEventListener('error', () => { if (info.cover && img.src !== new URL(info.cover, location.href).href) img.src = info.cover; });
+      return img;
+    }
+    const video = document.createElement('video');
+    video.className = 'ad-zoom-media'; video.loop = true; video.playsInline = true; video.setAttribute('playsinline', '');
+    video.setAttribute('aria-label', info.brand);
+    video.poster = info.cover || '';
+    video.src = info.file;
+    // Si el video falla se queda la portada como póster.
+    video.addEventListener('error', () => { video.removeAttribute('src'); });
+    const started = video.play?.();
+    started?.catch?.(() => { video.muted = true; video.play?.().catch?.(() => {}); syncSound?.(); });
+    return video;
+  }
+  let syncSound = null;
+  function addSoundButton(video) {
+    const button = el('button', 'ad-zoom-sound'); button.type = 'button';
+    syncSound = () => { const label = video.muted ? t.unmute : t.mute; button.textContent = label; button.setAttribute('aria-label', label); button.setAttribute('aria-pressed', String(!video.muted)); };
+    button.addEventListener('click', (event) => { event.stopPropagation(); video.muted = !video.muted; if (!video.muted) video.play?.().catch?.(() => {}); syncSound(); });
+    syncSound();
+    frame.append(button);
+  }
   document.addEventListener('keydown', onKey, true);
   // Primero se pone la ventana (con su X y Esc); el contenido entra después y, si falla, queda el anuncio fijo.
   container.append(root);
   try { closeButton.focus({ preventScroll: true }); } catch { /* sin foco */ }
-  for (const make of [createAdZoomContent, createAdZoomStill]) {
-    try { media = make(adId); } catch (e) { console.warn('Anuncio ampliado:', e); media = null; }
-    if (media) { frame.prepend(media); break; }
-  }
+  try {
+    media = makeMedia();
+    frame.prepend(media);
+    if (info.type === 'video') addSoundButton(media);
+  } catch (e) { console.warn('Anuncio ampliado:', e); }
   return { close, root };
 }

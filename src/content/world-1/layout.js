@@ -3,6 +3,7 @@
 // Datos puros: el mundo 3D los convierte en plataformas. Medidas en metros; y es la altura de la cara superior.
 
 import { NICHE_STALLS } from './zone-niche.js';
+import { GOAL_TRAPS } from './zone-goal.js';
 
 /**
  * Posición de cada puesto de la zona 2, en el orden de NICHE_STALLS: un arco abierto hacia la entrada (el puente del oeste),
@@ -15,6 +16,37 @@ const STALL_SPOTS = [
 ];
 /** Centro del arco: los puestos y los dos objetos de la entrada miran hacia él. */
 const ARC_CENTER = { x: 24.6, z: -23 };
+
+/**
+ * Choque del arco detector de la zona 5 (ejes del mundo, relativas al arco; mira al este), medido sobre `detector.glb` a 3,2 m de alto
+ * (base de 3,4 m de ancho): el aro bajo de la base (0,2 m), la base (0,4 m: se sube sin saltar), tres escalones de la rampa que sube
+ * por el este hasta el arco (0,6 a 0,78 m y baja por el oeste) y los dos pilares. El hueco entre pilares (1,5 m) queda libre.
+ * Los topes van un poco bajo lo que se ve (2 cm) para que los pies no floten.
+ */
+const DETECTOR_SOLIDS = Object.freeze([
+  ...circleStrips(1.7, 0.5).map((s) => ({ dx: s.x, dz: 0, hx: s.w / 2, hz: s.d / 2, h: 0.2 })),
+  ...circleStrips(1.45, 0.5).map((s) => ({ dx: s.x, dz: 0, hx: s.w / 2, hz: s.d / 2, h: 0.4 })),
+  { dx: 0.51, dz: 0, hx: 0.17, hz: 0.8, h: 0.6 }, { dx: 0, dz: 0, hx: 0.34, hz: 0.8, h: 0.78 }, { dx: -0.765, dz: 0, hx: 0.425, hz: 0.8, h: 0.52 },
+  { dx: -0.26, dz: -0.96, hx: 0.3, hz: 0.2, h: 3.0 }, { dx: -0.26, dz: 0.96, hx: 0.3, hz: 0.2, h: 3.0 },
+]);
+
+/**
+ * Sitio del pedestal de práctica `i` (0 a 7) de la zona 5: dos filas, la delantera (pares, z 29,2) y la trasera (impares, z 32,6), 3,4 m
+ * entre pedestales y la trasera corrida 1,7 m para quedar en los huecos. Los dos últimos (6 y 7) son los ejemplos que pone el juego.
+ */
+export function practiceSlot(i) {
+  const back = i % 2;
+  return { x: Math.round((5.6 - Math.floor(i / 2) * 3.4) * 10) / 10, z: back ? 32.6 : 29.2, row: back };
+}
+
+/** Pedestal de práctica con su cartel grande (la fila trasera, más alta, para que se lea por encima de la delantera). */
+export function practiceSpec(i, ids, shortText) {
+  const { x, z, row } = practiceSlot(i);
+  return {
+    id: ids.id, kind: 'goal', ...ids, shape: 'goalPedestal', model: 'pedestal-practica', optional: true, name: shortText, short: 'Una meta para practicar: ¿aguanta o es trampa?', action: 'Tomar la meta',
+    faceTo: { x: 13, z: 25 }, x, z, height: 0.9, solid: 0.5, reach: 1.3, sign: { lines: [shortText], color: 0x7b5cff, width: 1.4, y: row ? 2.5 : 1.8 },
+  };
+}
 
 /**
  * Cubre un círculo con franjas estrechas para chocar con él casi exactamente: cada franja llega
@@ -32,6 +64,8 @@ export function circleStrips(radius, width, top = 0) {
 
 export const WORLD_1_LAYOUT = Object.freeze({
   spawn: { x: 0, y: 0, z: 6 },
+  /** Hacia dónde mira la cámara al reaparecer dentro de una zona (0 = norte, π/2 = oeste): la zona 5 se ve hacia su interior, no hacia la zona 4. */
+  zoneEntryYaw: { goal90Days: Math.PI / 2 },
   /**
    * Sala circular de PIX Central (D56). `w` y `d` son el cuadrado que la contiene; para chocar se usan
    * `plazaBoxes`, franjas que cubren el círculo.
@@ -115,20 +149,21 @@ export const WORLD_1_LAYOUT = Object.freeze({
       { id: 'capsule', kind: 'capsule', model: 'capsula', name: 'Tu cápsula', short: 'Lleva aquí a la persona principal y, si quieres, a una secundaria.', action: 'Abrir la cápsula', x: 33, z: 1, height: 2.6, solid: 1.0 },
       { id: 'other', kind: 'other', model: 'terminal', name: 'Otra persona', short: 'Describe a otra persona con tus palabras.', action: 'Crear otra persona', x: 19.2, z: 7.6, height: 1.5, solid: 0.5 },
     ],
+    // Zona 4 (D111, maqueta zona-tiempo.html: coordenadas de la maqueta + (26, 25)). Los tres pisos (balcones redondos) los pone el juego (time-logic.js).
+    // Los pasillos de 4 m (norte, x de 24 a 28; oeste, z de 23 a 27) quedan libres: la balanza y la terminal van al fondo norte, la torre al sur.
     timeAvailable: [
-      { id: 'balance', kind: 'balance', shape: 'cylinder', color: 0xd9b25a, name: 'Balanza', short: 'Reparte tu semana y mira cuántas horas libres te quedan.', action: 'Usar la balanza', x: 20.5, z: 19.5, height: 1.4, solid: 0.9 },
-      { id: 'tower', kind: 'tower', model: 'torre', optional: true, shape: 'box', color: 0x7b5cff, name: 'Torre de tiempo', short: 'Sube al piso de horas que puedes sostener.', action: 'Ver los pisos', x: 31.6, z: 31.2, height: 4, solid: 1.0 },
-      { id: 'other', kind: 'other', model: 'terminal', name: 'Otra cantidad', short: 'Escribe tus horas a la semana.', action: 'Escribir mis horas', x: 32.5, z: 19.5, height: 1.5, solid: 0.5 },
+      { id: 'balance', kind: 'balance', shape: 'scale', color: 0xd9b25a, name: 'Balanza', short: 'Reparte tu semana y mira cuántas horas libres te quedan.', action: 'Usar la balanza', x: 20.4, z: 20.2, height: 1.6, solid: 0.7, sign: { lines: ['Balanza', '¿No sabes cuánto tienes?'], color: 0xd9b25a, width: 2.4, y: 2.9 } },
+      { id: 'tower', kind: 'tower', model: 'torre', optional: true, shape: 'cylinder', color: 0x7b5cff, noRing: true, name: 'Torre de tiempo', short: 'Sube al piso de horas que puedes sostener.', action: 'Ver los pisos', x: 28.5, z: 29.6, height: 8.5, solid: 0.8, reach: 3.1, sign: { lines: ['Torre de tiempo', 'Sube al piso que puedes sostener'], color: 0x7b5cff, width: 3.2, y: 9.3 } },
+      { id: 'other', kind: 'other', model: 'terminal', name: 'Otra cantidad', short: 'Escribe tus horas a la semana.', action: 'Escribir mis horas', x: 31.6, z: 20.2, height: 1.5, solid: 0.5, sign: { lines: ['Otra cantidad', 'Escribe tus horas'], color: 0x19c6e6, width: 2.4, y: 2.7 } },
     ],
+    // Zona 5 (D113, maqueta zona-meta.html: coordenadas de la maqueta + (0, 25)). Práctica al sur (ocho pedestales en dos filas: las seis
+    // trampas aquí; los dos ejemplos los pone el juego según la fuente de ingreso), arco detector al fondo oeste mirando al este, "Mi meta"
+    // junto al arco. Las tres metas del jugador (norte, derecha al entrar) y los carteles de grupo los pone el juego. Los pasillos de 4 m
+    // (este, hacia el puente de entrada; norte, hacia la plaza) quedan libres.
     goal90Days: [
-      { id: 'detector', kind: 'detector', model: 'detector', optional: true, shape: 'cylinder', color: 0x19c6e6, name: 'Detector', short: 'Pasa una meta por el detector y mira si aguanta.', action: 'Usar el detector', x: -6.5, z: 20.2, height: 2.4, solid: 1.2 },
-      { id: 'own', kind: 'other', model: 'terminal', name: 'Mi meta', short: 'Escribe tu propia meta.', action: 'Escribir mi meta', x: -7.6, z: 28.6, height: 1.5, solid: 0.5 },
-      { id: 'trap-viral', kind: 'goal', trapId: 'trap-viral', shape: 'orb', color: 0xd9b25a, name: 'Hacerme viral', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: -8, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'trap-famous', kind: 'goal', trapId: 'trap-famous', shape: 'orb', color: 0xd9b25a, name: 'Ser famoso', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: -5.2, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'trap-everyone', kind: 'goal', trapId: 'trap-everyone', shape: 'orb', color: 0xd9b25a, name: 'Gustarle a todo el mundo', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: -2.4, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'trap-someday', kind: 'goal', trapId: 'trap-someday', shape: 'orb', color: 0xd9b25a, name: 'Lograr cien ventas algún día', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: 0.4, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'trap-threeaday', kind: 'goal', trapId: 'trap-threeaday', shape: 'orb', color: 0xd9b25a, name: 'Publicar tres veces al día durante 90 días', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: 3.2, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
-      { id: 'trap-postsonly', kind: 'goal', trapId: 'trap-postsonly', shape: 'orb', color: 0xd9b25a, name: 'Publicar 24 veces en 90 días, dos por semana', short: 'Una meta flotando. Pásala por el detector.', action: 'Tomar la meta', x: 6, z: 32.2, height: 1.1, solid: 0, reach: 1.15 },
+      { id: 'detector', kind: 'detector', model: 'detector', optional: true, shape: 'detector', faceTo: { x: 0, z: 25 }, color: 0x19c6e6, name: 'Detector', short: 'Cruza el arco con una meta y mira si aguanta.', action: 'Usar el detector', x: -6.5, z: 25, height: 3.2, solid: 0, solids: DETECTOR_SOLIDS, reach: 3.2, sign: { lines: ['Detector de metas', 'Crúzalo con una meta'], color: 0x19c6e6, width: 3, y: 4.5 } },
+      { id: 'own', kind: 'other', model: 'terminal', name: 'Mi meta', short: 'Escribe tu propia meta.', action: 'Escribir mi meta', x: -6.5, z: 20.8, height: 1.5, solid: 0.5, sign: { lines: ['Mi meta', 'Escribe la tuya'], color: 0x19c6e6, width: 2.4, y: 2.7 } },
+      ...GOAL_TRAPS.map((trap, i) => practiceSpec(i, { id: trap.id, trapId: trap.id }, trap.short)),
     ],
   },
   /**
@@ -201,6 +236,21 @@ export const WORLD_1_LAYOUT = Object.freeze({
     { id: 'plaza-7', x: -2.2, z: -6.2, y: 0.9 },
     { id: 'income-10', x: -6, z: -29.5, y: 1.4 },
   ],
+  /**
+   * Punto de celebración de cada zona (momento de luz nueva): un sitio libre en el suelo, con espacio alrededor, hacia donde viaja el
+   * avatar al aprobar. `y` es la altura del suelo (por defecto, la de la zona). `face`: hacia dónde queda mirando al terminar,
+   * hacia la salida o el puente siguiente (0 = +z, π/2 = +x). La cámara se pone detrás de ese rumbo, así que el avatar la mira de
+   * frente con el fondo abierto (el puente de salida y el cielo), no hacia las máquinas. `annex`: el punto cuando el jugador aprueba
+   * dentro del anexo de la zona (la torre de la zona 2, base: suelo del piso base, mirando al portal "Volver a los puestos").
+   * Sin dato para una zona, se usa el centro de su plataforma.
+   */
+  celebrationSpots: {
+    incomeSource: { x: 0, z: -23, face: Math.PI / 2 }, // salida al este, hacia el puente de la zona 2
+    niche: { x: 24.6, z: -23, face: 0, annex: { x: 26, y: 1, z: -46, face: -1.14 } }, // centro del arco de puestos; salida al sur
+    audience: { x: 26, z: 1.5, face: 0 }, // columna libre entre las personas y la cápsula; salida al sur
+    timeAvailable: { x: 26, z: 25, face: -Math.PI / 2 }, // centro libre; salida al oeste
+    goal90Days: { x: 3.5, z: 24, face: Math.PI }, // lado este, lejos del detector y las metas; salida al norte, a la sala
+  },
   /**
    * Dron de spam (T036, D49): recorrido fijo de ida y vuelta. Va por el oeste de la sala, a 4 m del eje por el que
    * se cruza de la entrada a la salida norte, y no cierra ningún puente. `base` es la altura del dron sobre el suelo.

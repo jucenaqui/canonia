@@ -8,9 +8,48 @@
 const VIOLET = 0x7b5cff;
 const FLOOR_COLORS = Object.freeze({ 2: 0x19c6e6, 5: 0x7b5cff, 10: 0xd9b25a });
 
-/** Posiciones de los tres pisos en la zona 4 (escalera hacia la torre). Libres del pasillo central y de los objetos fijos. */
-const FLOOR_SLOTS = Object.freeze([{ x: 25.6, z: 27.4, height: 0.8 }, { x: 28.6, z: 27.4, height: 1.4 }, { x: 31.6, z: 27.4, height: 2 }]);
-const FLOOR_SOLID = 1.2;
+// --- La torre y sus tres balcones (D111; maqueta docs/arte/3d/maquetas/zona-tiempo.html: coordenadas de la maqueta + (26, 25)) ---
+/** Torre de tiempo (modelo `torre`): centro en el mundo, alto, y mitad del lado de la caja de choque (solo la columna). */
+export const TOWER = Object.freeze({ x: 28.5, z: 29.6, height: 8.5, column: 0.8 });
+/** Balcón redondo: radio de la torre a su centro, lado de la base redonda (el disco llega a 0,56 del lado), grosor, alcance y fracción de la cruz de choque. */
+export const BALCONY = Object.freeze({ radiusFromTower: 3.3, size: 2.4, thickness: 0.5, reach: 1.1, cross: 0.62, disc: 0.56 });
+/** Altura sobre la plataforma y ángulo (alrededor de la torre) de cada piso, de menor a mayor. */
+const FLOOR_SLOTS = Object.freeze([
+  { rise: 0.7, angle: -Math.PI / 2 - 0.15 },
+  { rise: 1.4, angle: -Math.PI / 2 + 1.75 },
+  { rise: 2.1, angle: -Math.PI / 2 + 3.65 },
+]);
+/** Escalones bajos hasta el balcón de 2 h: alturas sobre la plataforma, ancho y fondo. Quedan fuera del pasillo del puente (x de 24 a 28). */
+const STEPS = Object.freeze([{ rise: 0.23, depth: 0.54 }, { rise: 0.46, depth: 0.54 }]);
+const STEP_WIDTH = 1.2;
+const FLOOR_SOLID = 0;
+const fill = (text, values) => Object.entries(values).reduce((out, [k, v]) => out.replace(`{${k}}`, String(v)), String(text ?? ''));
+
+/** Centro y altura de un piso (sobre la plataforma). */
+const slotPosition = (slot) => ({ x: TOWER.x + Math.cos(slot.angle) * BALCONY.radiusFromTower, z: TOWER.z + Math.sin(slot.angle) * BALCONY.radiusFromTower, rise: slot.rise });
+
+/**
+ * Cajas de choque (mundo, con `top` la altura de la plataforma) de los balcones (dos cajas en cruz dentro del disco, como
+ * round-base.js) y de los escalones. La columna de la torre la pone el objeto `tower` del contenido.
+ * @returns {{ id: string, minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number }[]}
+ */
+export function towerSolids(top) {
+  const out = [];
+  const half = BALCONY.size / 2;
+  FLOOR_SLOTS.forEach((slot, i) => {
+    const p = slotPosition(slot);
+    const box = (ax, az) => ({ minX: p.x - ax, maxX: p.x + ax, minZ: p.z - az, maxZ: p.z + az, minY: top + p.rise - BALCONY.thickness, maxY: top + p.rise });
+    out.push({ id: `balcony${i}a`, ...box(half, half * BALCONY.cross) }, { id: `balcony${i}b`, ...box(half * BALCONY.cross, half) });
+  });
+  const first = slotPosition(FLOOR_SLOTS[0]);
+  let edge = first.z - half; // borde norte del brazo largo del primer balcón
+  const x = first.x + STEP_WIDTH / 2;
+  [...STEPS].reverse().forEach((step, i) => { // el más alto, pegado al balcón
+    out.push({ id: `step${i}`, minX: x - STEP_WIDTH / 2, maxX: x + STEP_WIDTH / 2, minZ: edge - step.depth, maxZ: edge, minY: top, maxY: top + step.rise });
+    edge -= step.depth;
+  });
+  return out;
+}
 
 const clean = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
 
@@ -124,19 +163,31 @@ export function createTimeLogic(data, screen = {}) {
     // --- Objetos del mundo ---
 
     /**
-     * Los tres pisos de la torre, como cajas que se pisan (la física usa las cajas, no una malla). Su id es el del piso
-     * ('2', '5', '10'), que es el `choiceId` que guarda la pieza: así `setChosen` enciende el piso aprobado.
-     * El cartel muestra la rutina fija del piso en cuanto el personaje se acerca.
+     * Los tres pisos de la torre, como objetos del mundo sin forma propia (el balcón redondo lo dibuja `time-scene.js` y su choque
+     * es `towerSolids`). Su id es el del piso ('2', '5', '10'), que es el `choiceId` que guarda la pieza: así `setChosen` enciende
+     * el piso aprobado. Llevan su cartel grande ("N h a la semana" y las publicaciones) y su aro sobre el balcón.
      */
     floorSpecs() {
-      return floors.slice(0, FLOOR_SLOTS.length).map((f, i) => ({
-        id: String(f.floor), kind: 'floor', floor: f.floor, choosable: true,
-        shape: 'box', width: FLOOR_SOLID * 2, depth: FLOOR_SOLID * 2, color: FLOOR_COLORS[f.floor] ?? VIOLET,
-        name: screen.floors?.[f.floor]?.label ?? `${f.floor} horas a la semana`,
-        short: f.routine, action: 'Quedarme en este piso',
-        x: FLOOR_SLOTS[i].x, z: FLOOR_SLOTS[i].z, height: FLOOR_SLOTS[i].height, solid: FLOOR_SOLID, reach: 1.5,
-      }));
+      const signs = screen.signs ?? {};
+      return floors.slice(0, FLOOR_SLOTS.length).map((f, i) => {
+        const p = slotPosition(FLOOR_SLOTS[i]);
+        const label = screen.floors?.[f.floor]?.label ?? `${f.floor} horas a la semana`;
+        return {
+          id: String(f.floor), kind: 'floor', floor: f.floor, choosable: true,
+          shape: 'none', color: FLOOR_COLORS[f.floor] ?? VIOLET,
+          name: label, short: f.routine, action: signs.floorAction ?? 'Probar este piso',
+          x: p.x, z: p.z, height: p.rise, ringY: p.rise, solid: FLOOR_SOLID, reach: BALCONY.reach,
+          sign: { lines: [fill(signs.floorHours ?? '{n} h', { n: f.floor }), fill(signs.floorPosts ?? '{n}', { n: f.weeklyPosts })], color: FLOOR_COLORS[f.floor] ?? VIOLET, width: 2.4, y: p.rise + 2.3 },
+        };
+      });
     },
+
+    /** Posición y color de cada balcón para dibujarlo (`time-scene.js`). */
+    balconies() {
+      return floors.slice(0, FLOOR_SLOTS.length).map((f, i) => ({ id: String(f.floor), floor: f.floor, ...slotPosition(FLOOR_SLOTS[i]), angle: FLOOR_SLOTS[i].angle, color: FLOOR_COLORS[f.floor] ?? VIOLET }));
+    },
+    /** Escalones para dibujarlos: cajas del mundo (mismo cálculo que el choque). */
+    steps: (top) => towerSolids(top).filter((b) => b.id.startsWith('step')),
   };
 }
 

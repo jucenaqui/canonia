@@ -55,9 +55,16 @@ export function createAudienceGame(ctx) {
 
   // --- Aviso mientras la IA trabaja (no bloquea el mundo) ---
   const toast = h('div', { class: 'zg-toast', hidden: true, attrs: { role: 'status' }, text: text.waiting });
-  const stack = h('div', { class: 'zg-stack', hidden: true }, [toast]);
+  // Aviso de fallo: si las personas no llegaron, la plaza no se queda vacía sin explicación; el botón reintenta ahí mismo.
+  const failBox = h('div', { class: 'zg-toast', hidden: true, attrs: { role: 'status' } }, [
+    h('span', { text: text.failed ?? 'No pude traer a las personas a la plaza.' }),
+    h('button', { type: 'button', text: text.capsule?.retry ?? 'Intentar de nuevo', on: { click: () => { askPeople({ fresh: true }); } } }),
+  ]);
+  const stack = h('div', { class: 'zg-stack', hidden: true }, [toast, failBox]);
   container.append(stack);
-  const setWaiting = (waiting) => { toast.hidden = !waiting; stack.hidden = !waiting; if (waiting) toast.textContent = text.waiting; };
+  const refreshStack = () => { stack.hidden = toast.hidden && failBox.hidden; };
+  const setWaiting = (waiting) => { toast.hidden = !waiting; if (waiting) toast.textContent = text.waiting; refreshStack(); };
+  const setFailed = (failed) => { failBox.hidden = !failed; refreshStack(); };
 
   /** Siluetas de espera: la plaza no se ve vacía mientras la IA piensa. `sync` o `clearPlaza` las quitan. */
   function showWaitingPeople() {
@@ -127,6 +134,7 @@ export function createAudienceGame(ctx) {
     if (key === peopleKey) return;
     peopleKey = key;
     failure = null;
+    if (Array.isArray(items) && items.length) setFailed(false);
     clearPlaza();
     logic.setPersonas(items);
     restoreApproved();
@@ -156,6 +164,7 @@ export function createAudienceGame(ctx) {
     slow = false;
     failure = null;
     silentFailure = false;
+    setFailed(false);
     showWaitingPeople();
     if (!quiet) revealWaiting();
     const slowTimer = setTimeout(() => {
@@ -181,6 +190,7 @@ export function createAudienceGame(ctx) {
     failure = result;
     runtime.markRecommended(zoneId, 'other');
     if (wasQuiet) { silentFailure = true; return; } // el jugador aún no llegó: se avisa al entrar
+    if (result.canRetry) setFailed(true); // la plaza queda sin personas: el aviso con su botón lo dice y reintenta
     if (result.guide && result.reason === 'guideMode') {
       whenQuiet(() => { pixText(ctx.texts?.aiErrors?.unavailable); openGuide(); });
     }

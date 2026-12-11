@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Anuncios · Canonia</title>
+  <link rel="stylesheet" href="admin.css">
+  <script type="importmap">
+  {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <header class="top wide">
+    <h1>Panel de Canonia</h1>
+    <nav aria-label="Secciones">
+      <a class="tab" href="index.html">Ajustes de IA</a>
+      <span class="tab on" aria-current="page">Anuncios</span>
+    </nav>
+  </header>
+  <main class="wide">
+    <p id="msg" class="msg" role="status" hidden></p>
+
+    <div class="seg" role="group" aria-label="Qué quieres hacer">
+      <button type="button" id="ver-bib" class="btn" aria-pressed="true">Biblioteca de anuncios</button>
+      <button type="button" id="ver-pan" class="btn" aria-pressed="false">Pantallas del juego</button>
+    </div>
+
+    <!-- BIBLIOTECA (A018) -->
+    <section id="bib">
+      <div class="card">
+        <div class="head">
+          <h2>Tus anuncios</h2>
+          <button type="button" id="nuevo" class="btn primary slim">+ Nuevo anuncio</button>
+        </div>
+        <p class="help">Aquí subes los anuncios de las marcas. Después, en "Pantallas del juego", eliges en qué pantalla se muestra cada uno.</p>
+        <ul id="anuncios" class="ads"></ul>
+        <p id="sin-anuncios" class="help" hidden>Todavía no hay anuncios. Toca "Nuevo anuncio" para subir el primero.</p>
+      </div>
+
+      <form id="form" class="card" hidden novalidate aria-labelledby="form-titulo">
+        <h2 id="form-titulo">Nuevo anuncio</h2>
+        <div id="bloque-archivo">
+          <fieldset class="field-set">
+            <legend>Qué subes</legend>
+            <label class="radio"><input type="radio" name="tipo" value="imagen" checked> Una imagen</label>
+            <label class="radio"><input type="radio" name="tipo" value="video"> Un video</label>
+          </fieldset>
+          <label class="field" for="archivo"><span id="archivo-et">Imagen (JPG, PNG o WebP, hasta 1 MB)</span>
+            <input id="archivo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <div id="bloque-video" hidden>
+            <p id="video-info" class="help small"></p>
+            <video id="video-prev" class="video-prev" muted playsinline controls preload="metadata"></video>
+            <label class="field" for="video-t"><span>Momento del video para la portada</span>
+              <input id="video-t" type="range" min="0" max="1" step="0.1" value="0"></label>
+            <div class="row">
+              <button type="button" id="usar-fotograma" class="btn">Usar este fotograma como portada</button>
+            </div>
+            <label class="field" for="portada"><span>O sube tu propia portada (JPG, PNG o WebP, hasta 1 MB)</span>
+              <input id="portada" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <p id="portada-info" class="help small">Aún no hay portada.</p>
+            <img id="portada-prev" class="portada-prev" alt="Portada elegida" hidden>
+          </div>
+        </div>
+        <p id="aviso-edicion" class="note" hidden>Para cambiar el archivo, crea un anuncio nuevo y borra este.</p>
+        <label class="field" for="marca"><span>Marca</span>
+          <input id="marca" type="text" maxlength="60" autocomplete="off"></label>
+        <label class="field" for="boton"><span>Texto del botón (si lo dejas vacío dice "Conócelo")</span>
+          <input id="boton" type="text" maxlength="30" autocomplete="off"></label>
+        <label class="field" for="enlace"><span>Enlace de la marca (opcional, debe empezar con https://)</span>
+          <input id="enlace" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></label>
+        <div class="two">
+          <label class="field" for="desde"><span>Se muestra desde</span><input id="desde" type="date"></label>
+          <label class="field" for="hasta"><span>Hasta</span><input id="hasta" type="date"></label>
+        </div>
+        <label class="radio"><input id="encendido" type="checkbox" checked> Encendido</label>
+        <ul id="errores" class="errors" role="alert" hidden></ul>
+        <div class="row">
+          <button type="submit" id="guardar-anuncio" class="btn primary">Guardar anuncio</button>
+          <button type="button" id="cancelar" class="btn">Cancelar</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- PANTALLAS (A019, A020) -->
+    <section id="pan" hidden>
+      <div class="editor">
+        <aside class="card panel" aria-label="Pantallas del lugar">
+          <label class="field" for="lugar"><span>Lugar</span><select id="lugar"></select></label>
+          <div>
+            <h2 class="sub" id="lista-titulo">Pantallas en este lugar (sin tope)</h2>
+            <div id="pantallas" class="lista" role="group" aria-labelledby="lista-titulo"></div>
+            <p id="sin-pantallas" class="help" hidden>Aún no hay pantallas aquí.</p>
+          </div>
+          <button type="button" id="agregar" class="btn primary">+ Agregar pantalla</button>
+
+          <fieldset id="edicion" class="field-set">
+            <legend id="edicion-titulo">Pantalla</legend>
+            <p class="lbl" id="l-pared">Pared</p>
+            <div class="grid4" id="pared" role="group" aria-labelledby="l-pared">
+              <button type="button" class="btn" data-p="N">Norte</button><button type="button" class="btn" data-p="S">Sur</button>
+              <button type="button" class="btn" data-p="E">Este</button><button type="button" class="btn" data-p="O">Oeste</button>
+            </div>
+            <p class="lbl" id="l-tramo">Lugar en esa pared (mirándola desde dentro)</p>
+            <div class="grid3" id="tramo" role="group" aria-labelledby="l-tramo">
+              <button type="button" class="btn" data-t="izq">Izquierda</button><button type="button" class="btn" data-t="cen">Centro</button><button type="button" class="btn" data-t="der">Derecha</button>
+            </div>
+            <div class="row top-gap">
+              <button type="button" class="btn" id="mas-izq">◀ 1 m a la izquierda</button>
+              <button type="button" class="btn" id="mas-der">1 m a la derecha ▶</button>
+            </div>
+            <p id="descripcion" class="help small" aria-live="polite"></p>
+            <div class="row">
+              <button type="button" class="btn" id="subir">▲ Más arriba</button>
+              <button type="button" class="btn" id="bajar">▼ Más abajo</button>
+            </div>
+            <label class="field" for="ancho"><span>Ancho: <output id="o-ancho"></output> m</span>
+              <input id="ancho" type="range" min="2" max="10" step="0.2"></label>
+            <p class="lbl" id="l-ads">Anuncios que rotan</p>
+            <div id="ads" class="chips" role="group" aria-labelledby="l-ads"></div>
+            <label class="field" for="segundos"><span>Cada cuántos segundos cambia: <output id="o-seg"></output></span>
+              <input id="segundos" type="range" min="4" max="20" step="1"></label>
+            <div class="row">
+              <button type="button" class="btn" id="encender">Apagar</button>
+              <button type="button" class="btn danger" id="quitar">Quitar</button>
+            </div>
+          </fieldset>
+
+          <ul id="errores-pan" class="errors" role="alert" hidden></ul>
+          <button type="button" id="guardar-pan" class="btn primary">Guardar cambios</button>
+          <p id="estado-pan" class="help small" role="status">Los cambios se ven en el juego al guardar, sin publicar una versión nueva.</p>
+        </aside>
+
+        <div class="vista" id="vista">
+          <canvas id="mundo" aria-label="El lugar en 3D con sus pantallas"></canvas>
+          <p id="cargando" class="cargando" role="status">Cargando el lugar…</p>
+          <p id="aviso" class="aviso" role="status" aria-live="polite"></p>
+        </div>
+        <p class="help small" style="grid-column:1/-1">Así lo ve el jugador. Arrastra para mirar alrededor y toca el suelo para caminar.</p>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="anuncios.js"></script>
+</body>
+</html>

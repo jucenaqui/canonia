@@ -128,6 +128,9 @@ export function createPixVoice({
   const errName = (e) => String(e?.name || e?.message || e || 'desconocido').slice(0, 40);
 
   // --- Web Audio ---
+  let level = 1; // volumen general (baja mientras un anuncio en video está ampliado, D117)
+  let masterGain = null;
+  let currentElement = null;
   let ctx = null;
   let ctxFailed = false;
   const buffers = new Map(); // clave -> AudioBuffer decodificado
@@ -224,6 +227,7 @@ export function createPixVoice({
       const utterance = new Utterance(text);
       utterance.lang = voice?.lang ?? 'es-419';
       if (voice) utterance.voice = voice;
+      utterance.volume = level;
       utterance.rate = 1;
       utterance.pitch = 1;
       utterance.onend = () => finish(myToken === token);
@@ -257,7 +261,10 @@ export function createPixVoice({
       try {
         source = ctx.createBufferSource();
         source.buffer = buffer;
-        source.connect(ctx.destination);
+        if (!masterGain && typeof ctx.createGain === 'function') {
+          masterGain = ctx.createGain(); masterGain.gain.value = level; masterGain.connect(ctx.destination);
+        }
+        source.connect(masterGain ?? ctx.destination);
         source.onended = () => finish(myToken === token);
         stopCurrent = cancel;
         // Vigía: si onended no llega, se da por terminado pasada la duración más un margen.
@@ -301,6 +308,7 @@ export function createPixVoice({
       audio.addEventListener?.('ended', () => finish(myToken === token));
       audio.addEventListener?.('error', () => { missing.add(key); finish('missing'); });
       stopCurrent = cancel;
+      try { audio.volume = level; currentElement = audio; } catch { /* sin volumen */ }
       try {
         const started = audio.play();
         if (started && typeof started.catch === 'function') started.catch(() => { missing.add(key); finish('missing'); });
@@ -380,6 +388,12 @@ export function createPixVoice({
     /** Va a sonar si se le pide algo ahora: no está silenciada, hubo un primer toque y hay cómo sonar. */
     canSound() { return !muted && unlocked && api.isSupported(); },
     isSpeaking: () => speaking,
+    /** Volumen de la voz (0 a 1). Vale para lo que suena ahora y para lo que venga. */
+    setLevel(value) {
+      level = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 1));
+      try { if (masterGain) masterGain.gain.value = level; } catch { /* nada */ }
+      try { if (currentElement) currentElement.volume = level; } catch { /* nada */ }
+    },
     /** Avisa cuando PIX empieza o deja de hablar y cuando se silencia o se activa. Devuelve cómo dejar de avisar. */
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 

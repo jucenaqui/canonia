@@ -1,15 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pickAdIds, adSlot, safeAdUrl, adHost } from '../../src/presentation/world3d/ad-math.js';
-import { adScreenEnabled } from '../../src/presentation/world3d/ad-flag.js';
-
-test('adScreenEnabled solo con ?anuncio=1', () => {
-  assert.equal(adScreenEnabled('?anuncio=1'), true);
-  assert.equal(adScreenEnabled('?x=2&anuncio=1'), true);
-  assert.equal(adScreenEnabled(''), false);
-  assert.equal(adScreenEnabled('?anuncio=0'), false);
-  assert.equal(adScreenEnabled(undefined), false);
-});
 
 test('pickAdIds acepta ids y posiciones, sin repetir, con respaldo', () => {
   assert.deepEqual(pickAdIds(undefined), ['nubo', 'lumen']);

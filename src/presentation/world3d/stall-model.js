@@ -64,6 +64,7 @@ function signTexture(label, color, icon) {
   lines = lines.slice(0, 2);
   lines.forEach((l, i) => g.fillText(l, 300, 88 + (i - (lines.length - 1) / 2) * size * 1.08));
   const texture = new THREE.CanvasTexture(canvas);
+  texture.userData.floatingText = true; // se oculta durante el momento de luz nueva
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
@@ -97,6 +98,7 @@ function panelTexture(label, color, icon) {
   lines = lines.slice(0, 2);
   lines.forEach((l, i) => g.fillText(l, 590, 110 + (i - (lines.length - 1) / 2) * size * 1.05));
   const texture = new THREE.CanvasTexture(canvas);
+  texture.userData.floatingText = true; // se oculta durante el momento de luz nueva
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
@@ -124,7 +126,7 @@ function holoTexture(icon) {
     const g = canvas.getContext('2d');
     g.scale(2, 2); g.shadowColor = '#ffffff'; g.shadowBlur = 8;
     drawIcon(g, icon, 32, 32); // glifo blanco; el color del nicho lo pone el material
-    t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace;
+    t = new THREE.CanvasTexture(canvas); t.userData.floatingText = true; t.colorSpace = THREE.SRGBColorSpace;
     holoTextures.set(icon, t);
   }
   return t;

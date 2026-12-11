@@ -59,3 +59,18 @@ test('el avatar, pegado a la caja sólida, siempre queda dentro del alcance', ()
     assert.ok(o.solid + 0.3 <= reachOf(o), `${o.id}: el choque impide llegar al alcance`);
   }
 });
+
+import { aiNoticeAction, aiReadyForGames } from '../../src/presentation/world3d/zone-math.js';
+
+test('aviso de IA (008): sale al entrar a la zona, tras la presentación, y nunca antes de moverse', () => {
+  assert.equal(aiNoticeAction({ available: false, answered: false, worldFree: true }), 'none', 'sin servidor no hay aviso');
+  assert.equal(aiNoticeAction({ available: true, answered: true, worldFree: true }), 'none', 'ya respondido');
+  assert.equal(aiNoticeAction({ available: true, answered: false, worldFree: false }), 'pending', 'presentando: espera');
+  assert.equal(aiNoticeAction({ available: true, answered: false, worldFree: true }), 'ask', 'sin presentación: enseguida');
+});
+
+test('los juegos de las zonas esperan la respuesta del aviso antes de usar la IA', () => {
+  assert.equal(aiReadyForGames({ available: false, answered: false }), true);
+  assert.equal(aiReadyForGames({ available: true, answered: false }), false);
+  assert.equal(aiReadyForGames({ available: true, answered: true }), true);
+});

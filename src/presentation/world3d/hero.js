@@ -3,6 +3,7 @@
 
 import { THREE } from './three.js';
 import { fitToHeight } from './assets.js';
+import { createHeroLight } from './hero-light.js';
 
 const HERO_HEIGHT = 1.55;
 const PIX_SIZE = 0.75;
@@ -43,6 +44,8 @@ export function createHero({ scene, loader }) {
   placeholder.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   group.add(placeholder);
   scene.add(group);
+  // Silueta de luz (D88, D90, D92): rasgos encendidos según lo aprobado. Se dibuja sobre el modelo cuando llega.
+  const light = createHeroLight({ scene, group });
 
   const pix = new THREE.Group();
   const pixPlaceholder = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff }));
@@ -73,6 +76,7 @@ export function createHero({ scene, loader }) {
     const run = await loader.load('heroe-correr');
     if (run) {
       group.add(fitToHeight(run.scene, HERO_HEIGHT));
+      light.attach(run.scene);
       placeholder.visible = false;
       mixer = new THREE.AnimationMixer(run.scene);
       actions.run = mixer.clipAction(run.animations[0]);
@@ -122,6 +126,7 @@ export function createHero({ scene, loader }) {
     return Math.min(byWidth, byHeight, 1);
   }
 
+  let momentMode = false;
   const nearPoint = new THREE.Vector3();
   let nearScale = 1;
   let nearAmount = 0;
@@ -133,7 +138,9 @@ export function createHero({ scene, loader }) {
    */
   function update(body, dt, time, boxes = [], camera = null) {
     group.position.set(body.x, body.y, body.z);
-    group.rotation.y = turnToward(group.rotation.y, body.face, 0.2);
+    // En el momento de luz nueva el avatar se gira hacia la cámara; después vuelve a mirar hacia donde iba.
+    const faceYaw = momentMode && camera ? Math.atan2(camera.position.x - body.x, camera.position.z - body.z) : body.face;
+    group.rotation.y = turnToward(group.rotation.y, faceYaw, momentMode ? 0.12 : 0.2);
     if (mixer) {
       mixer.update(dt);
       play(heroState(body));
@@ -142,11 +149,16 @@ export function createHero({ scene, loader }) {
     const r = group.rotation.y;
     // En reposo, detrás del hombro; hablando (D61), delante de la cámara. En ese modo no se aplican las
     // cajas de choque: está a 1,4 m de la cámara, que ya se mantiene fuera de los objetos.
-    const facing = talking && camera;
+    const facing = talking && camera && !momentMode; // en el momento de luz nueva PIX no tapa al avatar
     let target;
     if (facing) {
       nearScale = nearTarget(camera, time, nearPoint);
       target = nearPoint;
+    } else if (momentMode && camera) {
+      // Al lado del avatar, a la derecha de la cámara: visible, sin tapar.
+      const cx = camera.position.x - body.x; const cz = camera.position.z - body.z;
+      const len = Math.hypot(cx, cz) || 1;
+      target = new THREE.Vector3(body.x + (cz / len) * 1.0, body.y + 1.6 + Math.sin(time * 3) * 0.08, body.z - (cx / len) * 1.0);
     } else {
       target = new THREE.Vector3(
         body.x - Math.sin(r) * 0.9 + Math.cos(r) * 0.5,
@@ -182,7 +194,8 @@ export function createHero({ scene, loader }) {
     pix.scale.copy(pixBase).multiplyScalar(pulse * (1 + (nearScale - 1) * nearAmount));
     talkLight.intensity = talkAmount * (1.4 + Math.sin(time * 14) * 0.6);
     snap = false;
+    light.update(dt, time);
   }
 
-  return { group, pix, loadModels, update, snapPix() { snap = true; }, setTalking(value) { talking = Boolean(value); } };
+  return { group, pix, light, loadModels, update, snapPix() { snap = true; }, setTalking(value) { talking = Boolean(value); }, setMomentMode(value) { momentMode = Boolean(value); } };
 }

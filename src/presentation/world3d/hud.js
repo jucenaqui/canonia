@@ -122,6 +122,16 @@ export function createHud({ container, texts, zones, onSheet = () => {}, onPause
       }
     },
 
+    /** Pulso brillante del círculo de una zona (momento de luz nueva). */
+    pulseZone(zoneId) {
+      const pip = pips.get(zoneId);
+      if (!pip) return;
+      pip.classList.remove('light-pulse');
+      void pip.offsetWidth; // reinicia la animación
+      pip.classList.add('light-pulse');
+      setTimeout(() => pip.classList.remove('light-pulse'), 1900);
+    },
+
     setSparks(count) { sparkValue.textContent = String(Math.max(0, Math.floor(count))); },
 
     /** Una chispa recogida: el contador da un saltito. */

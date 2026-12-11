@@ -298,6 +298,23 @@ button.is-current { background: rgba(31, 122, 77, 0.12); border-color: var(--suc
 .hud-pip { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; border: 2px solid var(--panel-line); color: var(--muted); background: #fff; }
 .hud-pip.current { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px rgba(106, 77, 245, 0.2); }
 .hud-pip.done { background: var(--success); border-color: var(--success); color: #fff; }
+/* Momento de luz nueva: pulso del círculo de la zona y letrero sobre el mundo */
+.hud-pip.light-pulse { animation: light-pip 1.8s ease-out 1; position: relative; z-index: 1; }
+@keyframes light-pip {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 211, 110, 0.95); }
+  20% { transform: scale(1.7); box-shadow: 0 0 0 6px rgba(255, 211, 110, 0.85), 0 0 22px 8px rgba(22, 181, 219, 0.75); }
+  45% { transform: scale(1.15); box-shadow: 0 0 0 3px rgba(255, 211, 110, 0.6), 0 0 14px 4px rgba(22, 181, 219, 0.5); }
+  70% { transform: scale(1.4); box-shadow: 0 0 0 5px rgba(255, 211, 110, 0.5), 0 0 18px 6px rgba(22, 181, 219, 0.5); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 211, 110, 0); }
+}
+body.is-light-moment .w3d-tip, body.is-light-moment .hud-pix { display: none !important; }
+body.is-light-moment .w3d-buttons { visibility: hidden; } /* salto y acción no sirven durante el momento: su sitio lo ocupa "Saltar animación" */
+.light-skip { position: absolute; z-index: 31; right: var(--gutter-right, 16px); bottom: calc(26px + env(safe-area-inset-bottom, 0px)); min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid var(--gold); background: rgba(255, 255, 255, 0.95); color: var(--ink); font: 700 0.95rem var(--font-display); box-shadow: var(--shadow); cursor: pointer; pointer-events: auto; }
+.light-banner { position: absolute; left: 50%; top: max(92px, calc(env(safe-area-inset-top, 0px) + 84px)); transform: translateX(-50%) scale(0.6); z-index: 30; pointer-events: none; text-align: center;
+  padding: 14px 34px 16px; border-radius: 26px; background: rgba(255, 255, 255, 0.97); border: 3px solid var(--gold); box-shadow: 0 0 0 3px rgba(22, 181, 219, 0.55), 0 8px 30px rgba(22, 181, 219, 0.35), var(--shadow); max-width: calc(100vw - 32px); opacity: 0; }
+.light-banner-title { font: 700 3.4rem/1.05 var(--font-display); color: var(--accent); letter-spacing: 0.01em; }
+.light-banner-trait { margin-top: 2px; font: 600 1.7rem/1.15 var(--font-display); color: var(--cyan); }
+@media (prefers-reduced-motion: reduce) { .hud-pip.light-pulse { animation: none; box-shadow: 0 0 0 4px rgba(255, 211, 110, 0.9), 0 0 14px 4px rgba(22, 181, 219, 0.6); } }
 .hud-sparks { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); box-shadow: var(--shadow); font-family: var(--font-display); font-weight: 700; }
 .hud-spark-icon { color: var(--gold); font-size: 18px; line-height: 1; }
 .hud-spark-loss { font-size: 14px; font-weight: 700; color: var(--danger); opacity: 0; }
@@ -496,6 +513,41 @@ button.more-toggle { background: transparent; }
 .time-routine { font-size: 14px; }
 .time-floor button { width: 100%; min-height: 44px; }
 
+/* Zona 4, tiempo (D112): "Tu semana en directo" (la semana pasa día a día; constancia y energía) */
+.week-body { gap: 10px; }
+.week-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+.week-head h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.week-exit { flex: none; min-height: 44px; padding: 8px 14px; }
+.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.week-day { text-align: center; border-radius: 10px; padding: 6px 0; background: #fff; border: 2px solid var(--panel-line); font-size: 13px; font-weight: 600; color: var(--muted); transition: transform .2s; }
+.week-day.is-ok { background: #E6F9FD; border-color: var(--cyan-bright); color: var(--ink); }
+.week-day.is-bad { background: #FDECEF; border-color: #E5637A; color: var(--ink); }
+.week-day.is-today { border-color: var(--accent); background: #F1EDFF; color: var(--ink); transform: translateY(-3px); }
+.week-bars { display: grid; gap: 8px; }
+.week-bar-label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); text-align: left; }
+.week-track { height: 14px; border-radius: 999px; background: #E8E6F4; overflow: hidden; }
+.week-fill { display: block; height: 100%; width: 0; border-radius: 999px; transition: width .5s; }
+.week-fill.is-constancy { background: linear-gradient(90deg, var(--cyan-bright), var(--accent)); }
+.week-fill.is-energy { background: linear-gradient(90deg, #4BB58A, var(--gold)); }
+.week-scene { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 14px; border-radius: 18px; background: var(--panel); border: 1px solid var(--panel-line); box-shadow: var(--shadow); }
+.week-kicker { font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+.week-title { margin: 0; font-family: var(--font-display); font-size: 1.25rem; line-height: 1.2; overflow-wrap: anywhere; }
+.week-text { margin: 0; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.week-options { display: grid; gap: 8px; margin-top: 4px; }
+.week-option { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; min-height: 48px; padding: 12px 14px; border: 0; border-radius: 14px; background: #F1F0FA; color: var(--ink); font: inherit; font-size: 16px; cursor: pointer; overflow-wrap: anywhere; }
+.week-option:hover { background: #E8E4FF; }
+.week-option small { font-size: 13px; color: var(--muted); }
+.week-pix { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius); background: #F3F1FF; border: 1px solid var(--panel-line); text-align: left; line-height: 1.4; overflow-wrap: anywhere; }
+.week-pix b { color: var(--accent); flex: none; }
+.week-actions { flex-wrap: wrap; }
+.week-actions button { min-height: 44px; }
+.week-float { position: absolute; left: 50%; top: 40%; transform: translate(-50%, 0); font-weight: 800; font-size: 18px; pointer-events: none; animation: week-up 1.1s forwards; text-shadow: 0 1px 0 #fff; z-index: 3; }
+.week-float.is-good { color: var(--accent); }
+.week-float.is-bad { color: #E5637A; }
+@keyframes week-up { to { transform: translate(-50%, -60px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .week-float { animation: none; opacity: 0; } .week-day.is-today { transform: none; } .week-fill { transition: none; } }
+@media (max-height: 480px) { .week-text { display: none; } }
+
 /* Zona 3, audiencia (007): ficha de la persona, cápsula y "Otra persona" */
 .audience-screen select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px; padding: 10px 12px; width: 100%; min-height: 44px; box-sizing: border-box; }
 .audience-screen .row.actions button { min-height: 44px; }
@@ -557,7 +609,7 @@ button.more-toggle { background: transparent; }
 .comp-low .comp-seg.on { background: #2f9e68; }
 .comp-unknown .comp-seg { background: transparent; border: 1px dashed #7b5cff; }
 
-/* Ampliación de un anuncio (?anuncio=1) */
+/* Ampliación de un anuncio (009) */
 .ad-zoom { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(14, 12, 32, 0.88); backdrop-filter: blur(6px); padding: max(12px, env(safe-area-inset-top, 0px)) var(--gutter-right) max(12px, env(safe-area-inset-bottom, 0px)) var(--gutter-left); }
 .ad-zoom-head { width: min(100%, calc((100dvh - 150px) * 16 / 9)); display: flex; align-items: center; gap: 10px; color: #fff; }
 .ad-zoom-tag { background: #fff; color: var(--ink); font: 700 0.85rem var(--font-display); padding: 5px 12px; border-radius: 999px; }
@@ -568,9 +620,11 @@ button.more-toggle { background: transparent; }
 .ad-zoom-media { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ad-zoom-hint { margin: 0; color: rgba(255,255,255,.8); font-size: 0.9rem; text-align: center; }
 
-/* Aviso al tocar el anuncio ampliado (?anuncio=1) */
+/* Aviso al tocar el anuncio ampliado */
 .ad-zoom-frame { position: relative; }
-.ad-zoom-cta { position: absolute; padding: 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+.ad-zoom-cta { position: absolute; left: 4%; bottom: 7%; min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--gold); color: var(--ink); font: 700 1rem var(--font-display); cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.ad-zoom-sound { position: absolute; right: 3%; bottom: 7%; min-height: 48px; padding: 0 18px; border: 2px solid rgba(255,255,255,.85); border-radius: 999px; background: rgba(30,27,58,.9); color: #fff; font: 700 0.95rem var(--font-display); cursor: pointer; }
+.ad-zoom-sound:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .ad-zoom-cta[hidden] { display: none; }
 .ad-zoom-cta:hover { box-shadow: 0 0 0 3px #fff, 0 0 18px rgba(255,255,255,.7); }
 .ad-zoom-cta:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
@@ -587,3 +641,9 @@ button.more-toggle { background: transparent; }
 .ai-notice-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
 .ai-notice .actions { display: flex; flex-direction: column; gap: 10px; }
 .ai-notice .actions button { width: 100%; min-height: 48px; }
+
+/* Zona 5 (D113): "Tus 90 días en directo" reutiliza las clases week-*; seis paradas y la barra dorada de avance. */
+.week-days.is-six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.week-fill.is-progress { background: linear-gradient(90deg, var(--gold), #F0D27A); }
+.goal-guess-buttons { display: grid; gap: 10px; margin: 4px 0; }
+.goal-guess-buttons button { min-height: 56px; font-size: 17px; }

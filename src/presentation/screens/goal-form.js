@@ -159,3 +159,31 @@ export function openGoalForm({ container, text, indicators, weeklyPosts, validat
   render();
   return { close: f.close, element: f.root };
 }
+
+/**
+ * Pregunta de la práctica (D113): "¿Aguanta o es trampa?" antes de cruzar el arco, con dos botones grandes y "Salir".
+ * No aprueba nada: devuelve la apuesta (`true` = cree que aguanta) y el juego la compara con lo que diga el detector.
+ * @param {object} o
+ * @param {HTMLElement} o.container
+ * @param {object} o.text `GOAL_ZONE.screen.guess`
+ * @param {string} o.goalText La meta que lleva el jugador (texto plano).
+ * @param {(holds: boolean) => void} o.onGuess
+ * @param {() => void} [o.onClose]
+ */
+export function openGuessScreen({ container, text, goalText, onGuess, onClose }) {
+  const f = frame(container, text.title, onClose);
+  const onKey = (event) => { if (event.key === 'Escape') { event.preventDefault(); f.close(); } };
+  document.addEventListener('keydown', onKey);
+  const close = () => { document.removeEventListener('keydown', onKey); f.close(); };
+  const answer = (holds) => { close(); onGuess(holds); };
+  replace(f.body,
+    h('p', { class: 'lead', text: text.lead }),
+    h('div', { class: 'goal-card' }, [h('p', { class: 'goal-text', text: goalText })]),
+    h('div', { class: 'goal-guess-buttons' }, [
+      button(text.holds, () => answer(true), 'primary'),
+      button(text.trap, () => answer(false), 'primary'),
+    ]),
+    h('div', { class: 'row actions' }, [button(text.exit, close)]),
+  );
+  return { close, element: f.root };
+}

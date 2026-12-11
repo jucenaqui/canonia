@@ -46,6 +46,18 @@ async function fixture({ threeVersion = '0.160.0' } = {}) {
   return { base, root, three, out: path.join(root, 'dist') };
 }
 
+test('reescribe el import map de las páginas de admin/ con ruta ../vendor', async () => {
+  const f = await fixture();
+  try {
+    await put(path.join(f.root, 'admin', 'anuncios.html'), HTML);
+    await buildWeb({ root: f.root, threeDir: f.three });
+    const page = await readFile(path.join(f.out, 'admin', 'anuncios.html'), 'utf8');
+    assert.doesNotMatch(page, /cdn\.jsdelivr\.net/);
+    assert.match(page, /"\.\.\/vendor\/three\/build\/three\.module\.js"/);
+    assert.equal(await readFile(path.join(f.out, 'admin', 'index.html'), 'utf8'), '<html></html>');
+  } finally { await rm(f.base, { recursive: true, force: true }); }
+});
+
 test('copia solo index.html, src/, assets/ y three.js local', async () => {
   const f = await fixture();
   try {

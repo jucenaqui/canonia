@@ -12,6 +12,7 @@ import { ZONE_RULES } from './application/zones/index.js';
 import { createDemoAiAdapter } from './adapters/ai/demo-ai-adapter.js';
 import { createClaudeSampleAdapter } from './adapters/ai/claude-sample-adapter.js';
 import { createServerAiAdapter, newPlayerId } from './adapters/ai/server-ai-adapter.js';
+import { createServerAdsAdapter } from './adapters/ads/server-ads-adapter.js';
 import { BrowserProgressStore } from './adapters/storage/browser-progress-store.js';
 import { MemoryProgressStore } from './adapters/storage/memory-progress-store.js';
 import { es } from './content/es.js';
@@ -147,7 +148,9 @@ export async function composeApp({ env = globalThis, content = null, getStorage,
   const { store, storageAvailable } = await chooseStore({ getStorage, key: storeKey });
   const session = content ? new GameSession({ content, store, ai }) : null;
   const aiSwitch = session ? createAiSwitch({ session, detected, prefs: aiPrefs, fetchFn: env.fetch?.bind(env) }) : null;
-  return { events, ai, aiMode: detected.mode, store, storageAvailable, session, aiSwitch };
+  // Anuncios (009): dentro de Claude no hay servidor de Canonia, así que no se pide nada.
+  const ads = createServerAdsAdapter({ insideClaude: typeof env.claude?.use === 'function', ...(env.fetch ? { fetchFn: env.fetch.bind(env) } : {}) });
+  return { events, ai, ads, aiMode: detected.mode, store, storageAvailable, session, aiSwitch };
 }
 
 // --- Mundo 3D: es el juego (006, T042) ---
@@ -214,7 +217,7 @@ async function boot() {
       try { view?.voice?.unlock(); } catch { /* sin audio: se entra igual y "Escuchar a PIX" queda de respaldo */ }
       splash.classList.add('is-done');
       setTimeout(() => { splash.hidden = true; }, 600);
-      view?.askAiNoticeIfNeeded?.(); // 008: el aviso de IA va antes del primer uso de la IA del servidor
+      // 008: el aviso de IA ya no sale aquí: lo muestra la vista al entrar a la primera zona (tras su presentación).
     }, { once: true });
   });
   const { createZoneGames } = await import('./presentation/world3d/zone-games.js');
@@ -241,6 +244,7 @@ async function boot() {
     worldId: WORLD_1_ID, // para recordar dónde reaparecer al recargar (T041)
     minigames: app.minigames,
     zoneGames, // registro de juegos de las zonas 2 a 5 (007): cada zona registra el suyo con zoneGames.register(zoneId, factory)
+    ads: app.ads ?? null, // anuncios del servidor (009)
     zoneProposals: app.zoneProposals ?? null, // casos de uso de propuestas (007); null hasta que la aplicación los ofrezca
     // "Empezar de nuevo" vive en la pausa, con confirmación: borra lo guardado y recarga.
     aiChoice: app.aiSwitch?.available ? {

@@ -8,9 +8,11 @@
 
 import { THREE } from '../three.js';
 import { placeModel } from '../assets.js';
+import { fadeNearCamera } from '../big-sign.js';
 import { createWander, stepWander, seedFrom } from '../enemy-math.js';
 import { NICHE_CLIMB_TEXT, NICHE_COMPETITION_STYLE, NICHE_STALLS } from '../../../content/world-1/zone-niche.js';
 import { createBaseKit } from '../round-base.js';
+import { createSpeechDirector, isProtectedLine } from './speech-queue.js';
 import { createClimbLogic, CLIMB_TUNING, FLOOR, arrangeOptions, withOwnOption, checkOwnText, fallDetected, createPrefetchCache, crowdPush, CROWD_PUSH, createDoorway, insideDoorway } from './climb-logic.js';
 
 const GOLD = 0xd9b25a;
@@ -53,6 +55,7 @@ function canvasSprite(width, height, scaleW, draw) {
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
   const sprite = new THREE.Sprite(material);
   sprite.scale.set(scaleW, scaleW * height / width, 1);
+  fadeNearCamera(sprite, scaleW);
   return { sprite, dispose() { texture.dispose(); material.dispose(); } };
 }
 
@@ -107,22 +110,19 @@ export function createClimbGame(ctx) {
   const stallName = (id) => NICHE_STALLS.find((s) => s.id === id)?.name ?? '';
 
   let destroyed = false;
-  const said = new Set();
-  // Las pistas de la escalada van en fila: cada una espera a que termine la anterior. Con la IA del servidor
-  // las opciones tardan unos segundos y, si se cortaban entre sí, PIX empezaba tres frases y no acababa ninguna.
-  // "when" se revisa justo antes de hablar: si ya no aplica (por ejemplo, las opciones ya llegaron), se omite.
-  // "interrupt": al pisar otra plataforma o bajar, PIX corta lo que dice, olvida las pistas en fila y habla de ese piso.
-  let speechChain = Promise.resolve();
-  let speechGen = 0;
-  const sayOnce = (key, { when, interrupt = false } = {}) => {
-    if (said.has(key)) return Promise.resolve(false);
-    said.add(key);
-    if (interrupt) { speechGen += 1; speechChain = Promise.resolve(); }
-    const gen = speechGen;
-    const turn = speechChain.then(() => (destroyed || gen !== speechGen || (when && !when()) ? false : Promise.resolve(ctx.say(key)).catch(() => false)));
-    speechChain = turn.catch(() => false);
-    return turn;
-  };
+  // Voz de PIX en la torre: una frase a la vez, la más reciente gana (speech-queue.js). Las frases de piso se dicen cuando el jugador
+  // aterriza y se queda; las pistas solo suenan con silencio y si siguen teniendo sentido, o se descartan.
+  const speech = createSpeechDirector({
+    say: (key) => { try { Promise.resolve(ctx.say(key, isProtectedLine(key) ? undefined : { yieldToProtected: true })).catch(() => false); } catch { /* sin voz */ } },
+    stop: () => ctx.stopSpeech?.(),
+    isSpeaking: () => Boolean(ctx.isSpeaking?.()),
+    isProtectedSpeaking: () => Boolean(ctx.isProtectedSpeaking?.()),
+    isMuted: () => Boolean(ctx.isSpeechHeld?.()),
+  });
+  /** Frase del piso donde está el jugador ahora (o el que se indique). */
+  const sayFloor = (key, options) => speech.floor(key, logic.current, options);
+  /** Pista que solo vale mientras el jugador siga en el piso donde se pidió (y `when`, si lo hay). */
+  const hintHere = (key, when = () => true) => { const level = logic.current; return speech.hint(key, { when: () => !destroyed && logic.current === level && when() }); };
   /** Pistas del piso de abajo: solo si el jugador sigue en él cuando le toca hablar a PIX. */
   const onBase = () => !approvedMode && logic.current?.floor === FLOOR.BASE;
 
@@ -332,6 +332,7 @@ export function createClimbGame(ctx) {
     canvas.width = 512; canvas.height = 256;
     drawFlag(canvas.getContext('2d'), 512, 256, label);
     const texture = new THREE.CanvasTexture(canvas);
+    texture.userData.floatingText = true; // se oculta durante el momento de luz nueva
     texture.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
     const planeGeometry = new THREE.PlaneGeometry(1.9, 0.95);
@@ -546,8 +547,8 @@ export function createClimbGame(ctx) {
     ctx.setFullJump?.(CLIMB_TUNING.oneTapFullJump);
     shown = null; idle = 0; jumped = false;
     updateStatus(); refreshVisibility();
-    if (approvedMode) { guideToPortal(); updateBar(); sayOnce('niche.climb.approved'); return true; }
-    Promise.resolve(sayOnce('niche.climb.base', { interrupt: true })).then((spoke) => { if (spoke) return sayOnce('niche.climb.edges', { when: onBase }); return false; });
+    if (approvedMode) { guideToPortal(); updateBar(); return true; } // la frase de aprobación la dice solo la vista (zone-view), tras el momento de luz
+    sayFloor('niche.climb.base', { then: [{ key: 'niche.climb.edges', when: onBase }] });
     ensureOptions(); updateBar();
     return true;
   }
@@ -707,7 +708,7 @@ export function createClimbGame(ctx) {
     const mine = ++token;
     pendingSig = sig;
     setBusy(true);
-    const timer = setTimeout(() => sayOnce('niche.climb.waiting', { when: () => busy && onBase() }), 1200);
+    const timer = setTimeout(() => hintHere('niche.climb.waiting', () => busy && onBase()), 1200);
     let result;
     const early = fresh ? null : prefetch.take(sig); // lo pedido de antemano, si lo hay
     try {
@@ -729,7 +730,7 @@ export function createClimbGame(ctx) {
       guideData = result.guide ? makeGuide(deck, result.guide) : null;
       if (result.exhausted && !result.batch) {
         if (key) logic.setDeck(key, { index: Math.max(0, (result.total ?? 5) - 1), total: result.total ?? 5, exhausted: true });
-        sayOnce('niche.climb.allSeen');
+        hintHere('niche.climb.allSeen');
         await reviewAt(deck, sig, 0, T.notices?.wrapped ?? '');
         return;
       }
@@ -753,7 +754,7 @@ export function createClimbGame(ctx) {
     syncVisuals();
     updateBar(notice);
     if (deck.level === 'sub') prefetchMicros();
-    if (list.length) sayOnce('niche.climb.options', { when: onBase }); // la pista de "otras opciones" se dice una vez por zona, tras ver las primeras
+    if (list.length) hintHere('niche.climb.options', onBase); // la pista de "otras opciones" se dice una vez por zona, tras ver las primeras
   }
 
   async function reviewAt(deck, sig, index, notice) {
@@ -774,7 +775,7 @@ export function createClimbGame(ctx) {
     const key = keys.get(sig);
     if (!key) { loadDeck(deck); return; }
     const plan = logic.planMore(key);
-    if (plan.kind === 'review') { if (plan.wrapped) sayOnce('niche.climb.allSeen'); reviewAt(deck, sig, plan.index, plan.notice); } else loadDeck(deck, { fresh: true, notice: plan.notice });
+    if (plan.kind === 'review') { if (plan.wrapped) hintHere('niche.climb.allSeen'); reviewAt(deck, sig, plan.index, plan.notice); } else loadDeck(deck, { fresh: true, notice: plan.notice });
   }
 
   function previousOptions() {
@@ -807,7 +808,7 @@ export function createClimbGame(ctx) {
     logic.setOptions(floor, withOwnOption(shownNow, checked.text));
     syncVisuals();
     updateBar();
-    ctx.say('niche.climb.own');
+    speech.hint('niche.climb.own');
     refineOwn(deck, sig, entry, floor);
     return { ok: true };
   }
@@ -859,7 +860,7 @@ export function createClimbGame(ctx) {
   // --- "Otro" y "No sé, recomiéndame" ---
   function approveOther(draft) {
     if (!draft?.mainNiche || !draft.subNiche || !draft.microNiche) return;
-    ctx.say('niche.publicLabel');
+    speech.hint('niche.publicLabel');
     ctx.requestApproval({ type: 'own', mainNiche: draft.mainNiche, subNiche: draft.subNiche, microNiche: draft.microNiche, ...(draft.publicLabel ? { publicLabel: draft.publicLabel } : {}) });
   }
 
@@ -870,7 +871,7 @@ export function createClimbGame(ctx) {
     if (!result?.ok) return { ok: false, reason: result?.reason ?? 'failed' };
     runtime.markRecommended(zoneId, result.stallId); // la estrella; no sube ni aprueba por el jugador
     const name = stallName(result.stallId);
-    ctx.say('incomeSource.recommended');
+    speech.hint('incomeSource.recommended');
     return { ok: true, name, reason: result.fromAi ? result.reason : '', stallId: result.stallId };
   }
 
@@ -892,9 +893,9 @@ export function createClimbGame(ctx) {
   function arrived(result) {
     const floor = result.level.floor;
     idle = 0;
-    if (floor === FLOOR.SUB) sayOnce('niche.climb.sub', { interrupt: true });
-    else if (floor === FLOOR.MICRO) sayOnce('niche.climb.micro', { interrupt: true });
-    else if (floor === FLOOR.SUMMIT) sayOnce('niche.climb.summit', { interrupt: true });
+    if (floor === FLOOR.SUB) sayFloor('niche.climb.sub');
+    else if (floor === FLOOR.MICRO) sayFloor('niche.climb.micro');
+    else if (floor === FLOOR.SUMMIT) sayFloor('niche.climb.summit');
     afterMove();
   }
 
@@ -906,6 +907,7 @@ export function createClimbGame(ctx) {
   }
 
   function onFrame({ dt, time, body, actionPressed }) {
+    speech.tick(dt, { floorId: logic.state.stage === 'plaza' ? null : (approvedMode ? 'approved' : logic.current), grounded: body.onGround });
     if (logic.state.stage === 'plaza') return;
     status.style.visibility = ctx.isBusy?.() ? 'hidden' : ''; // con una tarjeta o presentación encima, no tapa
     ctx.setFullJump?.(CLIMB_TUNING.oneTapFullJump); // un toque da el salto completo en la torre (D81)
@@ -934,7 +936,7 @@ export function createClimbGame(ctx) {
         if (fall) {
           const target = visuals.get(fall.level) ?? visuals.get(baseLevel);
           if (target) placeOn(target);
-          if (fall.kind === 'below') sayOnce('niche.climb.down', { interrupt: true });
+          if (fall.kind === 'below') sayFloor('niche.climb.down');
           afterMove();
         }
       }
@@ -960,14 +962,14 @@ export function createClimbGame(ctx) {
         if (result.type === 'down' && result.level) {
           const vis = visuals.get(result.level);
           if (vis) placeOn(vis);
-          sayOnce('niche.climb.down', { interrupt: true });
+          sayFloor('niche.climb.down');
           afterMove();
         }
       }
     }
 
     // Un rato quieto en un piso de elegir sin pedir nada: PIX recuerda las otras opciones (una vez por zona).
-    if (!approvedMode && body.onGround && barWanted()) { idle += dt; if (idle > IDLE_HINT_SECONDS) { idle = -1e9; sayOnce('niche.climb.options'); } }
+    if (!approvedMode && body.onGround && barWanted()) { idle += dt; if (idle > IDLE_HINT_SECONDS) { idle = -1e9; hintHere('niche.climb.options', onBase); } }
   }
 
   return {
@@ -994,6 +996,7 @@ export function createClimbGame(ctx) {
     },
     destroy() {
       destroyed = true;
+      speech.clear();
       token++;
       clearTimeout(noticeTimer);
       observer?.disconnect();

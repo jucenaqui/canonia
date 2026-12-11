@@ -153,6 +153,33 @@ export const SAVED_GAME_VERSION = 1;
  */
 
 /**
+ * Puerto de anuncios (spec 009). Nunca lanza: ante cualquier fallo devuelve la lista vacía.
+ * @typedef {object} AdsPort
+ * @property {() => Promise<{ pantallas: AdScreenSpec[], anuncios: Record<string, AdSpec> }>} listar
+ */
+/**
+ * @typedef {object} AdScreenSpec
+ * @property {string} id
+ * @property {string} lugar
+ * @property {'N'|'S'|'E'|'O'} pared
+ * @property {'izq'|'cen'|'der'} tramo
+ * @property {number} corrido
+ * @property {number} alto
+ * @property {number} ancho
+ * @property {number} segundos
+ * @property {string[]} anuncios
+ */
+/**
+ * @typedef {object} AdSpec
+ * @property {string} marca
+ * @property {'imagen'|'video'} tipo
+ * @property {string} boton
+ * @property {string} enlace
+ * @property {string} archivo
+ * @property {string} portada
+ */
+
+/**
  * Partida guardada (data-model.md, "Qué se conserva").
  * @typedef {object} SavedGame
  * @property {number} version

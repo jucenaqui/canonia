@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba del modo editor del mundo (spec 009)</title>
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #1e1b3a; color: #fff; }
+  #bar { position: fixed; top: 8px; left: 8px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; max-width: 95vw; }
+  button { padding: 6px 10px; border: 0; border-radius: 8px; background: #fff; color: #1a1433; font-weight: 600; cursor: pointer; }
+  button.on { background: #19c6e6; }
+  #info { position: fixed; bottom: 8px; left: 8px; z-index: 2; font-size: 13px; background: rgba(0,0,0,.55); padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; }
+  canvas { width: 100vw; height: 100vh; display: block; }
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"></div>
+<div id="info"></div>
+<script type="module">
+import { createWorldEditor } from '../../../../src/presentation/world3d/world-editor.js';
+
+const ROOT = '../../../../';
+const editor = createWorldEditor({
+  canvas: document.getElementById('c'),
+  modelsPath: `${ROOT}assets/models/packed/`,
+  backgroundPath: `${ROOT}assets/backgrounds/pix-central-isla.jpg`,
+  onSeleccionar: (id) => { editor.seleccionar(id); show(); },
+});
+window.editor = editor;
+
+const anuncios = {
+  a1: { id: 'a1', marca: 'Marca uno', tipo: 'imagen', boton: 'Ver', enlace: 'https://example.com', archivo: '', portada: '' },
+  a2: { id: 'a2', marca: 'Marca dos', tipo: 'imagen', boton: 'Ver', enlace: 'https://example.com', archivo: '', portada: '' },
+};
+const pantallas = [
+  { id: 'p-hall', lugar: 'hall', pared: 'E', tramo: 'cen', corrido: 0, alto: 3, ancho: 6.4, segundos: 7, anuncios: ['a1', 'a2'] },
+  { id: 'p-income', lugar: 'incomeSource', pared: 'N', tramo: 'cen', corrido: 0, alto: 3, ancho: 6.4, segundos: 7, anuncios: ['a1'] },
+  { id: 'p-niche', lugar: 'niche', pared: 'N', tramo: 'izq', corrido: 0, alto: 3, ancho: 6.4, segundos: 7, anuncios: ['a2'] },
+  { id: 'p-aud', lugar: 'audience', pared: 'E', tramo: 'cen', corrido: 0, alto: 3, ancho: 6.4, segundos: 7, anuncios: [] },
+  { id: 'p-time', lugar: 'timeAvailable', pared: 'S', tramo: 'der', corrido: 0, alto: 3, ancho: 6.4, segundos: 7, anuncios: ['a1'] },
+  { id: 'p-goal', lugar: 'goal90Days', pared: 'O', tramo: 'cen', corrido: 0, alto: 3, ancho: 6.4, segundos: 7, anuncios: ['a2'] },
+];
+editor.ponerPantallas(pantallas, anuncios);
+
+let lugar = 'hall';
+const bar = document.getElementById('bar');
+const info = document.getElementById('info');
+const buttons = [];
+function add(label, onClick, group) {
+  const b = document.createElement('button'); b.textContent = label; b.dataset.group = group;
+  b.onclick = () => { onClick(); show(); }; bar.append(b); buttons.push({ b, label, group }); return b;
+}
+for (const l of editor.lugares) add(l, () => { lugar = l; editor.irA(lugar); }, 'lugar');
+add('quitar selección', () => editor.seleccionar(null), 'x');
+function show() {
+  for (const { b, label, group } of buttons) b.classList.toggle('on', group === 'lugar' && label === lugar);
+  const c = editor.cajas(lugar);
+  info.textContent = `${lugar}\ncajas de choque: ${c.cajas.length}\nentrada: ${c.entrada ? `${c.entrada.x.toFixed(1)}, ${c.entrada.y.toFixed(2)}, ${c.entrada.z.toFixed(1)}` : '-'}`;
+}
+// ?lugar=niche&sel=p-niche para abrir directo en un lugar
+const q = new URLSearchParams(location.search);
+if (q.get('lugar')) lugar = q.get('lugar');
+editor.irA(lugar);
+if (q.get('sel')) editor.seleccionar(q.get('sel'));
+show();
+editor.loadModels().then(() => { document.title += ' (listo)'; window.editorListo = true; show(); });
+</script>
+</body>
+</html>

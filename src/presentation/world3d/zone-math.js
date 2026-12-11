@@ -108,10 +108,26 @@ export function focusLine(object, content) {
   return content.options.find((o) => o.id === object.id)?.short ?? '';
 }
 
+/**
+ * Cajas de choque de un objeto (zona 5, D113): `solids` declara varias, en ejes del mundo y relativas al objeto
+ * (`dx`, `dz`, medias medidas `hx`, `hz` y alto `h` sobre el suelo de la zona); si no, la caja única de `solid`.
+ * `solidHeight` (si existe) manda sobre `height` para el alto del choque.
+ */
+export function solidBoxes(object, top) {
+  if (Array.isArray(object.solids)) {
+    return object.solids.map((s) => ({
+      minX: object.x + s.dx - s.hx, maxX: object.x + s.dx + s.hx, minZ: object.z + s.dz - s.hz, maxZ: object.z + s.dz + s.hz,
+      minY: top - 1, maxY: top + s.h,
+    }));
+  }
+  const box = solidBox(object, top);
+  return box ? [box] : [];
+}
+
 /** Caja de choque de un objeto sólido, o null si no choca. */
 export function solidBox(object, top) {
   if (!object.solid) return null;
-  return { minX: object.x - object.solid, maxX: object.x + object.solid, minZ: object.z - object.solid, maxZ: object.z + object.solid, minY: top - 1, maxY: top + object.height };
+  return { minX: object.x - object.solid, maxX: object.x + object.solid, minZ: object.z - object.solid, maxZ: object.z + object.solid, minY: top - 1, maxY: top + (object.solidHeight ?? object.height) };
 }
 
 /** Memoria de frases "ya dichas": cada clave se dice una sola vez por partida (no se guarda en disco). */
@@ -156,4 +172,18 @@ export function introMode({ muted, unlocked, supported }) {
 /** PIX dice "ya la probaste" una sola vez por opción, si quedó jugada y no elegida, y el cierre del minijuego no habló. */
 export function shouldSayPlayed({ played, chosen, closeSpoke, alreadySaid }) {
   return Boolean(played) && !chosen && !closeSpoke && !alreadySaid;
+}
+
+/**
+ * 008: qué hacer con el aviso de IA al entrar en una zona. 'none' si no hay servidor o ya se respondió;
+ * 'pending' si el mundo está ocupado (carga, presentación, otra pantalla): sale en cuanto quede libre; 'ask' si puede salir ya.
+ */
+export function aiNoticeAction({ available, answered, worldFree }) {
+  if (!available || answered) return 'none';
+  return worldFree ? 'ask' : 'pending';
+}
+
+/** El juego de una zona (que puede pedir a la IA al entrar) solo arranca con el aviso resuelto o sin servidor de IA. */
+export function aiReadyForGames({ available, answered }) {
+  return !available || Boolean(answered);
 }

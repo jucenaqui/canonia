@@ -45,11 +45,11 @@ export function readImportMap(html) {
 }
 
 /** Devuelve index.html con el import map apuntando a la copia local de three.js. */
-export function rewriteImportMap(html) {
+export function rewriteImportMap(html, prefix = './') {
   const map = {
     imports: {
-      three: `./${VENDOR_DIR}/build/three.module.js`,
-      'three/addons/': `./${VENDOR_DIR}/examples/jsm/`,
+      three: `${prefix}${VENDOR_DIR}/build/three.module.js`,
+      'three/addons/': `${prefix}${VENDOR_DIR}/examples/jsm/`,
     },
   };
   return html.replace(IMPORTMAP_RE, (_, open, __, close) => `${open}\n${JSON.stringify(map)}\n${close}`);
@@ -123,11 +123,27 @@ export async function buildWeb({ root, outDir = path.join(root, 'dist'), threeDi
   await cp(path.join(rootAbs, 'src'), path.join(outAbs, 'src'), { recursive: true });
   await cp(path.join(rootAbs, 'assets'), path.join(outAbs, 'assets'), { recursive: true });
   if (await exists(path.join(rootAbs, 'admin'))) await cp(path.join(rootAbs, 'admin'), path.join(outAbs, 'admin'), { recursive: true });
+  // Páginas de admin/ con import map (p. ej. anuncios.html): mismo tratamiento, con ruta relativa a dist/admin/.
+  const adminDir = path.join(outAbs, 'admin');
+  if (await exists(adminDir)) {
+    for (const entry of await readdir(adminDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.html')) continue;
+      const file = path.join(adminDir, entry.name);
+      const page = await readFile(file, 'utf8');
+      if (!IMPORTMAP_RE.test(page)) continue;
+      const fixed = rewriteImportMap(page, '../');
+      if (/cdn\.jsdelivr\.net/.test(fixed)) throw new Error(`admin/${entry.name} de dist/ todavía apunta a un CDN.`);
+      await writeFile(file, fixed);
+    }
+  }
   const finalHtml = rewriteImportMap(html);
   if (/cdn\.jsdelivr\.net/.test(finalHtml)) throw new Error('index.html de dist/ todavía apunta a un CDN.');
   await writeFile(path.join(outAbs, 'index.html'), finalHtml);
 
-  const addons = await addonsUsed(path.join(rootAbs, 'src'));
+  const addons = [...new Set([
+    ...(await addonsUsed(path.join(rootAbs, 'src'))),
+    ...((await exists(path.join(rootAbs, 'admin'))) ? await addonsUsed(path.join(rootAbs, 'admin')) : []),
+  ])].sort();
   const vendorFiles = await copyThree(threeDir, outAbs, addons);
 
   if (!(await exists(path.join(rootAbs, 'assets', 'models', 'packed')))) {

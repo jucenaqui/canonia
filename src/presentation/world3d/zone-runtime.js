@@ -9,11 +9,13 @@
 // si su modelo no debe retener la pantalla de carga. Se pueden añadir y quitar objetos en marcha (addObjects/removeObjects).
 
 import { THREE } from './three.js';
-import { placeModel } from './assets.js';
+import { placeModel, dropStrayParts } from './assets.js';
 import { buildStall, buildModelSign, buildHologram, MODEL_STALL } from './stall-model.js';
-import { adScreenEnabled } from './ad-flag.js';
+import { buildBigSign, setSignTarget, fadeNearCamera } from './big-sign.js';
+import { buildBalance } from './time-models.js';
+import { buildGoalPedestal, buildDetector, fitGoalModel, buildGoalModelFx, GOAL_MODEL_FIT } from './goal-models.js';
 import { stallVariantFromSearch, applyStallVariant } from './stall-variant.js';
-import { zoneAt, annexAt, nearestObject, actionLabel, focusLine, solidBox, ringRadius } from './zone-math.js';
+import { zoneAt, annexAt, nearestObject, actionLabel, focusLine, solidBoxes, ringRadius } from './zone-math.js';
 
 const GOLD = 0xd9b25a;
 const CYAN = 0x19c6e6;
@@ -49,7 +51,7 @@ function labelSprite(text, { width = 2.6 } = {}) {
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
   sprite.scale.set(width, width / 4, 1);
-  return sprite;
+  return fadeNearCamera(sprite, width);
 }
 
 /** Estrella de cinco puntas, para marcar la opción recomendada. */
@@ -103,6 +105,10 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
       group.add(base, orb);
       return group;
     }
+    if (spec.shape === 'none') return new THREE.Group(); // lo dibuja otro (p. ej. los balcones de la zona 4)
+    if (spec.shape === 'scale') return buildBalance(); // balanza de platos de la zona 4 (por código)
+    if (spec.shape === 'goalPedestal' || spec.shape === 'goalPedestalGold') return buildGoalPedestal(spec); // pedestales de metas de la zona 5
+    if (spec.shape === 'detector') return buildDetector(); // arco detector de la zona 5
     const color = typeof spec.color === 'number' ? spec.color : 0xd3daee;
     const round = spec.shape === 'sphere' || spec.shape === 'orb';
     const material = round ? glow(color, 1.2) : new THREE.MeshStandardMaterial({ color });
@@ -138,23 +144,26 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
     const faceTo = spec.faceTo ?? entry;
     holder.rotation.y = Math.atan2(faceTo.x - spec.x, faceTo.z - spec.z);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(ringRadius(spec), 0.05, 8, 48), mats.off);
-    ring.rotation.x = Math.PI / 2; ring.position.y = 0.03;
-    if (!spec.decor) holder.add(ring); // `decor: true`: solo adorno (luces, torres): sin aro, sin cartel y sin foco
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.03 + (spec.ringY ?? 0); // `ringY`: aro sobre un balcón elevado
+    if (!spec.decor && !spec.noRing) holder.add(ring); // `decor: true`: solo adorno (luces, torres): sin aro, sin cartel y sin foco
     // Reserva: se retira cuando el modelo carga (si no carga, se queda la forma).
     const placeholder = spec.kind === 'stall' ? buildStall({ color: spec.color, label: spec.label ?? spec.name, icon: spec.icon }) : shapeOf(spec);
     holder.add(placeholder);
-    if (!spec.decor && spec.kind !== 'stall') { // los puestos llevan su propio letrero (código y modelo)
-      const label = labelSprite(nameOf(zoneId, spec) ?? '', { width: spec.kind === 'option' ? 2.8 : 2.4 });
-      label.position.y = spec.height + 0.7;
+    if ((!spec.decor || spec.sign?.lines) && spec.kind !== 'stall') { // los puestos llevan su propio letrero (código y modelo); un adorno solo lleva cartel si declara `sign`
+      // `sign`: cartel grande (zona 4, D111: dos líneas, color y altura propios); si no, el cartel pequeño de siempre.
+      const label = spec.sign?.lines ? buildBigSign(spec.sign.lines, { color: spec.sign.color, width: spec.sign.width }) : labelSprite(nameOf(zoneId, spec) ?? '', { width: spec.kind === 'option' ? 2.8 : 2.4 });
+      label.position.y = spec.sign?.lines ? (spec.sign.y ?? spec.height + 0.7) : spec.height + 0.7;
+      if (spec.signFront) label.position.z = spec.signFront; // el cartel delante de la pantalla de su modelo (el tablero de la zona 5)
       holder.add(label);
     }
     const star = starMesh();
     star.position.y = spec.height + 1.5;
     holder.add(star);
     root.add(holder);
-    const box = solidBox(spec, zone.top);
-    if (box) boxes.push(box);
-    const object = { zoneId, spec, top: zone.top, holder, ring, star, state: 'idle', placeholder, box };
+    const solidList = solidBoxes(spec, zone.top);
+    const box = solidList[0] ?? null;
+    boxes.push(...solidList);
+    const object = { zoneId, spec, top: zone.top, holder, ring, star, state: 'idle', placeholder, box, solidList, sway: spec.shape === 'scale' ? placeholder.userData.arm ?? null : null };
     objects.push(object);
     return object;
   }
@@ -199,16 +208,19 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
   const beamBase = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), beamMaterial(glowMap, 0.9));
   beamBase.rotation.x = -Math.PI / 2;
   beamBase.position.y = 0.06;
-  // Con ?anuncio=1 la columna alta no se ve (cruzaría la pantalla de publicidad): queda un anillo, un brillo suave y una luz baja.
-  const calmBeam = typeof location !== 'undefined' && adScreenEnabled(location.search);
+  // Con anuncios en pantalla (D94) la columna alta no se ve (cruzaría las pantallas): queda un anillo, un brillo suave y una luz baja.
   const beamRing = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.06, 8, 48), new THREE.MeshBasicMaterial({ color: BEAM, transparent: true, opacity: 0.9, depthWrite: false, fog: false, toneMapped: false }));
   beamRing.rotation.x = Math.PI / 2; beamRing.position.y = 0.05;
   const beamLow = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.2, 24, 1, true), beamMaterial(rayMap, 0.22));
   beamLow.position.y = 0.6;
-  const baseScale = calmBeam ? 0.75 : 1;
-  if (calmBeam) { beamCore.visible = false; beamHalo.visible = false; beamBase.scale.setScalar(baseScale); }
-  beam.add(beamCore, beamHalo, beamBase);
-  if (calmBeam) beam.add(beamRing, beamLow);
+  let calmBeam = false;
+  function setCalmBeam(on) {
+    calmBeam = Boolean(on);
+    beamCore.visible = !calmBeam; beamHalo.visible = !calmBeam; beamRing.visible = calmBeam; beamLow.visible = calmBeam;
+    if (!calmBeam) { beamBase.scale.setScalar(1); beamLow.scale.set(1, 1, 1); beamLow.position.y = 0.6; }
+  }
+  beam.add(beamCore, beamHalo, beamBase, beamRing, beamLow);
+  setCalmBeam(false);
   for (const part of beam.children) part.renderOrder = 5;
   beam.visible = false;
   root.add(beam);
@@ -227,11 +239,17 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
 
   /** Pone el modelo en un objeto (cambia la forma provisional). */
   function attachModel(object, gltf) {
+    if (GOAL_MODEL_FIT[object.spec.model]) { try { dropStrayParts(gltf.scene); } catch { /* si falla, el modelo se ve con sus fragmentos sueltos */ } } // los de la zona 5 traen restos de la generación
     const model = placeModel(gltf, object.spec.height);
     model.rotation.y = FRONT[object.spec.model] ?? 0;
+    const goalFit = fitGoalModel(model, object.spec.model, object.spec.height); // modelos de la zona 5: giro propio y corrimiento
     if (typeof object.spec.tint === 'number') tintModel(model, object.spec.tint); // color propio (p. ej. cada persona de la plaza)
     if (object.placeholder) { object.holder.remove(object.placeholder); object.placeholder = null; }
     object.holder.add(model);
+    if (goalFit) { // estados y luces del modelo (gris, brillo, halo, luces del arco)
+      const fx = buildGoalModelFx(object.spec, model, object.spec.height);
+      if (fx) { object.holder.add(fx); object.fx = fx; fx.userData.setLights?.(object.lights); }
+    }
     if (object.spec.kind === 'stall') { // el modelo trae el panel vacío: se le pone el letrero del puesto, un poco por delante
       const sign = buildModelSign({ color: object.spec.color, label: object.spec.label ?? object.spec.name, icon: object.spec.icon });
       sign.position.set(0, MODEL_STALL.signY, MODEL_STALL.signFront); // medido sobre el modelo cargado (el frente ya mira a +z)
@@ -283,7 +301,7 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
     for (const object of objects.filter((o) => o.zoneId === zoneId && predicate(o.spec))) {
       objects.splice(objects.indexOf(object), 1);
       root.remove(object.holder);
-      if (object.box) { const i = boxes.indexOf(object.box); if (i >= 0) boxes.splice(i, 1); }
+      for (const b of object.solidList ?? []) { const i = boxes.indexOf(b); if (i >= 0) boxes.splice(i, 1); }
       if (focused === object) setFocus(null);
     }
   }
@@ -299,6 +317,11 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
   function setPlayed(zoneId, optionId) {
     const object = byId(zoneId, optionId);
     if (object && object.state !== 'chosen') { object.state = 'lit'; paint(object); }
+  }
+
+  /** Luces de criterio del arco detector de la zona (`rows`: `{ ok }` por criterio; null las apaga). */
+  function setDetectorLights(zoneId, rows) {
+    for (const object of objects.filter((o) => o.zoneId === zoneId && o.spec.shape === 'detector')) { object.lights = rows; (object.placeholder ?? object.fx)?.userData?.setLights?.(rows); }
   }
 
   /** Marca la opción recomendada con la estrella (o quita la estrella con null). */
@@ -366,6 +389,7 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
    */
   let lastTime = 0;
   function update(time, body, actionPressed) {
+    setSignTarget(body);
     const zone = zoneAt(layout.zones, body.x, body.z);
     // Un anexo (la torre de la zona 2, 007) cuenta como su zona: pasar de la plataforma a la torre y volver no es entrar otra vez.
     const countedZone = zone?.id ?? annexAt(layout.zoneAnnexes, body.x, body.z)?.zoneId ?? null;
@@ -381,6 +405,8 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
       const near = object === focused;
       object.ring.scale.setScalar(near ? 1 + Math.sin(time * 5) * 0.05 : 1);
       if (object.holo) object.holo.rotation.y = time * 0.7; // holograma del puesto: gira despacio
+      if (object.sway) object.sway.rotation.z = Math.sin(time * 0.8) * 0.12; // la balanza se balancea suave
+      (object.placeholder ?? object.fx)?.userData?.animate?.(time); // pedestales y arco de la zona 5: brillo, giro y haz
       if (object.star.visible) { object.star.rotation.y = time * 1.6; object.star.position.y = object.spec.height + 1.5 + Math.sin(time * 2) * 0.08; }
     }
     // Guía: se ve solo si hay una zona en curso y el jugador está fuera de ella; se apaga con un fundido al entrar.
@@ -395,7 +421,7 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
       if (calmBeam) {
         const slow = 0.925 + Math.sin(time * Math.PI) * 0.075; // 0,85 a 1 cada ~2 s
         beamBase.material.opacity = 0.5 * beamFade;
-        beamBase.scale.setScalar(baseScale * (1 + Math.sin(time * 2) * 0.06));
+        beamBase.scale.setScalar(0.75 * (1 + Math.sin(time * 2) * 0.06));
         beamRing.material.opacity = 0.9 * beamFade;
         beamLow.material.opacity = 0.22 * beamFade * slow;
         beamLow.scale.set(slow, slow, slow);
@@ -411,8 +437,8 @@ export function createZoneRuntime({ scene, loader, layout, boxes, controls, worl
 
   return {
     group: root,
-    loadModels, preload, update, applyCommand, addObjects, removeObjects,
-    setPlayed, markRecommended, setChosen, setActiveZone, setGuidePoint,
+    loadModels, preload, update, setCalmBeam, applyCommand, addObjects, removeObjects,
+    setPlayed, markRecommended, setChosen, setActiveZone, setGuidePoint, setDetectorLights,
     /** Con una pantalla abierta no hay botón de acción ni acciones. */
     setPaused(value) { paused = value; if (value) setFocus(null); },
     get objects() { return objects.map((o) => o.spec); },

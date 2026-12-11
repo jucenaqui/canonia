@@ -56,6 +56,12 @@ export function cameraTarget(player, yaw, aspect, closeUp = 0, pitch = 0) {
   };
 }
 
+/** Ángulo entre `a` y `b` por el camino corto (radianes). `k` va de 0 (a) a 1 (b). */
+export function lerpAngle(a, b, k) {
+  const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + diff * Math.min(1, Math.max(0, k));
+}
+
 /**
  * Fracción del camino que la cámara recorre en este paso, igual a cualquier velocidad de pantalla.
  * @param {number} dt Segundos desde el cuadro anterior.

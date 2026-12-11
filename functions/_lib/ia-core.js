@@ -23,7 +23,8 @@ export function json(body, status = 200) {
   });
 }
 
-const fail = (motivo, status = STATUS[motivo]) => json({ ok: false, motivo }, status);
+// Cada fallo se anota (sin datos del jugador) para poder ver desde el registro en vivo por qué no llegó una respuesta.
+const fail = (motivo, status = STATUS[motivo]) => { console.log(JSON.stringify({ evento: 'ia_fallo', motivo, estado: status })); return json({ ok: false, motivo }, status); };
 
 /**
  * Lo que se devuelve al navegador: solo lo que la validación aceptó, vuelto a escribir como JSON.
@@ -136,7 +137,8 @@ export async function handleAiRequest(request, baseEnv = {}, { fetchFn = globalT
     await bump(db, day, 'resultado', motivo);
     await bump(db, day, 'op_fallo', operacion);
     return fail(motivo);
-  } catch {
+  } catch (error) {
+    console.log(JSON.stringify({ evento: 'ia_excepcion', nombre: String(error?.name ?? ''), mensaje: String(error?.message ?? '').slice(0, 120) }));
     return fail('failed');
   }
 }

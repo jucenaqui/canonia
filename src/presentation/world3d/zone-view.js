@@ -6,7 +6,7 @@
 // tarjeta (onApprove de screens/zone.js), que llama a approveZoneChoice o changeZoneChoice. El resto
 // solo informa: zoneEntered, optionInspected, minigameFinished, chosenForApproval.
 
-import { WORLD3D_EVENTS, WORLD3D_COMMANDS, chosenForApprovalData } from '../../application/events.js';
+import { WORLD3D_EVENTS, WORLD3D_COMMANDS, APP_COMMANDS, chosenForApprovalData } from '../../application/events.js';
 import { createWorld3d } from './world.js';
 import { openZoneScreen, openStructuredApproval, openFlagCard } from '../screens/zone.js';
 import { openClimbPanel } from '../screens/climb.js';
@@ -20,7 +20,7 @@ import { createAssist, recordFailure, noteProgress, startEasier, tickEasier, set
 import { areaOf, buildRoute, nextSafeSpot, spawnPoint } from './route-math.js';
 import {
   createSpokenSet, createFocusMemory, shouldSayPlayed, shouldPresentZone, introKeyOf, introMode,
-  annexAt, failurePolicy, validPlacement, addSolid, removeSolid,
+  annexAt, zoneIdAt, failurePolicy, validPlacement, addSolid, removeSolid, aiNoticeAction, aiReadyForGames,
 } from './zone-math.js';
 import { openIntroScreen } from '../screens/intro.js';
 import { createMinigameRegistry, choiceStateOf } from './minigame-registry.js';
@@ -28,6 +28,12 @@ import { createPixVoice, modeFromLocation } from './pix-voice.js';
 import { PIX_LINES, pixKey } from '../../content/world-1/pix-lines.js';
 import { TIPS } from '../../content/world-1/tips.js';
 import { tipText } from './spark-math.js';
+import { lightStateOf, newTraits, TRAIT_PIX_KEY } from './hero-light-math.js';
+import { zoneOfTrait } from './light-moment-math.js';
+import { isProtectedLine, approvalAddsNothing, createSpeechHold, mergedMomentLine } from './games/speech-queue.js';
+import { createLightMoment } from './light-moment.js';
+import { celebrationPointOf } from './light-jump-math.js';
+import { NICHE_STALLS } from '../../content/world-1/zone-niche.js';
 
 const NEEDS_REVIEW = 'needsReview';
 const ASSIST_PREF_KEY = 'canonia.assistOffers';
@@ -69,7 +75,7 @@ function browserAssistPref() {
  * @param {ReturnType<typeof createPixVoice>} [deps.voice] Voz de PIX (por defecto, la grabada; ?voz=navegador para probar el respaldo).
  */
 export function startZoneView({
-  dom, layout, zoneScreens, zoneContent, texts, session, zoneFlow, events, sayText, zoneGames = createZoneGames(), zoneProposals = null,
+  dom, layout, zoneScreens, zoneContent, texts, session, zoneFlow, events, sayText, zoneGames = createZoneGames(), zoneProposals = null, ads = null,
   pieceNames = {}, minigames = createMinigameRegistry(), modelsPath, onProgress, onModelSettled, onFail = () => {},
   pixLines = PIX_LINES, tips = TIPS, worldId = null, assistPref = browserAssistPref(), voice: voiceDep = null, onRestart = null, aiChoice = null, loadingGate = null, showVoiceDiag = false,
 }) {
@@ -86,6 +92,9 @@ export function startZoneView({
   // sesión (`world3d.zonesPresented`), para que no vuelva a salir al recargar la página.
   const introduced = createSpokenSet();
   let presenting = null;
+  let aiNoticePending = false; // 008: el aviso de IA espera a que el mundo quede libre
+  let deferredEnter = null; // zona `played` cuyo juego espera la respuesta del aviso
+  const aiReady = () => aiReadyForGames({ available: Boolean(aiChoice?.available), answered: aiChoice?.noticeAnswered?.() });
 
   // Voz de PIX (D60, D61). Mientras habla, el dron se pone de frente junto al avatar; el botón con su
   // cara del marcador la silencia o la activa.
@@ -111,7 +120,12 @@ export function startZoneView({
     if (held) { heldSay = [idOrText, options]; return Promise.resolve(false); }
     return speak(idOrText, options);
   }
-  function speak(idOrText, { bubble = true, keep = false, text } = {}) {
+  // Frase protegida en curso: el movimiento no la corta; lo que el movimiento pide mientras suena se descarta (yieldToProtected).
+  let protectedRun = null;
+  // Silencio de aprobación: desde que se aprueba hasta 2 s después de la frase de aprobación, el movimiento no dice nada.
+  const approvalHold = createSpeechHold({ cap: 25000 });
+  function speak(idOrText, { bubble = true, keep = false, text, yieldToProtected = false } = {}) {
+    if (yieldToProtected && (protectedRun || approvalHold.active)) return Promise.resolve(false);
     const known = Object.hasOwn(pixLines, idOrText);
     const shown = known ? pixLines[idOrText] : (text ?? String(idOrText ?? ''));
     if (!shown) return Promise.resolve(false);
@@ -120,7 +134,11 @@ export function startZoneView({
     const showText = () => world.hud.say(shown, { ms });
     if (keep) keepUntil = Date.now() + ms;
     if (bubble) { if (willSound) world.hud.say(''); else showText(); }
-    return voice.say(known ? idOrText : shown, { onFail: () => { if (bubble && willSound) showText(); } }).then((heard) => {
+    const mine = known && isProtectedLine(idOrText) ? {} : null;
+    if (mine) protectedRun = mine; // otra protegida nueva toma el relevo
+    const release = () => { if (protectedRun === mine) protectedRun = null; };
+    return voice.say(known ? idOrText : shown, { onFail: () => { release(); if (bubble && willSound) showText(); } }).then((heard) => {
+      release();
       if (keep && heard) keepUntil = Math.min(keepUntil, Date.now() + 700);
       return heard;
     });
@@ -171,12 +189,12 @@ export function startZoneView({
       if (failure.offer && offerAssist(safe)) { onFail(reason); return; }
     }
     const now = Date.now();
-    if (now - lastFailSay > 8000) { lastFailSay = now; pixSay(reason === 'enemy' ? 'world.enemy' : 'world.fell'); }
+    if (now - lastFailSay > 8000) { lastFailSay = now; pixSay(reason === 'enemy' ? 'world.enemy' : 'world.fell', { yieldToProtected: true }); }
     onFail(reason);
   }
   function handleDefeat() {
     const now = Date.now();
-    if (now - lastDefeatSay > 8000) { lastDefeatSay = now; pixSay('world.defeated'); }
+    if (now - lastDefeatSay > 8000) { lastDefeatSay = now; pixSay('world.defeated', { yieldToProtected: true }); }
   }
   async function handleSpark(sparkId) {
     events.emit(WORLD3D_EVENTS.SPARK_COLLECTED, { sparkId });
@@ -188,8 +206,8 @@ export function startZoneView({
     if (!text) return;
     const key = pixKey.tip(result.tipUnlocked);
     // Con grabación (tips.<índice>) suena la voz de PIX; un consejo futuro sin clave se dice con la voz del navegador.
-    if (Object.hasOwn(pixLines, key)) pixSay(key, { keep: true });
-    else pixSay(`${texts.tipUnlocked} ${text}`, { text: `${texts.tipUnlocked} ${text}`, keep: true });
+    if (Object.hasOwn(pixLines, key)) pixSay(key, { keep: true, yieldToProtected: true });
+    else pixSay(`${texts.tipUnlocked} ${text}`, { text: `${texts.tipUnlocked} ${text}`, keep: true, yieldToProtected: true });
   }
   /** Consejos ya desbloqueados (`tip-<índice>`), en orden, para la ficha. */
   const unlockedTips = () => session.world3d.tipsUnlocked.map((id) => tipText(tips, Number(String(id).slice(4)))).filter(Boolean);
@@ -219,6 +237,7 @@ export function startZoneView({
     }
     // Zonas con juego propio ya alcanzables: el juego adelanta su trabajo (p. ej. pedir las personas a la IA) una sola vez.
     for (const zone of layout.zones) {
+      if (!aiReady()) break; // 008: nada pide a la IA antes de la respuesta del aviso; al responder se vuelve a llamar
       if (prepared.has(zone.id) || isApproved(zone.id) || !isPlayed(zone.id) || !isBridgeOpen(zone.id)) continue;
       prepared.add(zone.id);
       zoneGames.prepare(zone.id);
@@ -230,7 +249,7 @@ export function startZoneView({
   let minigameOpen = false;
 
   const world = createWorld3d({
-    canvas: dom.canvas, overlay: dom.overlay, layout, modelsPath, onProgress, onModelSettled,
+    canvas: dom.canvas, overlay: dom.overlay, layout, modelsPath, onProgress, onModelSettled, ads,
     onFrame(dt, info) {
       if (tickEasier(assist, dt)) world.setTuning(null);
       // Mientras el cuerpo está en el anexo de una zona (la torre), el juego de esa zona recibe el cuadro (007, T073).
@@ -260,21 +279,27 @@ export function startZoneView({
           world.zoneRuntime.setActiveZone(guideTarget(zoneId));
           refreshHud();
           events.emit(WORLD3D_EVENTS.ZONE_ENTERED, { zoneId });
-          if (isPlayed(zoneId)) zoneGames.enter(zoneId);
+          if (isPlayed(zoneId)) { if (aiReady()) zoneGames.enter(zoneId); else deferredEnter = zoneId; }
           greetZone(zoneId);
+          // 008: el aviso de IA sale aquí, la primera vez que se entra a una zona: tras la presentación si la hay.
+          askAiNotice();
         },
         onFocus({ zoneId, id, kind, text }) {
           if (isPlayed(zoneId)) { try { zoneGames.get(zoneId)?.onFocus?.({ id, kind }); } catch { /* un juego que falla no tumba el mundo */ } }
           if (Date.now() < keepUntil) return;
+          // Zona 2: dentro de la torre las notas de los puestos no suenan, y nunca encima de otra frase de PIX (una frase a la vez).
+          if (zoneId === 'niche' && (annexAt(layout.zoneAnnexes, world.body.x, world.body.z) || voice.isSpeaking())) return;
           // Zona 2 (escalada): cada puesto tiene su nota (niche.stall.<id>) y la recomendación, su frase propia.
           const key = kind === 'stall' ? pixKey.stall(zoneId, id) : (zoneId === 'niche' && kind === 'recommend' ? 'niche.climb.recommend' : pixKey.focus(zoneId, id));
           if (!focusMemory.shouldSay(key)) return; // el mismo objeto del último foco no se repite (D62)
           if (Object.hasOwn(pixLines, key)) {
-            const said = pixSay(key);
+            const said = pixSay(key, { yieldToProtected: true });
             // La primera vez que se acerca a un puesto, tras su nota, PIX explica cómo subir.
             if (kind === 'stall' && !spoken.has('niche.climb.stall') && Object.hasOwn(pixLines, 'niche.climb.stall')) {
-              spoken.add('niche.climb.stall');
-              said.then((heard) => { if (heard) pixSay('niche.climb.stall', { keep: true }); }).catch(() => {});
+              // Solo si el jugador sigue junto a ese puesto y PIX no está diciendo otra cosa; al alejarse se descarta.
+              const spot = (layout.nicheStalls ?? []).find((o) => o.id === id);
+              const stillNear = () => !spot || Math.hypot(world.body.x - spot.x, world.body.z - spot.z) < 4.5;
+              said.then((heard) => { if (heard && stillNear() && !annexAt(layout.zoneAnnexes, world.body.x, world.body.z) && !voice.isSpeaking()) { spoken.add('niche.climb.stall'); pixSay('niche.climb.stall', { keep: true, yieldToProtected: true }); } }).catch(() => {});
             }
           } else world.hud.say(text);
         },
@@ -291,6 +316,130 @@ export function startZoneView({
 
   refs.hero = world.hero;
 
+  // --- Silueta de luz del protagonista (D88, D90, D92) ---
+  // Los rasgos salen de lo aprobado en la sesión: al cargar la partida se ven igual, sin celebración. Al aprobar en
+  // vivo, el rasgo nuevo espera a que se cierre la tarjeta (queda "retenido") y entonces crece, suelta chispas y PIX
+  // lo dice después de su frase de siempre. Nada de esto detiene al jugador ni abre pantallas.
+  const worldClosed = () => Boolean(worldId) && session.worlds?.get?.(worldId)?.status === 'closed';
+  const computeLight = () => lightStateOf({
+    pieceOf: (zoneId) => { try { return pieceOf(zoneId); } catch { return null; } },
+    worldClosed: worldClosed(), stalls: NICHE_STALLS,
+  });
+  let lightTarget = computeLight();
+  /** Rasgos recién encendidos que esperan a que se cierre la tarjeta: clave → { phrase, wasOn }. */
+  const lightHeld = new Map();
+  /** Pone en la silueta lo que corresponde, sin mostrar aún los rasgos retenidos. */
+  function applyLight(options = {}) {
+    const shown = { ...lightTarget, on: { ...lightTarget.on } };
+    for (const [key, info] of lightHeld) {
+      if (key === 'full') shown.full = false;
+      else if (!info.wasOn) shown.on[key] = false;
+    }
+    world.hero.light?.setState(shown, options);
+  }
+  function sayTrait(key, spoke) {
+    const lineKey = TRAIT_PIX_KEY[key];
+    if (!lineKey || !Object.hasOwn(pixLines, lineKey)) return;
+    // No pisa otra frase de PIX: si ya hay otra en curso, se omite; si acaba de decir la de siempre, va después.
+    const go = () => { if (!voice.isSpeaking() && !presenting && !screen && !held) pixSay(lineKey, { keep: true }); };
+    if (!spoke) { go(); return; }
+    spoke.promise.then((heard) => { setTimeout(go, heard ? 250 : spoke.ms); }).catch(() => {});
+  }
+  /**
+   * Momento de luz nueva (D88 a D92): un rasgo recién encendido tiene su momento de unos 3 segundos (cámara de frente, barrido de
+   * luz, letrero, campanita; tocar lo salta). Otros cambios (el nicho que cambia de color, el mundo que se cierra) solo destellan.
+   */
+  const lightMoment = createLightMoment({
+    container: dom.overlay, texts, view: world.view, hud: world.hud, voice,
+    setScreenOpen: (open) => world.setScreenOpen(open),
+    getLight: () => world.hero.light,
+    getHero: () => world.hero,
+    getScene: () => world.scene,
+    getBody: () => world.body,
+    placeAt: (point, options) => world.placeAt(point, options),
+    setCameraYaw: (yaw) => world.setCameraYaw(yaw),
+    setSparksHidden: (value) => world.sparks.setHidden(value),
+    isBlocked: () => Boolean(screen || presenting || sheetPanel || minigameOpen || assistScreen || pauseActive),
+  });
+  let greetAfterMoment = null;
+  /** Muestra la celebración de lo retenido. `spoke`: la frase de aprobación que acaba de pedirse, si la hay. */
+  /** Espera a que PIX termine lo que esté diciendo, sin cortarlo; con tope de seguridad. */
+  async function untilVoiceFree(maxMs = 6000) {
+    const end = Date.now() + maxMs;
+    while (voice.isSpeaking() && Date.now() < end) await new Promise((r) => setTimeout(r, 120));
+  }
+  /**
+   * @param {{ key: string, text?: string } | null} [approval] La frase de aprobación de la zona. Con momento de luz se dice cuando
+   *   termina (y si lo saltan, cortando la del rasgo); sin momento, enseguida.
+   */
+  function flushHeroLight(approval = null) {
+    const releaseAfter = (spoke) => { const done = () => approvalHold.release(); if (spoke?.promise) spoke.promise.then(done, done); else done(); };
+    const sayApproval = () => { const spoke = approval ? spokenLine(approval.key, approval.text) : null; releaseAfter(spoke); return spoke; };
+    if (lightHeld.size === 0 || lightMoment.active) { sayApproval(); return; }
+    const items = [...lightHeld.entries()];
+    lightHeld.clear();
+    const first = items.find(([, info]) => info.phrase);
+    const canMoment = Boolean(first) && !presenting && !screen && Boolean(world.hero.light);
+    const celebrate = [];
+    const flash = [];
+    for (const [key, info] of items) {
+      if (canMoment && key === first[0]) continue;
+      (info.phrase ? celebrate : flash).push(key);
+    }
+    if (!canMoment) {
+      const spoke = sayApproval();
+      applyLight({ celebrate, flash });
+      if (first) sayTrait(first[0], spoke);
+      return;
+    }
+    const [key, info] = first;
+    lightHeld.set(key, info); // el rasgo sigue apagado hasta que el avatar llega y empieza el momento
+    applyLight({ celebrate, flash });
+    // El avatar viaja al punto de celebración de su zona, si está en ella (o en su torre); si no, el momento es donde está.
+    const zoneId = zoneOfTrait(key);
+    const body = world.body;
+    const here = zoneIdAt(layout.zones, layout.zoneAnnexes, body.x, body.z);
+    const inAnnex = annexAt(layout.zoneAnnexes, body.x, body.z)?.zoneId === zoneId;
+    const point = zoneId && here === zoneId ? celebrationPointOf(layout, zoneId, { inAnnex }) : null;
+    const spot = point && validPlacement(point) ? point : null;
+    voice.stop(); // el momento empieza ya: lo que PIX estuviera diciendo se corta; en él solo suena la frase del rasgo
+    // Nicho: la aprobación y el rasgo van en una sola frase durante el momento; saltar la animación no la corta.
+    const mergedKey = approval ? mergedMomentLine(approval.key) : null;
+    const merged = mergedKey && Object.hasOwn(pixLines, mergedKey) ? { spoke: null } : null;
+    const sayMerged = () => { if (!merged.spoke) merged.spoke = spokenLine(mergedKey); };
+    lightMoment.start(key, {
+      spot,
+      onMomentStart: () => { lightHeld.delete(key); applyLight({ moment: key }); },
+      onSpeak: () => { if (merged) sayMerged(); else sayTrait(key, null); },
+      onEnd: (skipped) => {
+        if (merged) {
+          sayMerged();
+          releaseAfter(merged.spoke);
+        } else if (approval && !approvalAddsNothing(approval.key)) {
+        // Recupera el control: ahora sí suena la frase de aprobación (si saltó, corta la del rasgo; si no, espera a que acabe).
+          if (skipped) { voice.stop(); sayApproval(); } else untilVoiceFree().then(() => { sayApproval(); }, () => { sayApproval(); });
+        } else releaseAfter(null);
+        if (greetAfterMoment) { const zone = greetAfterMoment; greetAfterMoment = null; if (currentZone === zone) greetZone(zone); }
+        if (lightHeld.size > 0 && !screen && !approvalOpening) flushHeroLight(null);
+      },
+    });
+  }
+  /** Recalcula la silueta desde la sesión. Un rasgo que se enciende ahora se celebra; lo ya aprobado, no. */
+  function syncHeroLight() {
+    const next = computeLight();
+    const found = newTraits(lightTarget, next);
+    const prev = lightTarget;
+    lightTarget = next;
+    for (const item of found) {
+      lightHeld.set(item.key, { phrase: item.phrase, wasOn: item.key === 'full' ? false : Boolean(prev.on[item.key]) });
+    }
+    applyLight();
+    if (found.length > 0 && !screen && !approvalOpening) flushHeroLight(null); // sin tarjeta abierta: enseguida
+  }
+  applyLight();
+  /** Frase de aprobación de la zona con lo que hace falta para encadenar la del rasgo después. */
+  const spokenLine = (key, text) => ({ promise: pixSay(key, { text, keep: true }).catch(() => false), ms: speechMs(Object.hasOwn(pixLines, key) ? pixLines[key] : (text ?? '')) });
+
   // --- Juegos de las zonas `played` (007): reciben callbacks que solo informan o piden abrir la tarjeta ---
   const NICHE_FAILED = Object.freeze({ ok: false, reason: 'failed', canGuide: false, canOwn: true });
   const safeNiche = async (call) => { try { return (await call()) ?? NICHE_FAILED; } catch { return NICHE_FAILED; } };
@@ -303,6 +452,10 @@ export function startZoneView({
       content: zoneContent[zone.id] ?? null,
       runtime: world.zoneRuntime,
       say: (idOrText, options = {}) => pixSay(idOrText, { keep: true, ...options }),
+      isSpeaking: () => voice.isSpeaking(),
+      isProtectedSpeaking: () => protectedRun !== null,
+      isSpeechHeld: () => approvalHold.active,
+      stopSpeech: () => voice.stop(),
       // Escalada: al cruzar la puerta "Volver a los puestos", el haz de luz apunta al puente de la zona siguiente.
       onApprovedReturn: () => {
         const target = guideTarget(zone.id);
@@ -364,13 +517,14 @@ export function startZoneView({
   /** Primera entrada: presentación con PIX. Después: como mucho una frase corta por visita. */
   function greetZone(zoneId) {
     if (held) { pendingGreet = zoneId; return; }
+    if (lightMoment.active) { greetAfterMoment = zoneId; return; }
     if (presenting || screen || sheetPanel) return;
     const introKey = introKeyOf(zoneId, pixLines);
     if (shouldPresentZone({ seen: introduced.has(zoneId) || session.world3d.zonesPresented.includes(zoneId), approved: isApproved(zoneId), hasIntro: Boolean(introKey) })) {
       introduced.add(zoneId);
       presentZone(zoneId, introKey);
     } else if (!isApproved(zoneId) && Object.hasOwn(pixLines, `${zoneId}.firstApproach`)) {
-      pixSay(`${zoneId}.firstApproach`, { keep: true });
+      if (!voice.isSpeaking()) pixSay(`${zoneId}.firstApproach`, { keep: true, yieldToProtected: true });
     }
   }
   let pendingGreet = null;
@@ -407,6 +561,7 @@ export function startZoneView({
       dom.overlay.classList.remove('is-presenting');
       world.setScreenOpen(false);
       updateTalking();
+      if (aiNoticePending) askAiNotice();
     }
     const showCard = () => { if (presenting === run && (!ui.cardShown || ui.choiceShown)) ui.showCard(pixLines[key]); };
     const speakIntro = () => voice.say(key, { onFail: showCard }).then((heard) => {
@@ -457,9 +612,11 @@ export function startZoneView({
       const shown = name === WORLD3D_COMMANDS.SET_CHOSEN && data?.zoneId === 'niche' && typeof data.optionId === 'string' ? { ...data, optionId: data.optionId.split('/')[0] } : data;
       world.zoneRuntime.applyCommand(name, shown); refreshHud();
       preloadUpcoming();
-      if (name === WORLD3D_COMMANDS.SET_CHOSEN || name === WORLD3D_COMMANDS.LIGHT_ZONE) zoneGames.command(name, data);
+      if (name === WORLD3D_COMMANDS.SET_CHOSEN || name === WORLD3D_COMMANDS.LIGHT_ZONE) { syncHeroLight(); zoneGames.command(name, data); }
     }));
   }
+  // Mundo cerrado: luz completa (si la aplicación lo avisa; si no, se lee de la sesión en cada refresco).
+  offs.push(events.on(APP_COMMANDS.WORLD_CLOSED, () => syncHeroLight()));
   // Órdenes de las zonas con juego propio (007): las atienden los juegos. Si la aplicación aún no las declara, se omiten.
   for (const name of ['showProposals', 'proposalsFailed', 'announceBoss']) {
     try {
@@ -492,6 +649,7 @@ export function startZoneView({
     world.hud.setProgress(states);
     world.hud.setSparks(session.world3d.sparks);
     world.hud.setReviewCount(session.inventory.list().filter((p) => p.status === NEEDS_REVIEW).length);
+    syncHeroLight();
   }
 
   let sheetPanel = null;
@@ -619,17 +777,20 @@ export function startZoneView({
           if (currentZone === zoneId) world.zoneRuntime.setActiveZone(null);
           refreshHud();
           sayChosenAfterClose = true; // se dice cuando la pantalla ya se cerró
+          approvalHold.hold(); // desde ya, el movimiento no habla
           return { ok: true };
         },
         onClose() {
           screen = null;
           voice.stop();
           world.setScreenOpen(false);
+          let approval = null;
           if (sayChosenAfterClose) {
             sayChosenAfterClose = false;
             const pix = zoneScreens[zoneId]?.pix;
-            if (pix?.chosen) pixSay(`${zoneId}.chosen`, { text: pix.chosen, keep: true });
+            if (pix?.chosen) approval = { key: `${zoneId}.chosen`, text: pix.chosen };
           }
+          flushHeroLight(approval); // la frase de aprobación se dice al terminar el momento de luz, o enseguida si no hay momento
         },
       },
     });
@@ -682,6 +843,7 @@ export function startZoneView({
             if (currentZone === zoneId) world.zoneRuntime.setActiveZone(null);
             refreshHud();
             sayChosenAfterClose = true;
+            approvalHold.hold();
             return { ok: true };
           },
           onClose() {
@@ -689,12 +851,17 @@ export function startZoneView({
             voice.stop();
             world.setScreenOpen(false);
             if (retry) { try { options.onRetry?.(); } catch { /* el juego falló: el mundo sigue */ } }
+            let approval = null;
             if (sayChosenAfterClose) {
               sayChosenAfterClose = false;
-              const nicheKey = ['niche.climb.flagDone', 'niche.climb.approved'].find((k) => Object.hasOwn(pixLines, k));
+              // Con momento de luz, el avatar viaja al punto de celebración (ya no hay que bajar): "approved". Sin él (la bandera ya
+              // estaba aprobada), el jugador sigue arriba y baja por su cuenta: "flagDone".
+              const celebrating = [...lightHeld.values()].some((info) => info.phrase);
+              const nicheKey = [celebrating ? 'niche.climb.approved' : 'niche.climb.flagDone'].find((k) => Object.hasOwn(pixLines, k));
               const key = zoneId === 'niche' && nicheKey ? nicheKey : `${zoneId}.chosen`;
-              if (Object.hasOwn(pixLines, key)) pixSay(key, { keep: true });
+              if (Object.hasOwn(pixLines, key)) approval = { key };
             }
+            flushHeroLight(approval);
           },
         },
       });
@@ -733,11 +900,18 @@ export function startZoneView({
 
   // --- IA del servidor (008): aviso antes del primer uso y cambio desde la pausa ---
   let noticeUi = null;
+  /** Con el aviso respondido (acepte o no), las zonas retenidas siguen: el juego de la zona actual arranca y se adelanta el trabajo. */
+  function resumeAiWork() {
+    const zoneId = deferredEnter;
+    deferredEnter = null;
+    if (zoneId && currentZone === zoneId) zoneGames.enter(zoneId);
+    preloadUpcoming();
+  }
   /** Muestra el aviso de IA y guarda la respuesta. `after` se llama al cerrarlo. */
   function openAiNotice(after = () => {}) {
     if (noticeUi) return;
     world.setScreenOpen(true);
-    const answer = (accepted) => { noticeUi?.close(); noticeUi = null; aiChoice.answer(accepted); after(accepted); };
+    const answer = (accepted) => { noticeUi?.close(); noticeUi = null; aiChoice.answer(accepted); resumeAiWork(); after(accepted); };
     noticeUi = openAiNoticeScreen({ container: dom.screens, texts, onAccept: () => answer(true), onDecline: () => answer(false) });
   }
   /** Interruptor de la pausa. Encender sin aviso aceptado lo pide antes; devuelve el estado que queda. */
@@ -800,7 +974,7 @@ export function startZoneView({
 
   // Al recargar, el personaje vuelve a la sala o a la entrada de la zona en curso: nunca a medio puente (T041).
   const spawn = spawnPoint({ layout, resume: session.resume ?? null, isOpen: isBridgeOpen });
-  if (spawn.area !== 'plaza') world.placeAt(spawn);
+  if (spawn.area !== 'plaza') world.placeAt(spawn, { yaw: layout.zoneEntryYaw?.[spawn.area?.replace('zone:', '')] });
   let lastArea = areaOf(layout, world.body.x, world.body.z);
   /** Guarda dónde reaparecer: la sala o la entrada de la zona en que está; en un puente se conserva lo anterior. */
   function rememberPlace(area) {
@@ -813,11 +987,10 @@ export function startZoneView({
    * 008: aviso de IA antes del primer uso. Si al entrar hay otra pantalla o PIX está presentando, queda
    * pendiente y sale en cuanto el mundo quede libre.
    */
-  let aiNoticePending = false;
   function askAiNotice() {
-    if (!aiChoice?.available || aiChoice.noticeAnswered()) { aiNoticePending = false; return false; }
-    if (!worldFree()) { aiNoticePending = true; return false; }
-    aiNoticePending = false;
+    const action = aiNoticeAction({ available: Boolean(aiChoice?.available), answered: aiChoice?.noticeAnswered?.(), worldFree: worldFree() });
+    aiNoticePending = action === 'pending';
+    if (action !== 'ask') return false;
     pauseActive = true; // el mundo queda quieto mientras se lee; "Usar la IA" o "Prefiero el modo guía" lo sueltan
     world.pause();
     openAiNotice(() => { pauseActive = false; world.setScreenOpen(false); world.resume(); });
@@ -826,6 +999,7 @@ export function startZoneView({
 
   const watcher = setInterval(() => {
     if (aiNoticePending && worldFree()) askAiNotice();
+    if (lightHeld.size > 0 && !screen && !approvalOpening) flushHeroLight(null); // red de seguridad: la tarjeta ya se cerró
     if (world.paused) return;
     const { x, z } = world.body;
     const area = areaOf(layout, x, z);

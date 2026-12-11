@@ -18,6 +18,9 @@ import { createHud } from './hud.js';
 import { createSparks } from './sparks.js';
 import { createEnemies } from './enemies.js';
 import { boxOf } from '../../content/world-1/layout.js';
+
+/** Cuánto baja la voz de PIX mientras un video está ampliado (D117). */
+const AD_DUCK_LEVEL = 0.2;
 import { bodySnapshot, validPlacement } from './zone-math.js';
 
 const MATERIALS = () => ({
@@ -51,7 +54,7 @@ const MATERIALS = () => ({
  * @param {() => void} [options.zones.onPause] Botón de pausa del marcador (T041).
  * @param {object} [options.zones.voice] Controles de voz de PIX del marcador (ver hud.js).
  */
-export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress, onModelSettled, onFail = () => {}, collectedSparks = [], onSpark = () => {}, onEnemyDefeated = () => {}, onFrame = () => {}, interceptFall = () => null, zones = null }) {
+export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress, onModelSettled, onFail = () => {}, collectedSparks = [], onSpark = () => {}, onEnemyDefeated = () => {}, onFrame = () => {}, interceptFall = () => null, zones = null, ads = null }) {
   const view = createScene(canvas);
   const { scene } = view;
   const M = MATERIALS();
@@ -97,7 +100,9 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
 
   // Sala de PIX Central (D56): el suelo redondo lo dibuja decor.js; aquí solo sus cajas de choque.
   for (const rect of layout.plazaBoxes) addPlatform(rect, { visible: false, dress: false });
-  const hall = createHall({ scene, loader, layout, occluders: view.occluders, boxes, addFadeable: view.addFadeable });
+  const hall = createHall({ scene, loader, layout, occluders: view.occluders, boxes, addFadeable: view.addFadeable, onAdScene: (flags) => zoneRuntime?.setCalmBeam(flags.calmBeam) });
+  // Anuncios (009): la lista llega cuando llega; si no llega, el mundo sigue sin pantallas.
+  try { Promise.resolve(ads?.listar?.()).then((list) => { if (list) hall.setAds(list); }).catch(() => {}); } catch { /* sin anuncios */ }
   const zonePlatforms = new Map(layout.zones.map((zone) => [zone.id, addPlatform(zone, { edge: M.edgeOff })]));
   // Piso base de la torre de la escalada (007, T060/T073): fijo en el layout; lo de arriba lo construye el juego con `stage`.
   // Es una base redonda (round-base.js, según puesto-diseno.png); su choque son dos cajas en cruz dentro del disco.
@@ -147,7 +152,7 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
   let pitch = 0;
   let cameraIdle = 0;
 
-  // Anuncios (?anuncio=1): un toque sobre una pantalla de anuncio la amplía. Un arrastre de cámara no cuenta.
+  // Anuncios (009): un toque sobre una pantalla de anuncio la amplía. Un arrastre de cámara no cuenta.
   const adRaycaster = new THREE.Raycaster();
   let tapStart = null;
   function adHit(event) {
@@ -169,12 +174,14 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
     setScreenOpen(true);
     let zoom = null;
     const unlock = () => { zoom = null; setScreenOpen(false); };
-    try { zoom = openAdZoom({ container: overlay, adId: screen.userData.currentAdId(), onClose: unlock }); } catch (error) { console.warn('Anuncio ampliado:', error); zoom = null; }
-    if (!zoom) { unlock(); return; }
+    const voice = zones?.voice ?? null;
+    const onClose = () => { try { voice?.setLevel?.(1); } catch { /* sin voz */ } unlock(); };
+    try { voice?.setLevel?.(AD_DUCK_LEVEL); zoom = openAdZoom({ container: overlay, ad: screen.userData.currentAd(), onClose }); } catch (error) { console.warn('Anuncio ampliado:', error); zoom = null; }
+    if (!zoom) { onClose(); return; }
     // Red de seguridad: si la ventana no quedó en la página, el jugador no se queda bloqueado.
-    setTimeout(() => { if (zoom && !zoom.root.isConnected) unlock(); }, 300);
+    setTimeout(() => { if (zoom && !zoom.root.isConnected) onClose(); }, 300);
   }
-  if (hall.adScreens.length) {
+  {
     canvas.addEventListener('pointerdown', onTapDown);
     canvas.addEventListener('pointerup', onTapUp);
     canvas.addEventListener('pointercancel', () => { tapStart = null; });
@@ -279,6 +286,9 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
     view.snapCamera(); hero.snapPix();
   }
 
+  /** Gira la cámara alrededor del personaje (sin cortar: la cámara se desliza hasta su sitio). */
+  function setCameraYaw(turn) { if (Number.isFinite(turn)) { yaw = turn; pitch = 0; cameraIdle = 0; } }
+
   /** Desplaza un poco al personaje (el empujón suave de los competidores de la torre, 007). El juego ya lo recortó al borde. */
   function nudge(dx, dz) { if (Number.isFinite(dx) && Number.isFinite(dz)) { body.x += dx; body.z += dz; } }
 
@@ -302,7 +312,7 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
 
   return {
     start, stop, pause, resume, resetAds: () => hall.resetAds(), placeAt, setTuning, setFullJump, get paused() { return paused; }, loadModels, openBridge, lightZone, body, controls, view,
-    scene, loader, boxes, addFadeable: view.addFadeable, zoneRuntime, hud, hero, setScreenOpen, sparks, enemies, nudge,
+    scene, loader, boxes, addFadeable: view.addFadeable, zoneRuntime, hud, hero, setScreenOpen, setCameraYaw, sparks, enemies, nudge,
     destroy() { stop(); document.removeEventListener('visibilitychange', onVisibility); zoneRuntime?.destroy(); baseKit.dispose(); sparks.destroy(); enemies.destroy(); hud?.destroy(); controls.destroy(); },
   };
 }

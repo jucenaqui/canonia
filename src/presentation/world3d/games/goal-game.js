@@ -1,14 +1,17 @@
-// Juego de la zona 5, meta a 90 días (007, T035): metas flotantes que se llevan al detector (se rompen o se iluminan),
-// tres metas propuestas con una recomendada, la terminal "Mi meta" y el anuncio del jefe al aprobar.
+// Juego de la zona 5, meta a 90 días (007, T035; reorganizada en D113): ocho metas de práctica en pedestales (se toma una, se apuesta
+// "aguanta o trampa" y se cruza el arco detector: se rompe o se ilumina), tres metas del jugador con una recomendada (al tocar una
+// se juega "Tus 90 días en directo"), la terminal "Mi meta" y el anuncio del jefe al aprobar.
 // Vista del juego: usa solo los callbacks que le da zone-games.js (informan o piden abrir la tarjeta); no importa la
 // aplicación ni el dominio (A3). Pasar una meta por el detector NO aprueba ni suma chispas: aprobar es solo el botón
 // de la tarjeta.
 
 import { h } from '../../screens/dom.js';
-import { openGoalList, openApprovedGoal, openGoalForm, criteriaList } from '../../screens/goal-form.js';
+import { openGoalList, openApprovedGoal, openGoalForm, openGuessScreen, criteriaList } from '../../screens/goal-form.js';
+import { openNinetyScreen } from '../../screens/goal-ninety.js';
 import { openGuideScreen } from '../../screens/guide-screen.js';
 import { PIX_LINES } from '../../../content/world-1/pix-lines.js';
-import { createGoalLogic, isGoalDecor } from './goal-logic.js';
+import { createGoalLogic, isGoalDecor, isProposalsSign } from './goal-logic.js';
+import { createNinety } from './goal-ninety-logic.js';
 
 const QUIET_POLL_MS = 400;
 const SHARDS_MS = 1800;
@@ -33,6 +36,9 @@ export function createGoalGame(ctx) {
   const messages = text.messages ?? {};
   const title = ctx.content?.title ?? 'Meta a 90 días';
   const logic = createGoalLogic(data, text);
+  const ninety = createNinety(data.ninety);
+  // Carteles fijos: el tablero "Cómo se juega" y el de la práctica (el del arco y el de "Mi meta" van en sus objetos).
+  runtime.addObjects(zoneId, logic.signSpecs());
   /** Especificaciones de las metas flotantes tal como están en el mundo, para devolverlas tras el detector. */
   const exampleIds = new Set();
   let exampleKey = null;
@@ -73,7 +79,9 @@ export function createGoalGame(ctx) {
     timers.add(timer);
   };
   const pause = (ms) => new Promise((resolve) => later(resolve, ms));
-  const pixText = (line) => { if (line) say(line, { text: line }); };
+  /** Clave de una frase fija por su texto (las de la práctica tienen audio grabado); null si es texto libre. */
+  const keyOf = (line) => Object.keys(PIX_LINES).find((k) => PIX_LINES[k] === line) ?? null;
+  const pixText = (line) => { if (!line) return; const key = keyOf(line); if (key) say(key); else say(line, { text: line }); };
 
   // --- PIX habla en orden: cada frase espera a que no haya pantallas y a que termine la anterior ---
   const queue = [];
@@ -85,9 +93,10 @@ export function createGoalGame(ctx) {
       if (ctx.isBusy?.() || panel) { await pause(QUIET_POLL_MS); continue; }
       const step = queue.shift();
       if (typeof step === 'function') { step(); continue; }
-      const line = PIX_LINES[step] ?? step;
-      // Con voz se espera a que acabe; sin ella, el tiempo de leerla.
-      await Promise.all([Promise.resolve(say(step, { text: line })).catch(() => {}), pause(Math.min(9000, 1500 + line.length * 45))]);
+      const key = Object.hasOwn(PIX_LINES, step) ? step : keyOf(step);
+      const line = key ? PIX_LINES[key] : step;
+      // Con voz se espera a que acabe; sin ella, el tiempo de leerla. Con clave suena el audio grabado de PIX.
+      await Promise.all([Promise.resolve(key ? say(key) : say(step, { text: line })).catch(() => {}), pause(Math.min(9000, 1500 + line.length * 45))]);
     }
     talking = false;
   }
@@ -105,20 +114,29 @@ export function createGoalGame(ctx) {
     exampleKey = sourceKey;
     for (const id of exampleIds) removeById(id);
     exampleIds.clear();
-    const specs = logic.exampleSpecs(sourceKey).filter((spec) => spec.id !== logic.carried?.spec.id);
+    const specs = logic.exampleSpecs(sourceKey);
     runtime.addObjects(zoneId, specs);
     for (const spec of specs) exampleIds.add(spec.id);
   }
 
+  /** Se toma una meta de práctica (el pedestal se queda con su cartel): primero se apuesta, luego se cruza el arco. */
   function onGoal(info) {
     const result = logic.take(info.spec);
-    if (!result.ok || result.same) return;
-    removeById(info.spec.id);
-    if (result.previous) runtime.addObjects(zoneId, [result.previous.spec]);
-    runtime.markRecommended(zoneId, null);
-    hideToast();
-    renderHand();
-    pixText(result.previous ? messages.swapped : messages.picked);
+    if (!result.ok) return;
+    if (!result.same) {
+      runtime.setDetectorLights?.(zoneId, null);
+      hideToast();
+      renderHand();
+    }
+    if (logic.carried.guess === null) askGuess(); else pixText(messages.picked);
+  }
+
+  function askGuess() {
+    openPanel((close) => openGuessScreen({
+      container, text: text.guess, goalText: logic.carried?.text ?? '',
+      onGuess: (holds) => { if (logic.setGuess(holds)) pixText(messages.guessed); },
+      onClose: close,
+    }));
   }
 
   // --- Detector ---
@@ -145,10 +163,15 @@ export function createGoalGame(ctx) {
       return;
     }
     const verdict = logic.verdict(result, goal.ref);
-    // La meta vuelve a su sitio con su estado: gris si se rompió, dorada si aguanta.
-    runtime.addObjects(zoneId, [{ ...goal.spec, color: verdict.passed ? LIT_COLOR : BROKEN_COLOR }]);
+    // La meta se ve en su pedestal con su estado: gris y rota si no aguantó, dorada y brillante si aguanta. Las cuatro luces del arco dicen por qué.
+    removeById(goal.spec.id);
+    runtime.addObjects(zoneId, [{ ...goal.spec, color: verdict.passed ? LIT_COLOR : BROKEN_COLOR, broken: !verdict.passed }]);
+    runtime.setDetectorLights?.(zoneId, verdict.rows);
     if (verdict.passed) runtime.setPlayed?.(zoneId, goal.spec.id); else breakEffect(detector);
+    // Práctica: se compara la apuesta con el detector. No da chispas ni aprueba nada (no hay forma de dar chispas desde un minijuego de zona).
+    const judged = logic.judge(verdict, goal.guess, goal.ref.goalId);
     showToast([
+      judged.guessed ? h('strong', { class: 'goal-guess', text: judged.lines[0] }) : null,
       h('strong', { class: 'goal-verdict', text: verdict.passed ? text.detector.lit : text.detector.broken }),
       h('span', { text: goal.text }),
       criteriaList(verdict.rows, text.detector),
@@ -156,6 +179,7 @@ export function createGoalGame(ctx) {
       h('span', { class: 'zg-note', text: verdict.trap ? text.detector.trapNote : text.detector.exampleNote }),
     ], verdict.passed ? 'is-lit' : 'is-broken');
     queue.length = 0;
+    if (judged.guessed) speak(judged.lines[0], ...(judged.lines.length > 1 ? [judged.lines.at(-1)] : []));
     if (verdict.lineKey) speak(verdict.lineKey);
     ensureGoals();
   }
@@ -191,10 +215,10 @@ export function createGoalGame(ctx) {
   }
 
   function showGoals(items) {
-    runtime.removeObjects(zoneId, (spec) => spec.kind === 'proposal');
+    runtime.removeObjects(zoneId, (spec) => spec.kind === 'proposal' || isProposalsSign(spec));
     const specs = logic.proposalSpecs(items);
     if (!specs.length) return;
-    runtime.addObjects(zoneId, specs);
+    runtime.addObjects(zoneId, [...specs, logic.proposalsSignSpec()]);
     runtime.markRecommended(zoneId, specs.find((s) => s.recommended)?.id ?? null);
     const chosen = ctx.approvedExtras?.()?.choiceId;
     if (chosen) runtime.setChosen(zoneId, chosen);
@@ -235,6 +259,17 @@ export function createGoalGame(ctx) {
     }));
   }
 
+  /** Una de las tres metas: "Tus 90 días en directo". "Aprobar esta meta" pide la tarjeta de siempre; salir no aprueba nada. */
+  function openNinety(id) {
+    const goal = logic.ninetyOf(id);
+    if (!goal || !ninety.start(goal)) { pixText(messages.noNumber); openList(); return; }
+    openPanel((close) => openNinetyScreen({
+      container, text: text.ninety, note: text.note, ninety,
+      onApprove: () => { const choice = logic.choiceOf(id); if (choice) requestApproval(choice); },
+      onClose: close,
+    }));
+  }
+
   function openApproved() {
     const content = ctx.approvedText?.();
     if (!content) return;
@@ -252,6 +287,7 @@ export function createGoalGame(ctx) {
         const result = await checkGoal({ own: choice });
         if (!result?.ok) return null;
         const verdict = logic.verdict(result);
+        runtime.setDetectorLights?.(zoneId, verdict.rows);
         // PIX dice qué criterio falta (FR-039) y, si está rota, que igual se puede aprobar (D72).
         queue.length = 0;
         const form = panel;
@@ -275,6 +311,8 @@ export function createGoalGame(ctx) {
   return {
     onEnter() {
       placeExamples();
+      // Las tres metas se piden apenas se entra (D123), sin esperar a la práctica del arco.
+      ensureGoals();
       // Si las metas vienen de la IA, se comprueba que sigan valiendo (si nada cambió, no se llama a la IA).
       if (logic.proposals.length && outcome?.ok && !outcome.fromFallback && !inFlight) {
         requestProposals({}).then((result) => { if (result?.ok) outcome = result; }).catch(() => {});
@@ -289,7 +327,7 @@ export function createGoalGame(ctx) {
           else if (logic.proposals.length) openList();
           else pixText(messages.emptyHand);
           break;
-        case 'proposal': openList(); break;
+        case 'proposal': openNinety(info.spec?.id ?? info.id); break;
         case 'approved': openApproved(); break;
         case 'other': openOwn(); break;
         default: break;

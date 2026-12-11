@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tu semana en directo</title>
+<meta name="claude:search" content="Prueba jugable de un minijuego de un juego educativo: la semana pasa día a día y en cada día se elige qué hacer ante tareas e imprevistos, con barras de constancia y energía. Sirve para ver si un ritmo de horas a la semana se puede sostener.">
+<style>
+/* VOICE juego amable · IDEA una semana que pasa como un calendario de pared · PICTURE la tira de días y la escena del día · COLOUR blanco, cian, violeta y oro del juego · LAYOUT una columna para teléfono */
+:root{color-scheme:light;--cian:#19c6e6;--violeta:#7b5cff;--oro:#d9b25a;--tinta:#1d1b3a;--suave:#5b5a78;--fondo:#f3f2fb;--borde:#e1def2;--mal:#e5637a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 "Space Grotesk","Segoe UI",system-ui,sans-serif}
+.app{max-width:520px;margin:0 auto;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:22px;margin:0}
+.pisos{display:flex;gap:6px;margin:10px 0}
+.pisos button{flex:1;border:2px solid var(--borde);background:#fff;border-radius:12px;padding:10px 6px;font:inherit;font-size:15px;cursor:pointer;min-height:44px}
+.pisos button[aria-pressed=true]{border-color:var(--violeta);background:#f1edff;font-weight:700}
+.dias{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 12px}
+.dia{text-align:center;border-radius:10px;padding:6px 0;background:#fff;border:2px solid var(--borde);font-size:13px;font-weight:600;color:var(--suave)}
+.dia.hoy{border-color:var(--violeta);color:var(--tinta);background:#f1edff;transform:translateY(-3px)}
+.dia.ok{background:#e6f9fd;border-color:var(--cian);color:var(--tinta)}
+.dia.mal{background:#fdecef;border-color:var(--mal)}
+.barras{display:grid;gap:8px;margin-bottom:12px}
+.barra small{display:flex;justify-content:space-between;color:var(--suave);font-size:13px}
+.pista{height:14px;border-radius:999px;background:#e8e6f4;overflow:hidden}
+.pista i{display:block;height:100%;border-radius:999px;transition:width .5s}
+#bConst{background:linear-gradient(90deg,var(--cian),var(--violeta))}
+#bEner{background:linear-gradient(90deg,#4bb58a,var(--oro))}
+.escena{background:#fff;border:1px solid var(--borde);border-radius:18px;padding:16px;box-shadow:0 6px 20px rgba(60,50,140,.08)}
+.escena .ico{font-size:13px;font-weight:700;color:var(--violeta);letter-spacing:.02em}
+.escena h2{margin:4px 0 6px;font-size:20px;line-height:1.2}
+.escena p{margin:0 0 12px;color:var(--suave)}
+.pix{display:flex;gap:8px;background:#f6f5ff;border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:15px}
+.pix b{color:var(--violeta)}
+.opciones{display:grid;gap:8px}
+.opciones button,.acc button{border:0;border-radius:14px;padding:12px 14px;font:inherit;font-size:16px;text-align:left;cursor:pointer;background:#f1f0fa;color:var(--tinta);min-height:48px}
+.opciones button:hover{background:#e8e4ff}
+.opciones button small{display:block;color:var(--suave);font-size:13px}
+.acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acc button{text-align:center;flex:1}
+.acc .prim{background:linear-gradient(90deg,var(--cian),var(--violeta));color:#fff}
+.flota{position:fixed;left:50%;top:40%;transform:translate(-50%,0);font-weight:700;font-size:18px;pointer-events:none;animation:sube 1.1s forwards}
+@keyframes sube{to{transform:translate(-50%,-60px);opacity:0}}
+.nota{font-size:13px;color:var(--suave);margin-top:14px}
+@media (prefers-reduced-motion:reduce){.flota{animation:none;opacity:0}.dia.hoy{transform:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top"><h1>Tu semana en directo</h1><button id="salir" style="border:1px solid var(--borde);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;cursor:pointer;min-height:40px">Salir</button></div>
+  <div class="pisos" id="pisos">
+    <button data-p="2">2 h</button><button data-p="5" aria-pressed="true">5 h</button><button data-p="10">10 h</button>
+  </div>
+  <div class="dias" id="dias"></div>
+  <div class="barras">
+    <div class="barra"><small><span>Constancia (cumples lo que prometes)</span><span id="tConst"></span></small><div class="pista"><i id="bConst"></i></div></div>
+    <div class="barra"><small><span>Energía (no te quemas)</span><span id="tEner"></span></small><div class="pista"><i id="bEner"></i></div></div>
+  </div>
+  <div class="escena" id="escena"></div>
+  <p class="nota">Maqueta para probar la idea. En el juego se abre al subir a un balcón de la torre. Sin IA; elegir el piso solo abre la tarjeta de aprobación de siempre.</p>
+</div>
+<script>
+{
+const DIAS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const LARGOS = ['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
+// Cuánta energía gasta cada bloque de trabajo según el piso (más horas, más cansancio).
+const COSTE = { 2: 6, 5: 13, 10: 27 };
+const RUTINA = {
+  2: { crear: '50 minutos', editar: '40 minutos', responder: '30 minutos', pubs: 2 },
+  5: { crear: '2 horas', editar: '1 hora y media', responder: '1 hora', pubs: 3 },
+  10: { crear: '4 horas', editar: '3 horas', responder: '2 horas', pubs: 5 },
+};
+// Guion de la semana: cada paso es un día con su situación y sus opciones.
+// e = energía (veces el coste del piso, o fija con eF), c = constancia.
+const GUION = [
+  { d: 0, ico: 'Lunes · crear', t: (r) => `Toca crear tu contenido: ${r.crear}.`, p: 'Generar las imágenes o videos de tu influencer con IA.',
+    o: [{ x: 'Lo hago hoy', e: 1, c: 12, pix: 'Bien: empezar la semana cumpliendo da impulso.' },
+        { x: 'Lo dejo para mañana', e: 0, c: -10, pix: 'Se acumula: mañana tendrás doble trabajo.', deuda: 1 }] },
+  { d: 1, ico: 'Martes · editar', t: (r) => `Toca editar y escribir el texto: ${r.editar}.`, p: 'Recortar, poner subtítulos y escribir la publicación.',
+    o: [{ x: 'Lo hago', e: 1, c: 12, pix: 'Publicación lista. Tu audiencia ya sabe cuándo esperarte.' },
+        { x: 'Publico sin editar', e: 0.3, c: -6, pix: 'Salió, pero se nota hecho deprisa.' }] },
+  { d: 3, ico: 'Jueves · imprevisto', t: () => 'Te piden horas extra en el trabajo.', p: 'Hoy tocaba grabar la segunda publicación. ¿Qué haces?',
+    o: [{ x: 'Grabo de noche', s: 'Cumples, pero duermes poco', e: 1.5, c: 12, pix: 'Cumpliste, pero mañana estarás cansado.' },
+        { x: 'Lo paso al domingo', s: 'Pierdes un día de descanso', e: 1, c: 4, pix: 'Buena salida si el domingo de verdad tienes hueco.', domingo: 1 },
+        { x: 'Me la salto esta semana', s: 'Tu audiencia lo nota', e: 0, c: -14, pix: 'Una vez pasa. Si se repite, la gente deja de esperarte.' }] },
+  { d: 4, ico: 'Viernes · responder', t: (r) => `Toca responder comentarios: ${r.responder}.`, p: 'Contestar a quien te escribió crea comunidad.',
+    o: [{ x: 'Respondo a todos', e: 0.6, c: 10, pix: 'La gente vuelve cuando la escuchas.' },
+        { x: 'Respondo a unos pocos', e: 0.25, c: 4, pix: 'Algo es algo.' },
+        { x: 'Hoy no', e: 0, c: -8, pix: 'Los comentarios se quedan sin respuesta.' }] },
+  { d: 5, ico: 'Sábado · imprevisto', t: () => 'Cumpleaños familiar todo el día.', p: 'Te queda un rato libre por la noche.',
+    o: [{ x: 'Voy y descanso', s: 'Recuperas energía', eF: 18, c: 0, pix: 'Descansar también es parte del plan.' },
+        { x: 'Voy, pero a la noche adelanto trabajo', e: 0.8, c: 8, pix: 'Adelantas, pero se te acaba la cuerda.' }] },
+  { d: 6, ico: 'Domingo · planear', t: () => 'Último día: planear la próxima semana.', p: 'Mirar qué funcionó y apuntar las ideas.',
+    o: [{ x: 'Planeo 30 minutos', e: 0.3, c: 8, pix: 'Con un plan, la próxima semana cuesta menos.' },
+        { x: 'Descanso', eF: 12, c: 0, pix: 'Recargas para el lunes.' }] },
+];
+const $ = (id) => document.getElementById(id);
+let piso = 5, paso = 0, cons = 50, ener = 100, estados = [], deuda = 0, domingo = 0, empezado = false;
+
+function flota(txt, color) {
+  const f = document.createElement('div'); f.className = 'flota'; f.textContent = txt; f.style.color = color;
+  document.body.append(f); setTimeout(() => f.remove(), 1200);
+}
+function barras() {
+  const c = Math.max(0, Math.min(100, cons)), e = Math.max(0, Math.min(100, ener));
+  $('bConst').style.width = c + '%'; $('bEner').style.width = e + '%';
+  $('tConst').textContent = Math.round(c); $('tEner').textContent = Math.round(e);
+  $('dias').innerHTML = DIAS.map((d, i) => `<div class="dia ${estados[i] || ''} ${empezado && GUION[paso] && GUION[paso].d === i ? 'hoy' : ''}">${d}</div>`).join('');
+  document.querySelectorAll('#pisos button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.p) === piso)));
+}
+function portada() {
+  paso = 0; cons = 50; ener = 100; estados = []; deuda = 0; domingo = 0; empezado = false;
+  const r = RUTINA[piso];
+  $('escena').innerHTML = `<div class="ico">Piso de ${piso} horas a la semana</div>
+    <h2>¿Aguantas una semana con este ritmo?</h2>
+    <p>Son ${r.pubs} publicaciones a la semana. Vas a vivir la semana día a día. En cada día eliges qué haces. Mira las dos barras: si la <b>energía</b> llega a cero, te quemas; si la <b>constancia</b> baja mucho, tu audiencia deja de esperarte.</p>
+    <div class="acc"><button class="prim" id="go">Empezar la semana</button></div>`;
+  $('go').onclick = () => { empezado = true; dia(); };
+  barras();
+}
+function dia() {
+  const g = GUION[paso], r = RUTINA[piso];
+  let extra = '';
+  if (deuda && g.d === 1) { extra = ' Además, lo del lunes sigue pendiente.'; }
+  $('escena').innerHTML = `<div class="ico">${g.ico}</div><h2>${g.t(r)}</h2><p>${g.p}${extra}</p>
+    <div class="opciones">${g.o.map((o, i) => `<button data-i="${i}">${o.x}${o.s ? `<small>${o.s}</small>` : ''}</button>`).join('')}</div>`;
+  $('escena').querySelectorAll('.opciones button').forEach((b) => b.onclick = () => elegir(g, g.o[Number(b.dataset.i)]));
+  barras();
+}
+function elegir(g, o) {
+  let gasto = o.eF !== undefined ? -o.eF : (o.e || 0) * COSTE[piso];
+  if (deuda && g.d === 1 && o.e) { gasto += COSTE[piso]; deuda = 0; } // lo del lunes se paga el martes
+  if (g.d === 6 && domingo) gasto += COSTE[piso]; // lo que se pasó al domingo
+  ener -= gasto; cons += o.c;
+  if (o.deuda) deuda = 1; if (o.domingo) domingo = 1;
+  estados[g.d] = o.c >= 0 ? 'ok' : 'mal';
+  flota(`${o.c >= 0 ? '+' : ''}${o.c} constancia`, o.c >= 0 ? '#7b5cff' : '#e5637a');
+  barras();
+  if (ener <= 0) return fin('quemado', g);
+  $('escena').innerHTML = `<div class="ico">${g.ico}</div><h2>${o.x}</h2><div class="pix"><b>PIX</b><span>${o.pix}${g.d === 6 && domingo ? ' Y el domingo también grabaste lo del jueves.' : ''}</span></div>
+    <div class="acc"><button class="prim" id="sig">${paso < GUION.length - 1 ? 'Siguiente día' : 'Ver cómo te fue'}</button></div>`;
+  $('sig').onclick = () => { paso++; paso < GUION.length ? dia() : fin(); };
+}
+function fin(motivo, g) {
+  empezado = false;
+  const aguanta = motivo !== 'quemado' && cons >= 60;
+  let titulo, texto;
+  if (motivo === 'quemado') {
+    titulo = `Te quemaste el ${LARGOS[g.d]}`;
+    texto = `Con ${piso} horas a la semana no te quedó energía para seguir. Así es como mucha gente abandona a las tres semanas. Mejor poco y constante que mucho y abandonar: prueba un piso más bajo.`;
+  } else if (aguanta) {
+    titulo = '¡Tu semana aguantó!';
+    texto = `Con ${piso} horas cumpliste y te quedó energía (${Math.round(ener)}). Ese ritmo se puede sostener 90 días.`;
+  } else {
+    titulo = 'Llegaste, pero a medias';
+    texto = `Terminaste la semana, pero te saltaste demasiado (constancia ${Math.round(cons)}). Si eso pasa cada semana, tu audiencia deja de esperarte. Prueba otras decisiones o un piso más bajo.`;
+  }
+  $('escena').innerHTML = `<div class="ico">Fin de la semana · piso de ${piso} horas</div><h2>${titulo}</h2><div class="pix"><b>PIX</b><span>${texto}</span></div>
+    <div class="acc"><button class="prim" id="elegir">${aguanta ? 'Elegir este piso' : 'Elegir este piso igual'}</button><button id="otra">Jugar otra vez</button></div>`;
+  $('elegir').onclick = () => { $('escena').querySelector('.pix span').textContent = 'En el juego, aquí se abre la tarjeta de aprobación de siempre.'; };
+  $('otra').onclick = portada;
+  barras();
+}
+document.querySelectorAll('#pisos button').forEach((b) => b.onclick = () => { piso = Number(b.dataset.p); portada(); });
+$('salir').onclick = () => { $('escena').innerHTML = '<h2>Saliste</h2><p>En el juego vuelves a la torre, sin elegir nada.</p><div class="acc"><button class="prim" id="vol">Volver a probar</button></div>'; $('vol').onclick = portada; };
+portada();
+}
+</script>
+</body>
+</html>

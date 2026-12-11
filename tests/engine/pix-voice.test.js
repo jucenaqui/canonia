@@ -1,5 +1,6 @@
 // D60: la voz de PIX (modos, desbloqueo, silencio, texto libre solo por el navegador) y sus frases fijas.
 
+import { TRAIT_PIX_KEY } from '../../src/presentation/world3d/hero-light-math.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPixVoice, pickVoice, normalizeMode, modeFromLocation, MUTE_KEY, DEFAULT_VOICE_MODE } from '../../src/presentation/world3d/pix-voice.js';
@@ -301,6 +302,7 @@ test('las frases son cortas, sin cifras ni promesas, y no hay claves sin usar', 
   for (const key of ['world.fell', 'world.enemy', 'world.defeated', 'world.assistOffer', 'world.assistEasier', 'world.assistSkip']) used.add(key); // caídas, dron y ayuda (zone-view.js)
   for (const o of WORLD_1_LAYOUT.zoneObjects[zoneId]) used.add(pixKey.focus(zoneId, o.id));
   TIPS.forEach((_, i) => used.add(pixKey.tip(i))); // consejos de las chispas (zone-view.js)
+  for (const key of Object.values(TRAIT_PIX_KEY)) used.add(key); // rasgos de la silueta de luz (zone-view.js)
   for (const o of INCOME_ZONE.options) {
     used.add(pixKey.sheet(zoneId, o.id)); used.add(pixKey.end(o.play.lessonId));
     used.add(pixKey.entry(o.play.lessonId, 0)); used.add(pixKey.entry(o.play.lessonId, 1));

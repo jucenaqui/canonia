@@ -36,9 +36,16 @@ export function createSparks({ scene, sparks, collected, openBridges, onCollect 
     for (const item of items) item.group.visible = item.state === 'popping' || shown.has(item.spark.id);
   }
 
+  let hidden = false;
   return {
+    /** Oculta (o vuelve a mostrar) las chispas sin recogerlas ni cambiar su estado (momento de luz nueva). */
+    setHidden(value) {
+      hidden = Boolean(value);
+      if (hidden) for (const item of items) item.group.visible = false; else refreshVisibility();
+    },
     /** @param {number} time @param {number} dt @param {{ x: number, y: number, z: number }} body */
     update(time, dt, body) {
+      if (hidden) return;
       const key = [...openBridges()].sort().join('|');
       if (key !== lastKey) { lastKey = key; refreshVisibility(); }
       for (const item of items) {

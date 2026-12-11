@@ -178,6 +178,19 @@ export const es = Object.freeze({
     pauseLabel: 'Pausar el juego',
   },
 
+  /** Momento de luz nueva al aprobar una pieza: letrero sobre el mundo y nombre del rasgo que se enciende en el avatar. */
+  lightMoment: {
+    title: '¡Nueva luz!',
+    skip: 'Saltar animación',
+    traits: {
+      core: 'Núcleo de ingreso',
+      flow: 'Color de tu nicho',
+      audience: 'Anillo de tu audiencia',
+      bands: 'Tu ritmo',
+      star: 'Estrella de tu meta',
+    },
+  },
+
   /** Menú de pausa del mundo 3D (T041), con el interruptor de la ayuda (T040). */
   pauseMenu: {
     title: 'Pausa',
@@ -270,7 +283,7 @@ export const es = Object.freeze({
     again: 'Volver a empezar el tramo',
   },
 
-  // Ampliación de un anuncio (solo con ?anuncio=1).
+  // Ampliación de un anuncio (009).
   adZoom: {
     label: 'Anuncio ampliado',
     tag: 'Publicidad',
@@ -282,6 +295,8 @@ export const es = Object.freeze({
     leaveText: 'Se abrirá la página de {brand} en otra pestaña.',
     go: 'Ir al sitio',
     stay: 'Quedarme',
+    mute: 'Silenciar',
+    unmute: 'Activar sonido',
   },
 
   pieceStatus: {

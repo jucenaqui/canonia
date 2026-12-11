@@ -4,7 +4,9 @@
 // Los bloques de la balanza viven solo en `time-logic.js` y en la pantalla: nunca llegan a un callback.
 
 import { openBalanceScreen, openTowerScreen, openOwnHoursScreen } from '../../screens/balance.js';
-import { createTimeLogic } from './time-logic.js';
+import { openWeekScreen } from '../../screens/time-week.js';
+import { createTimeLogic, towerSolids, BALCONY } from './time-logic.js';
+import { createWeek } from './time-week-logic.js';
 
 /**
  * @param {import('../zone-games.js').ZoneGameContext} ctx
@@ -17,8 +19,26 @@ export function createTimeGame(ctx) {
   const logic = createTimeLogic(data, screenText);
   let panel = null;
 
-  // Los tres pisos se pisan: cajas del contenido. Su cartel muestra la rutina al acercarse.
+  // Los tres pisos son balcones redondos que se pisan (D111): objetos del mundo para la acción, el cartel y el aro; el balcón
+  // lo dibuja `time-scene.js` (se carga aparte: usa three.js) y su choque son las cajas de `towerSolids`.
   runtime.addObjects(zoneId, logic.floorSpecs());
+  const week = createWeek(data.week);
+  let scene = null;
+  let solids = [];
+  let destroyed = false;
+  let chosen = null; // piso aprobado (halo), por si la orden llega antes de que el escenario esté listo
+  const stage = ctx.stage;
+  const top = ctx.layout?.zone?.top;
+  if (stage?.scene && typeof top === 'number') {
+    solids = towerSolids(top).map((box) => stage.addSolid(box)).filter(Boolean);
+    import('../time-scene.js')
+      .then(({ buildTimeScene }) => {
+        if (destroyed) return;
+        scene = buildTimeScene({ scene: stage.scene, top, balconies: logic.balconies(), steps: logic.steps(top), size: BALCONY.size, thickness: BALCONY.thickness });
+        scene.setSelected(chosen);
+      })
+      .catch(() => { /* sin balcones dibujados siguen el choque y los carteles */ });
+  }
 
   function openPanel(opener) {
     if (panel) return;
@@ -41,6 +61,13 @@ export function createTimeGame(ctx) {
     if (!choice) return;
     say(`timeAvailable.floor.${floor}`);
     requestApproval(choice);
+  }
+
+  /** Subido a un balcón: "Probar este piso" abre "Tu semana en directo". Elegir el piso desde ahí pide la tarjeta; nada se aprueba aquí. */
+  function onFloor(floor) {
+    if (!logic.floorChoice(floor)) return;
+    week.start(floor);
+    openPanel((close) => openWeekScreen({ container, text: screenText.week, week, onChoose: chooseFloor, onClose: close }));
   }
 
   function onTower() {
@@ -66,15 +93,19 @@ export function createTimeGame(ctx) {
       switch (info.kind) {
         case 'balance': onBalance(); break;
         case 'tower': onTower(); break;
-        case 'floor': chooseFloor(info.spec?.floor); break;
+        case 'floor': onFloor(info.spec?.floor); break;
         case 'other': onOther(); break;
         default: break;
       }
     },
     onCommand(name, payload) {
-      if (name === 'setChosen' && payload?.zoneId === zoneId) runtime.markRecommended(zoneId, null);
+      if (name === 'setChosen' && payload?.zoneId === zoneId) { runtime.markRecommended(zoneId, null); chosen = payload.optionId ?? null; scene?.setSelected(chosen); }
     },
     destroy() {
+      destroyed = true;
+      scene?.dispose(); scene = null;
+      for (const box of solids) stage?.removeSolid(box);
+      solids = [];
       logic.clearBlocks();
       panel?.close?.();
     },

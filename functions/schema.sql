@@ -16,3 +16,28 @@ CREATE TABLE IF NOT EXISTS ajustes (
   clave TEXT PRIMARY KEY,
   valor TEXT NOT NULL
 );
+
+-- Panel de anuncios (spec 009). Los archivos viven en R2 (binding ANUNCIOS); aquí solo sus claves.
+CREATE TABLE IF NOT EXISTS anuncios (
+  id TEXT PRIMARY KEY,           -- corto, al azar
+  marca TEXT NOT NULL,
+  tipo TEXT NOT NULL,            -- imagen | video
+  archivo TEXT NOT NULL,         -- clave en R2
+  portada TEXT NOT NULL,         -- clave en R2 (imagen)
+  boton TEXT NOT NULL DEFAULT 'Conócelo',
+  enlace TEXT,                   -- solo https
+  desde TEXT NOT NULL, hasta TEXT NOT NULL,   -- AAAA-MM-DD
+  encendido INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS pantallas (
+  id TEXT PRIMARY KEY,
+  lugar TEXT NOT NULL,           -- hall | incomeSource | niche | nicheTower | audience | timeAvailable | goal90Days
+  pared TEXT NOT NULL,           -- N | S | E | O
+  tramo TEXT NOT NULL,           -- izq | cen | der
+  corrido REAL NOT NULL DEFAULT 0, -- metros, de -14 a 14
+  alto REAL NOT NULL,            -- metros, de 1,5 a 12
+  ancho REAL NOT NULL DEFAULT 6.4, -- metros, de 2 a 10
+  segundos INTEGER NOT NULL DEFAULT 7, -- de 4 a 20
+  anuncios TEXT NOT NULL,        -- JSON con ids, en orden
+  encendida INTEGER NOT NULL DEFAULT 1
+);
