@@ -46,4 +46,4 @@ Formato: `[ID] [P?] [Historia] Descripción — subagente`. `[P]` se puede hacer
 
 - [x] A022 Revisión de seguridad: subida de archivos, Access en todas las rutas de escritura, enlaces https, nada fuera del dominio al abrir el juego (SC-004) — seguridad
 - [x] A023 Crear el cubo R2 y las tablas en Cloudflare (con permiso del dueño), publicar con `--branch=main` — backend
-- [ ] A024 Prueba con el dueño: subir un anuncio con imagen y otro con video, ubicarlos en dos lugares y verlos en el teléfono (SC-001, SC-003) — qa
+- [x] A024 Prueba con el dueño: subir un anuncio con imagen y otro con video, ubicarlos en dos lugares y verlos en el teléfono (SC-001, SC-003) — qa
