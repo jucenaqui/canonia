@@ -396,3 +396,4 @@ Cada fase termina con un resumen y la aprobación explícita del dueño. No se e
 | 2026-12-15 | Pórtico: los postes van 0,35 m detrás de la cara de la pantalla para que no tapen el anuncio. Publicado. Sin commit. |
 | 2026-12-15 | Cinta: se reparte en partes iguales entre sus anuncios (cada uno una vez, imagen entera y marca al lado, separador) y corre despacio; reemplaza la versión de uno a la vez. Anotado en D124. Publicado. Sin commit. |
 | 2026-12-15 | Cinta: grosor ajustable 0,5–3 m (columna `grosor`, migración `0003-pantallas-grosor.sql` aplicada en D1 con el sí del dueño). 990 pruebas pasan. Publicado. Sin commit. |
+| 2026-12-15 | Cinta: se quita el nombre de la marca; cada imagen queda sola y centrada en su tramo (opción 2 del dueño). Publicado. Sin commit. |

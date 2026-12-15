@@ -7,21 +7,16 @@ import { stripAdIndex } from './ad-math.js';
 export const STRIP_SPEED = 0.3; // metros por segundo
 const FONT = '"Space Grotesk", "Inter", sans-serif';
 
-/** Cuadro de un anuncio dentro de la tira de lienzo (portada entera y, si sobra espacio, la marca al lado). */
+/** Cuadro de un anuncio dentro de la tira de lienzo (portada entera, centrada en su tramo). */
 function paintTile(g, ad, image, x, w, h) {
   const bg = g.createLinearGradient(x, 0, x + w, h);
   bg.addColorStop(0, '#1e1b3a'); bg.addColorStop(1, '#3b1d8f');
   g.fillStyle = bg; g.fillRect(x, 0, w, h);
   if (image?.width) {
     const k = Math.min(w / image.width, h / image.height); // la imagen completa, sin recortar
-    const iw = image.width * k; const side = w - iw;
-    const ix = side >= h * 1.2 ? x + side * 0.15 : x + side / 2; // con espacio, la imagen a la izquierda y la marca al lado
+    const iw = image.width * k; const ih = image.height * k;
     g.save(); g.beginPath(); g.rect(x, 0, w, h); g.clip();
-    g.drawImage(image, ix, (h - image.height * k) / 2, iw, image.height * k);
-    if (side >= h * 1.2) {
-      g.fillStyle = '#ffffff'; g.font = `700 ${Math.round(h * 0.22)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const tx = ix + iw; g.fillText(String(ad.marca ?? ''), tx + (x + w - tx) / 2, h / 2, x + w - tx - 20);
-    }
+    g.drawImage(image, x + (w - iw) / 2, (h - ih) / 2, iw, ih); // sola y centrada en su tramo (decisión del dueño, 2026-12-15)
     g.restore();
   } else {
     g.fillStyle = '#ffffff'; g.font = `700 ${Math.round(h * 0.2)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
