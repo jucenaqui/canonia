@@ -16,21 +16,34 @@ export function adInfo(ad) {
   return { id: String(ad.id ?? ''), brand: String(ad.marca ?? ''), cta: String(ad.boton ?? ''), type: ad.tipo === 'video' ? 'video' : 'image', url: safeAdUrl(ad.enlace), file: ad.archivo, cover: ad.portada };
 }
 
-/** Dibuja la portada (recortada para llenar el cuadro) y la etiqueta fija "Publicidad", siempre legible. */
+/** Dibuja la portada (recortada para llenar el cuadro) y la etiqueta fija "Publicidad", siempre legible.
+ *  En el tótem (cuadro vertical) el anuncio va entero, a lo ancho, con el nombre de la marca debajo. */
 function paint(canvas, ad, image = null) {
   const g = canvas.getContext('2d');
+  const cw = canvas.width; const ch = canvas.height; const vertical = ch > cw;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, W, H);
-  const bg = g.createLinearGradient(0, 0, W, H);
+  g.clearRect(0, 0, cw, ch);
+  const bg = g.createLinearGradient(0, 0, cw, ch);
   bg.addColorStop(0, '#1e1b3a'); bg.addColorStop(1, '#3b1d8f');
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  if (image?.width) {
-    const k = Math.max(W / image.width, H / image.height);
+  g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (vertical) {
+    const h = cw * (H / W); const top = (ch - h) / 2 - 40;
+    if (image?.width) {
+      const k = Math.max(cw / image.width, h / image.height);
+      g.save(); g.beginPath(); g.rect(0, top, cw, h); g.clip();
+      g.drawImage(image, (cw - image.width * k) / 2, top + (h - image.height * k) / 2, image.width * k, image.height * k);
+      g.restore();
+    }
+    g.fillStyle = '#ffffff'; g.font = `700 54px ${FONT}`;
+    g.fillText(String(ad.marca ?? ''), cw / 2, top + h + 90, cw - 60);
+  } else if (image?.width) {
+    const k = Math.max(cw / image.width, ch / image.height);
     const w = image.width * k; const h = image.height * k;
-    g.drawImage(image, (W - w) / 2, (H - h) / 2, w, h);
+    g.drawImage(image, (cw - w) / 2, (ch - h) / 2, w, h);
   } else {
-    g.fillStyle = '#ffffff'; g.font = `700 72px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(ad.marca ?? ''), W / 2, H / 2, W - 120);
+    g.fillStyle = '#ffffff'; g.font = `700 72px ${FONT}`;
+    g.fillText(String(ad.marca ?? ''), cw / 2, ch / 2, cw - 120);
   }
   g.textAlign = 'left'; g.textBaseline = 'middle';
   g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(24, 22, 190, 48, 24); g.fill();
@@ -49,13 +62,16 @@ function newVideo() {
  * @param {{ ads?: object[], seconds?: number, offset?: number }} [options]
  */
 export function createAdScreen(width = AD_WIDTH, options = {}) {
+  const vertical = options.forma === 'totem'; // tótem: panel vertical 9:16 con el anuncio entero
+  const still = options.forma === 'portico' || vertical; // no se mece: tiene postes o pie en el suelo
+  const CW = vertical ? H : W; const CH = vertical ? W : H;
   const list = (Array.isArray(options.ads) ? options.ads : []).filter((a) => a && a.id);
   const seconds = Number.isFinite(options.seconds) && options.seconds >= 2 ? options.seconds : AD_SECONDS;
   const offset = Number.isFinite(options.offset) ? options.offset : 0;
   const group = new THREE.Group();
-  const height = width * (H / W);
+  const height = vertical ? width * (16 / 9) : width * (H / W);
   const planes = list.map((ad, i) => {
-    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+    const canvas = document.createElement('canvas'); canvas.width = CW; canvas.height = CH;
     paint(canvas, ad);
     const texture = new THREE.CanvasTexture(canvas); texture.userData.floatingText = true; texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
     // La portada llega después; si falla, queda el cuadro con el nombre de la marca.
@@ -131,7 +147,7 @@ export function createAdScreen(width = AD_WIDTH, options = {}) {
         if (p.video && p.shown && m.map !== p.videoTexture) { m.map = p.videoTexture; m.needsUpdate = true; }
         else if ((!p.video || !p.shown) && m.map !== p.texture) { m.map = p.texture; m.needsUpdate = true; }
       }
-      if (p.ad.tipo === 'video' && !p.failed) {
+      if (p.ad.tipo === 'video' && !p.failed && !vertical) {
         const want = group.visible && near && (list.length === 1 || i === idx || (i === next && k > 0));
         if (want && !p.active) { p.active = true; startVideo(p); }
         else if (!want && p.active) { p.active = false; stopVideo(p); }
@@ -143,7 +159,7 @@ export function createAdScreen(width = AD_WIDTH, options = {}) {
       mat.transparent = alpha < 1 || mat.userData.baseTransparent || Boolean(mat.userData.faded);
       mat.opacity = mat.userData.faded ? 0 : alpha; // desvanecida: del todo invisible
     }
-    group.position.y = (group.userData.baseY ?? group.position.y) + Math.sin(time * 1.2) * 0.08;
+    if (!still) group.position.y = (group.userData.baseY ?? group.position.y) + Math.sin(time * 1.2) * 0.08;
   };
   /** Vuelve a empezar la rotación (al quitarse la pantalla de carga): lo primero que se ve es su primer anuncio. */
   group.userData.reset = () => { time = offset; last = null; for (const p of planes) { if (p.active) stopVideo(p); p.active = false; } };
@@ -153,5 +169,6 @@ export function createAdScreen(width = AD_WIDTH, options = {}) {
     return list[k > 0.5 ? next : idx];
   };
   group.userData.dispose = () => { for (const p of planes) stopVideo(p); };
+  group.userData.height = height;
   return Object.assign(group, { update: group.userData.update });
 }

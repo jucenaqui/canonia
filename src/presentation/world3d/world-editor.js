@@ -100,6 +100,7 @@ export function createWorldEditor({ canvas, layout = WORLD_1_LAYOUT, modelsPath 
       const piece = baseKit.build({ ...f, color: 0x19c6e6 });
       scene.add(piece.group);
       boxes.push(...piece.solids);
+      for (const solid of piece.solids) ground.add(solid); // los pisos de la torre también son suelo
     }
   }
   for (const bridge of layout.bridges) { // todos los puentes abiertos
@@ -146,8 +147,7 @@ export function createWorldEditor({ canvas, layout = WORLD_1_LAYOUT, modelsPath 
   const screenById = (id) => hall.adScreens.find((s) => s.userData.id === id) ?? null;
 
   /** Marco dorado alrededor de la pantalla elegida. */
-  function buildFrame(width) {
-    const height = width * (576 / 1024);
+  function buildFrame(width, height = width * (576 / 1024)) {
     const t = 0.16; const hw = width / 2 + t * 1.5; const hh = height / 2 + t * 1.5;
     const mat = new THREE.MeshBasicMaterial({ color: GOLD, fog: false, toneMapped: false });
     const group = new THREE.Group();
@@ -160,7 +160,7 @@ export function createWorldEditor({ canvas, layout = WORLD_1_LAYOUT, modelsPath 
     if (frame) { frame.parent?.remove(frame); frame = null; }
     const screen = selectedId === null ? null : screenById(selectedId);
     if (!screen) return;
-    frame = buildFrame(screen.userData.width ?? 6.4);
+    frame = buildFrame(screen.userData.width ?? 6.4, screen.userData.height);
     screen.add(frame);
   }
 
@@ -188,6 +188,24 @@ export function createWorldEditor({ canvas, layout = WORLD_1_LAYOUT, modelsPath 
     const entry = entryOf(layout, lugar);
     if (!entry) return { cajas: [], entrada: null };
     return { cajas: boxesOfPlace(layout, lugar, boxes, ground), entrada: { x: entry.x, y: entry.y, z: entry.z, dirX: entry.dirX, dirZ: entry.dirZ } };
+  }
+
+  /** Dibuja en rojo semitransparente (con borde) las cajas dadas, o las quita con una lista vacía (aviso de choque del panel). */
+  const resalte = new THREE.Group();
+  scene.add(resalte);
+  function resaltarCajas(lista) {
+    for (const hijo of resalte.children.splice(0)) hijo.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
+    for (const c of Array.isArray(lista) ? lista : []) {
+      const w = c.maxX - c.minX; const h = c.maxY - c.minY; const d = c.maxZ - c.minZ;
+      if (!(w > 0 && h > 0 && d > 0)) continue;
+      const geometry = new THREE.BoxGeometry(w, h, d);
+      const cuerpo = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0xff2d3d, transparent: true, opacity: 0.35, depthWrite: false, fog: false, toneMapped: false }));
+      const borde = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0xff2d3d, fog: false, toneMapped: false }));
+      const grupo = new THREE.Group();
+      grupo.add(cuerpo, borde);
+      grupo.position.set((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2, (c.minZ + c.maxZ) / 2);
+      resalte.add(grupo);
+    }
   }
 
   // Arrastrar gira la cámara como en el juego; un toque corto elige una pantalla o camina hasta el punto tocado del suelo.
@@ -269,6 +287,7 @@ export function createWorldEditor({ canvas, layout = WORLD_1_LAYOUT, modelsPath 
     canvas.removeEventListener('pointermove', onMove);
     canvas.removeEventListener('pointerup', onUp);
     canvas.removeEventListener('pointercancel', onCancel);
+    resaltarCajas([]);
     fixed.dispose();
     runtime.destroy();
     baseKit.dispose();
@@ -277,5 +296,5 @@ export function createWorldEditor({ canvas, layout = WORLD_1_LAYOUT, modelsPath 
     view.renderer.dispose();
   }
 
-  return { loadModels, irA, ponerPantallas, seleccionar, cajas, destruir, destroy: destruir, lugares: ['hall', ...layout.zones.map((z) => z.id), ...(layout.nicheTower ? ['nicheTower'] : [])], scene, camera, boxes };
+  return { loadModels, irA, ponerPantallas, seleccionar, cajas, resaltarCajas, destruir, destroy: destruir, lugares: ['hall', ...layout.zones.map((z) => z.id), ...(layout.nicheTower ? ['nicheTower'] : [])], scene, camera, boxes };
 }

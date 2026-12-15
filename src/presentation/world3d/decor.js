@@ -5,6 +5,7 @@
 import { THREE } from './three.js';
 import { placeModel, dropStrayParts } from './assets.js';
 import { createAdScreen } from './ad-screen.js';
+import { createAdStrip } from './ad-strip.js';
 import { planAds, adPlaceHasBody, adSceneFlags } from './ad-plan.js';
 import { createRails } from './rails.js';
 import { createWander, stepWander, steerAway, seedFrom } from './enemy-math.js';
@@ -88,7 +89,7 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 7, 16), material(0xf5f7ff));
     pillar.position.set(x, top + 3.5, z); pillar.castShadow = true; hall.add(pillar);
     addFadeable(pillar);
-    boxes.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45, minY: top - 1, maxY: top + 7 });
+    boxes.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45, minY: top - 1, maxY: top + 7, nombre: 'una columna' });
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.4, 0.4, 16), material(GOLD, { metalness: 0.7 }));
     cap.position.set(x, top + 7.1, z); hall.add(cap);
   }
@@ -126,16 +127,45 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
   }
   // Pantallas de anuncio (009): las pone el servidor (lugar, pared, tramo, altura y ancho) y llegan cuando llegan.
   const adScreens = [];
+  /** Postes del pórtico o pie del tótem: cuelgan de la pantalla (se ocultan con ella) pero con la orientación del mundo. */
+  function addAdSupport(screen, spec) {
+    const root = new THREE.Group();
+    screen.updateMatrixWorld(true);
+    root.quaternion.copy(screen.quaternion).invert(); // anula el giro y la inclinación de la pantalla
+    const solid = (geometry, color, x, y, z) => {
+      const m = new THREE.Mesh(geometry, material(color, { metalness: 0.5 }));
+      m.position.set(x - spec.x, y - spec.y, z - spec.z); root.add(m); // posición en el mundo, relativa al centro de la pantalla
+      return m;
+    };
+    const h = screen.userData.height ?? spec.width * 9 / 16;
+    if (spec.forma === 'portico') {
+      const top = spec.y + h / 2 + 0.15;
+      for (const p of spec.postes ?? []) {
+        const hgt = top - spec.floorY;
+        solid(new THREE.CylinderGeometry(0.12, 0.16, hgt, 14), 0xf5f7ff, p.x, spec.floorY + hgt / 2, p.z);
+        solid(new THREE.CylinderGeometry(0.2, 0.16, 0.12, 14), GOLD, p.x, top, p.z);
+      }
+    } else { // tótem: pie sencillo de poste y base
+      const bottom = spec.y - h / 2;
+      const hgt = Math.max(0.05, bottom - spec.floorY);
+      solid(new THREE.CylinderGeometry(0.07, 0.07, hgt, 12), 0xf5f7ff, spec.x, spec.floorY + hgt / 2, spec.z);
+      solid(new THREE.CylinderGeometry(0.4, 0.46, 0.1, 24), 0xd3daee, spec.x, spec.floorY + 0.05, spec.z);
+    }
+    screen.add(root);
+  }
   /** Pone (o reemplaza) las pantallas de anuncio. `list` = { pantallas, anuncios } del puerto de anuncios. */
   function setAds(list) {
     for (const old of adScreens.splice(0)) { try { old.userData.dispose?.(); } catch { /* nada */ } hall.remove(old); }
     for (const spec of planAds(layout, list)) {
-      const s = createAdScreen(spec.width, { ads: spec.ads, seconds: spec.seconds, offset: spec.offset });
+      const s = spec.forma === 'cinta' ? createAdStrip(spec.width, { ads: spec.ads, arc: spec.arc, alto: spec.grosor, seconds: spec.seconds, offset: spec.offset })
+        : createAdScreen(spec.width, { ads: spec.ads, seconds: spec.seconds, offset: spec.offset, forma: spec.forma });
       s.position.set(spec.x, spec.y, spec.z);
-      s.rotation.y = spec.yaw;
+      s.rotation.order = 'YXZ'; s.rotation.y = spec.yaw + spec.giroY; s.rotation.x = spec.pitch; // positivo = la cara mira hacia abajo
+      s.userData.forma = spec.forma;
+      if (spec.forma === 'portico' || spec.forma === 'totem') addAdSupport(s, spec);
       s.userData.baseY = spec.y;
       s.userData.lugar = spec.lugar;
-      s.userData.id = spec.id; s.userData.width = spec.width; // el editor del panel identifica y resalta la pantalla
+      s.userData.id = spec.id; s.userData.width = spec.width; s.userData.height = s.userData.height ?? spec.width * 9 / 16; // el editor del panel identifica y resalta la pantalla
       s.userData.alpha = 0; // entra y sale suave según el lugar (update)
       hall.add(s); addFadeable(s); adScreens.push(s);
     }
@@ -164,8 +194,8 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
 
   // Modelos: reactor en el centro, cápsulas y jardineras alrededor
   const colliders = [];
-  const addCollider = (x, z, half, height) => {
-    const box = { minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, minY: top, maxY: top + height };
+  const addCollider = (x, z, half, height, nombre = 'un objeto') => {
+    const box = { minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, minY: top, maxY: top + height, nombre }; // `nombre`: solo para el aviso del panel
     boxes.push(box); colliders.push(box);
     return box;
   };
@@ -177,7 +207,7 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
     const shrinkZ = (b.max.z - b.min.z) * 0.05;
     Object.assign(box, { minX: b.min.x + shrinkX, maxX: b.max.x - shrinkX, minZ: b.min.z + shrinkZ, maxZ: b.max.z - shrinkZ, maxY: b.max.y });
   };
-  const reactorBox = addCollider(layout.reactor.x, layout.reactor.z, layout.reactor.size / 2, 3.5);
+  const reactorBox = addCollider(layout.reactor.x, layout.reactor.z, layout.reactor.size / 2, 3.5, 'el reactor');
   let reactorModel = null;
   let smallReactor = false;
   /** Con pantallas en la sala el globo es más pequeño (D94): modelo y caja de choque. */
@@ -187,9 +217,9 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
     if (reactorModel) reactorModel.scale.copy(reactorModel.userData.fullScale).multiplyScalar(smallReactor ? 2.2 / 4.2 : 1);
   }
   const capsuleAngles = layout.plazaCapsules;
-  const capsuleBoxes = capsuleAngles.map((a) => addCollider(Math.sin(a) * (radius - 1.6), Math.cos(a) * (radius - 1.6), 0.7, 2.6));
+  const capsuleBoxes = capsuleAngles.map((a) => addCollider(Math.sin(a) * (radius - 1.6), Math.cos(a) * (radius - 1.6), 0.7, 2.6, 'una cápsula'));
   const planterAngles = layout.plazaPlanters;
-  const planterBoxes = planterAngles.map((a) => addCollider(Math.sin(a) * (radius - 2.4), Math.cos(a) * (radius - 2.4), 1, 1));
+  const planterBoxes = planterAngles.map((a) => addCollider(Math.sin(a) * (radius - 2.4), Math.cos(a) * (radius - 2.4), 1, 1, 'una jardinera'));
 
   // Cristales de borde (D58): sólidos en todas partes, sin poder atravesarlos ni saltarlos. En el borde de
   // la sala quedan huecos en las salidas y los portales; en cada zona, solo donde llega un puente.
@@ -254,7 +284,7 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
         holder.rotation.y = spec.angle + Math.PI; // mirando al centro de la sala
         scene.add(holder);
         addFadeable(model);
-        const box = addCollider(at.x, at.z, 1, 3.2);
+        const box = addCollider(at.x, at.z, 1, 3.2, 'un arco');
         fitCollider(box, holder);
         const glowPlane = portalGlow();
         glowPlane.position.y = 0;
@@ -322,12 +352,12 @@ export function createHall({ scene, loader, layout, occluders, boxes, addFadeabl
   function update(time, dt = 0, body = null) {
     if (adScreens.length) {
       // Cada pantalla se ve solo en su lugar: la sala, dentro de ella; una zona, en su puente y dentro de la zona.
-      const here = (lugar) => adPlaceHasBody(layout, lugar, body);
+      const here = (lugar, forma) => adPlaceHasBody(layout, lugar, body, forma);
       const nearBy = new Map();
       for (const a of adScreens) {
-        const lugar = a.userData.lugar;
-        if (!nearBy.has(lugar)) nearBy.set(lugar, here(lugar));
-        const goal = nearBy.get(lugar) ? 1 : 0; const cur = a.userData.alpha ?? 0;
+        const lugar = a.userData.lugar; const key = `${lugar}|${a.userData.forma === 'portico' ? 'p' : ''}`;
+        if (!nearBy.has(key)) nearBy.set(key, here(lugar, a.userData.forma));
+        const goal = nearBy.get(key) ? 1 : 0; const cur = a.userData.alpha ?? 0;
         a.userData.alpha = Math.abs(goal - cur) < 0.01 ? goal : cur + Math.sign(goal - cur) * Math.min(1, dt / 0.5);
         a.userData.alpha = Math.min(1, Math.max(0, a.userData.alpha));
       }

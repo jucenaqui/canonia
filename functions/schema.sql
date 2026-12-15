@@ -32,11 +32,16 @@ CREATE TABLE IF NOT EXISTS anuncios (
 CREATE TABLE IF NOT EXISTS pantallas (
   id TEXT PRIMARY KEY,
   lugar TEXT NOT NULL,           -- hall | incomeSource | niche | nicheTower | audience | timeAvailable | goal90Days
+  forma TEXT NOT NULL DEFAULT 'pared', -- pared | portico | cinta | totem (D124)
   pared TEXT NOT NULL,           -- N | S | E | O
   tramo TEXT NOT NULL,           -- izq | cen | der
   corrido REAL NOT NULL DEFAULT 0, -- metros, de -14 a 14
   alto REAL NOT NULL,            -- metros, de 1,5 a 12
   ancho REAL NOT NULL DEFAULT 6.4, -- metros, de 2 a 10
+  grosor REAL NOT NULL DEFAULT 0.7, -- metros, de 0,5 a 3 (solo la cinta, D124)
+  distancia REAL NOT NULL DEFAULT 0, -- metros, de 0 a 8
+  giroY REAL NOT NULL DEFAULT 0,     -- grados, de -45 a 45
+  giroX REAL NOT NULL DEFAULT 0,     -- grados, de -30 a 30 (positivo = mira hacia abajo)
   segundos INTEGER NOT NULL DEFAULT 7, -- de 4 a 20
   anuncios TEXT NOT NULL,        -- JSON con ids, en orden
   encendida INTEGER NOT NULL DEFAULT 1

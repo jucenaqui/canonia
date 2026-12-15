@@ -44,6 +44,17 @@ const pantallas = [
   { id: 'p-time', lugar: 'timeAvailable', pared: 'S', tramo: 'der', corrido: 0, alto: 3, ancho: 6.4, segundos: 7, anuncios: ['a1'] },
   { id: 'p-goal', lugar: 'goal90Days', pared: 'O', tramo: 'cen', corrido: 0, alto: 3, ancho: 6.4, segundos: 7, anuncios: ['a2'] },
 ];
+// ?formas=1: una pantalla de cada forma (D124) en la sala y en la zona 5, con giros de prueba.
+if (new URLSearchParams(location.search).get('formas')) {
+  const ids = ['a1', 'a2'];
+  const tipos = (lugar, pre) => [
+    { id: `${pre}-pared`, lugar, forma: 'pared', pared: 'N', tramo: 'cen', corrido: 0, alto: 4, ancho: 6.4, distancia: 0, giroY: 15, giroX: 10, segundos: 7, anuncios: ids },
+    { id: `${pre}-portico`, lugar, forma: 'portico', alto: 4.5, ancho: 6.4, distancia: 0, giroY: 0, giroX: 0, segundos: 7, anuncios: ids },
+    { id: `${pre}-cinta`, lugar, forma: 'cinta', pared: 'S', tramo: 'cen', corrido: 0, alto: 1.4, ancho: 12, distancia: 0, giroY: 0, giroX: 0, segundos: 7, anuncios: ids },
+    { id: `${pre}-totem`, lugar, forma: 'totem', pared: 'E', tramo: 'cen', corrido: 0, alto: 0.4, ancho: 1.4, distancia: 1.5, giroY: -20, giroX: 0, segundos: 7, anuncios: ids },
+  ];
+  pantallas.splice(0, pantallas.length, ...tipos('hall', 'h'), ...tipos('goal90Days', 'g'));
+}
 editor.ponerPantallas(pantallas, anuncios);
 
 let lugar = 'hall';

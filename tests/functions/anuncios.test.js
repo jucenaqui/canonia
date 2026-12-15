@@ -28,7 +28,7 @@ function fakeDb() {
     else if (sql.startsWith('UPDATE anuncios')) Object.assign(anuncios.get(a[6]), { marca: a[0], boton: a[1], enlace: a[2], desde: a[3], hasta: a[4], encendido: a[5] });
     else if (sql.startsWith('DELETE FROM anuncios')) anuncios.delete(a[0]);
     else if (sql.startsWith('DELETE FROM pantallas')) { for (const [k, s] of pantallas) if (s.lugar === a[0]) pantallas.delete(k); }
-    else if (sql.startsWith('INSERT INTO pantallas')) pantallas.set(a[0], Object.fromEntries(['id', 'lugar', 'pared', 'tramo', 'corrido', 'alto', 'ancho', 'segundos', 'anuncios', 'encendida'].map((k, i) => [k, a[i]])));
+    else if (sql.startsWith('INSERT INTO pantallas')) pantallas.set(a[0], Object.fromEntries(['id', 'lugar', 'forma', 'pared', 'tramo', 'corrido', 'alto', 'ancho', 'grosor', 'distancia', 'giroY', 'giroX', 'segundos', 'anuncios', 'encendida'].map((k, i) => [k, a[i]])));
   };
   const rowsOf = (sql, a) => {
     if (sql.includes('FROM anuncios')) return [...anuncios.values()].filter((r) => !sql.includes('WHERE id') || r.id === a[0]);
@@ -285,4 +285,107 @@ test('Range: tramos con offset, sin fin o por sufijo quedan acotados al tamaño;
   const far = await handlePublicFile(new Request('https://canonia.pages.dev/x', { headers: { range: 'bytes=20-' } }), e, 'archivo', id, opts);
   assert.equal(far.status, 416);
   assert.equal(far.headers.get('content-range'), 'bytes */8');
+});
+
+// ---- Formas de pantalla (D124) ----
+const getScreens = async (e, lugar) => (await (await call(handleAdminScreens, e, 'GET', `/api/admin/pantallas?lugar=${lugar}`)).json()).pantallas;
+
+test('formas: sin forma, distancia ni giros se guarda como pared con valores por defecto', async () => {
+  const e = env();
+  const id = await seedAd(e);
+  assert.equal((await putScreens(e, 'hall', [screen([id])])).status, 200);
+  const [p] = await getScreens(e, 'hall');
+  assert.deepEqual([p.forma, p.distancia, p.giroY, p.giroX], ['pared', 0, 0, 0]);
+});
+
+test('formas: guarda y devuelve forma, distancia y giros, en el panel y en la lista pública', async () => {
+  const e = env();
+  const id = await seedAd(e);
+  const r = await putScreens(e, 'goal90Days', [
+    screen([id], { forma: 'cinta', ancho: 24, alto: 1.4, distancia: 2.5, giroY: -30, giroX: 12 }),
+    screen([id], { forma: 'totem', ancho: 1.4, alto: 0.4 }),
+    { forma: 'portico', alto: 4, ancho: 6.4, segundos: 7, anuncios: [id] }, // el pórtico no necesita pared ni tramo
+  ]);
+  assert.equal(r.status, 200);
+  const got = await getScreens(e, 'goal90Days');
+  assert.deepEqual(got.map((p) => p.forma), ['cinta', 'totem', 'portico']);
+  assert.deepEqual([got[0].distancia, got[0].giroY, got[0].giroX, got[0].ancho], [2.5, -30, 12, 24]);
+  const pub = await (await handlePublicList(new Request('https://canonia.pages.dev/api/anuncios'), e, opts)).json();
+  assert.deepEqual(pub.pantallas.map((p) => p.forma), ['cinta', 'totem', 'portico']);
+  assert.deepEqual([pub.pantallas[0].distancia, pub.pantallas[0].giroY, pub.pantallas[0].giroX], [2.5, -30, 12]);
+});
+
+test('formas: el ancho por defecto depende de la forma', async () => {
+  const e = env();
+  const id = await seedAd(e);
+  await putScreens(e, 'hall', [{ forma: 'totem', pared: 'N', tramo: 'cen', alto: 0.4, anuncios: [id] }, { forma: 'cinta', pared: 'N', tramo: 'cen', alto: 1.4, anuncios: [id] }]);
+  const got = await getScreens(e, 'hall');
+  assert.deepEqual(got.map((p) => p.ancho), [1.4, 12]);
+});
+
+test('formas: rechaza forma desconocida y valores fuera de los límites de cada forma', async () => {
+  const e = env();
+  const id = await seedAd(e);
+  const bads = [
+    screen([id], { forma: 'techo' }),
+    screen([id], { distancia: 8.1 }), screen([id], { distancia: -1 }),
+    screen([id], { giroY: 46 }), screen([id], { giroY: -46 }), screen([id], { giroX: 31 }), screen([id], { giroX: -31 }),
+    screen([id], { ancho: 11 }), // pared: máximo 10
+    screen([id], { forma: 'cinta', ancho: 24.1, alto: 1.4 }), screen([id], { forma: 'cinta', alto: 0.4 }),
+    screen([id], { forma: 'totem', ancho: 3.1, alto: 0.4 }), screen([id], { forma: 'totem', ancho: 0.9, alto: 0.4 }),
+    screen([id], { forma: 'totem', ancho: 1.4, alto: 3.1 }), screen([id], { forma: 'totem', ancho: 1.4, alto: -0.1 }),
+    screen([id], { distancia: 'lejos' }),
+  ];
+  for (const [i, s] of bads.entries()) assert.equal((await putScreens(e, 'hall', [s])).status, 400, `caso ${i}`);
+  assert.equal(e.DB.pantallas.size, 0);
+  // Estos sí valen: la cinta llega a 24 m y baja a 0,5 m; el tótem puede tocar el suelo.
+  assert.equal((await putScreens(e, 'hall', [screen([id], { forma: 'cinta', ancho: 24, alto: 0.5 }), screen([id], { forma: 'totem', ancho: 3, alto: 0 })])).status, 200);
+});
+
+test('formas: una fila de antes de la migración (sin columnas nuevas) se lee con los valores por defecto', async () => {
+  const e = env();
+  const id = await seedAd(e);
+  const hoy = new Date().toISOString().slice(0, 10);
+  e.DB.pantallas.set('0123456789abcdef', { id: '0123456789abcdef', lugar: 'hall', pared: 'N', tramo: 'cen', corrido: 0, alto: 4, ancho: 6.4, segundos: 7, anuncios: JSON.stringify([id]), encendida: 1 });
+  const [p] = await getScreens(e, 'hall');
+  assert.deepEqual([p.forma, p.distancia, p.giroY, p.giroX], ['pared', 0, 0, 0]);
+  const pub = await (await handlePublicList(new Request('https://canonia.pages.dev/api/anuncios'), e, opts)).json();
+  assert.deepEqual([pub.pantallas[0].forma, pub.pantallas[0].distancia, pub.pantallas[0].giroY, pub.pantallas[0].giroX], ['pared', 0, 0, 0]);
+  assert.ok(hoy);
+});
+
+test('formas: schema.sql y la migración 0002 traen las cuatro columnas', async () => {
+  const { readFileSync } = await import('node:fs');
+  const schema = readFileSync(new URL('../../functions/schema.sql', import.meta.url), 'utf8');
+  const migration = readFileSync(new URL('../../functions/migrations/0002-pantallas-formas.sql', import.meta.url), 'utf8');
+  assert.match(schema, /forma TEXT NOT NULL DEFAULT 'pared'/);
+  for (const c of ['distancia REAL NOT NULL DEFAULT 0', 'giroY REAL NOT NULL DEFAULT 0', 'giroX REAL NOT NULL DEFAULT 0']) assert.ok(schema.includes(c), c);
+  assert.equal((migration.match(/ALTER TABLE pantallas ADD COLUMN/g) ?? []).length, 4);
+});
+
+test('grosor de la cinta: por defecto 0,7, se guarda y se devuelve; fuera de 0,5 a 3 se rechaza', async () => {
+  const e = env();
+  const id = await seedAd(e);
+  assert.equal((await putScreens(e, 'hall', [screen([id], { forma: 'cinta', ancho: 12, alto: 1.4 }), screen([id], { forma: 'cinta', ancho: 12, alto: 1.4, grosor: 2.4 })])).status, 200);
+  const got = await getScreens(e, 'hall');
+  assert.deepEqual(got.map((p) => p.grosor), [0.7, 2.4]);
+  const pub = await (await handlePublicList(new Request('https://canonia.pages.dev/api/anuncios'), e, opts)).json();
+  assert.deepEqual(pub.pantallas.map((p) => p.grosor), [0.7, 2.4]);
+  for (const g of [0.4, 3.1, '1', null]) {
+    const r = await putScreens(e, 'hall', [screen([id], { forma: 'cinta', ancho: 12, alto: 1.4, grosor: g })]);
+    assert.equal(r.status === 200, g === null ? true : false, String(g));
+  }
+  assert.equal((await putScreens(e, 'hall', [screen([id], { forma: 'cinta', ancho: 12, alto: 1.4, grosor: 3 }), screen([id], { forma: 'cinta', ancho: 12, alto: 1.4, grosor: 0.5 })])).status, 200);
+});
+
+test('grosor: una fila sin la columna se devuelve con 0,7; schema.sql y la migración 0003 la traen', async () => {
+  const e = env();
+  const id = await seedAd(e);
+  e.DB.pantallas.set('0123456789abcdef', { id: '0123456789abcdef', lugar: 'hall', pared: 'N', tramo: 'cen', corrido: 0, alto: 4, ancho: 6.4, segundos: 7, anuncios: JSON.stringify([id]), encendida: 1 });
+  assert.equal((await getScreens(e, 'hall'))[0].grosor, 0.7);
+  const { readFileSync } = await import('node:fs');
+  const schema = readFileSync(new URL('../../functions/schema.sql', import.meta.url), 'utf8');
+  const migration = readFileSync(new URL('../../functions/migrations/0003-pantallas-grosor.sql', import.meta.url), 'utf8');
+  assert.ok(schema.includes('grosor REAL NOT NULL DEFAULT 0.7'));
+  assert.match(migration, /ALTER TABLE pantallas ADD COLUMN grosor REAL NOT NULL DEFAULT 0\.7;/);
 });

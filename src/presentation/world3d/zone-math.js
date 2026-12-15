@@ -114,14 +114,26 @@ export function focusLine(object, content) {
  * `solidHeight` (si existe) manda sobre `height` para el alto del choque.
  */
 export function solidBoxes(object, top) {
+  const nombre = nombreDeObjeto(object);
   if (Array.isArray(object.solids)) {
-    return object.solids.map((s) => ({
+    return object.solids.map((s) => ({ nombre,
       minX: object.x + s.dx - s.hx, maxX: object.x + s.dx + s.hx, minZ: object.z + s.dz - s.hz, maxZ: object.z + s.dz + s.hz,
       minY: top - 1, maxY: top + s.h,
     }));
   }
   const box = solidBox(object, top);
-  return box ? [box] : [];
+  return box ? [{ ...box, nombre }] : [];
+}
+
+/** Nombre legible del objeto, solo para decir con qué choca una pantalla en el panel. Sin dato: "un objeto". */
+export function nombreDeObjeto(object) {
+  if (object.shape === 'goalPedestal') return 'un pedestal';
+  const porTipo = {
+    option: 'una máquina', other: 'una terminal', recommend: 'la máquina de recomendar', capsule: 'una cápsula', balance: 'la balanza',
+    tower: 'la torre', detector: 'el detector', stall: 'un puesto', goal: 'un pedestal',
+    good: 'un pedestal', bad: 'un pedestal', skip: 'un pedestal', wrong: 'un pedestal', right: 'un pedestal', half: 'un pedestal', meh: 'un pedestal', poor: 'un pedestal', harm: 'un pedestal',
+  };
+  return porTipo[object.kind] ?? 'un objeto';
 }
 
 /** Caja de choque de un objeto sólido, o null si no choca. */

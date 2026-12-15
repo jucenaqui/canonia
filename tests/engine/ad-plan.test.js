@@ -19,7 +19,7 @@ test('la posición de cada pantalla es la de adPlace; ancho y segundos vienen de
   for (const spec of plan) {
     const pantalla = ADS_FIXTURE.pantallas.find((p) => p.id === spec.id);
     const at = adPlace(L, pantalla);
-    assert.deepEqual({ x: spec.x, y: spec.y, z: spec.z, yaw: spec.yaw }, at);
+    assert.deepEqual({ x: spec.x, y: spec.y, z: spec.z, yaw: spec.yaw }, { x: at.x, y: at.y, z: at.z, yaw: at.yaw });
     assert.equal(spec.width, pantalla.ancho);
     assert.equal(spec.seconds, pantalla.segundos);
   }

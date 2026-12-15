@@ -155,12 +155,13 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
   // Anuncios (009): un toque sobre una pantalla de anuncio la amplía. Un arrastre de cámara no cuenta.
   const adRaycaster = new THREE.Raycaster();
   let tapStart = null;
+  let adHitPoint = null; // punto del mundo tocado (la cinta amplía el anuncio más cercano a él)
   function adHit(event) {
     const rect = canvas.getBoundingClientRect();
     adRaycaster.setFromCamera(new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1)), view.camera);
     for (const hit of adRaycaster.intersectObjects(hall.adScreens, true)) {
       let screen = hit.object; while (screen && !hall.adScreens.includes(screen)) screen = screen.parent;
-      if (screen && screen.visible && (screen.userData.alpha ?? 1) > 0.5 && hit.object.material?.opacity > 0.3) return screen;
+      if (screen && screen.visible && (screen.userData.alpha ?? 1) > 0.5 && hit.object.material?.opacity > 0.3) { adHitPoint = hit.point; return screen; }
     }
     return null;
   }
@@ -176,7 +177,7 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
     const unlock = () => { zoom = null; setScreenOpen(false); };
     const voice = zones?.voice ?? null;
     const onClose = () => { try { voice?.setLevel?.(1); } catch { /* sin voz */ } unlock(); };
-    try { voice?.setLevel?.(AD_DUCK_LEVEL); zoom = openAdZoom({ container: overlay, ad: screen.userData.currentAd(), onClose }); } catch (error) { console.warn('Anuncio ampliado:', error); zoom = null; }
+    try { voice?.setLevel?.(AD_DUCK_LEVEL); zoom = openAdZoom({ container: overlay, ad: screen.userData.currentAd(adHitPoint), onClose }); } catch (error) { console.warn('Anuncio ampliado:', error); zoom = null; }
     if (!zoom) { onClose(); return; }
     // Red de seguridad: si la ventana no quedó en la página, el jugador no se queda bloqueado.
     setTimeout(() => { if (zoom && !zoom.root.isConnected) onClose(); }, 300);

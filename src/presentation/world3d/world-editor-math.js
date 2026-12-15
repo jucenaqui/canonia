@@ -1,6 +1,9 @@
 // Lugares, entradas y cajas del modo editor del mundo (spec 009, A017). Funciones puras, sin three.js.
 // Norte = -z, Sur = +z. Lugares: 'hall' (la sala redonda) o el id de una zona del layout.
 
+/** Nombre de una caja sin nombre conocido. */
+export const NOMBRE_DESCONOCIDO = 'un objeto';
+
 /** Forma del lugar: centro, tamaño, altura del suelo. `null` si no existe. */
 export function placeShape(layout, lugar) {
   if (lugar === 'hall') {
@@ -50,12 +53,12 @@ export function insidePlace(layout, lugar, x, z, margin = 1) {
 
 /**
  * Cajas de choque de un lugar: las que el juego usa de verdad, menos las plataformas del suelo (que van en `ground`).
- * Una caja cuenta si su centro cae dentro del lugar.
+ * Una caja cuenta si su centro cae dentro del lugar. Las barandas de cristal (`baranda`) no cuentan: son el borde, no un objeto que una pantalla pueda tapar.
  * @param {object[]} boxes Todas las cajas del mundo.
  * @param {Set<object>} ground Cajas del suelo (plazaBoxes, zonas, puentes).
  */
 export function boxesOfPlace(layout, lugar, boxes, ground) {
   return boxes
-    .filter((b) => !ground.has(b) && insidePlace(layout, lugar, (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, lugar === 'hall' ? 2.6 : 0.5))
-    .map((b) => ({ minX: b.minX, maxX: b.maxX, minY: b.minY, maxY: b.maxY, minZ: b.minZ, maxZ: b.maxZ }));
+    .filter((b) => !ground.has(b) && !b.baranda && insidePlace(layout, lugar, (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, lugar === 'hall' ? 2.6 : 0.5))
+    .map((b) => ({ minX: b.minX, maxX: b.maxX, minY: b.minY, maxY: b.maxY, minZ: b.minZ, maxZ: b.maxZ, nombre: b.nombre ?? NOMBRE_DESCONOCIDO }));
 }

@@ -43,3 +43,16 @@ export function adHost(value) {
   const href = safeAdUrl(value);
   return href ? new URL(href).hostname : null;
 }
+
+/** Ancho de cada anuncio en la cinta: su 16:9 a lo alto de la franja de 0,7 m. */
+export const STRIP_TILE_W = 0.7 * (16 / 9);
+
+/**
+ * Qué anuncio queda bajo el punto `x` (local, desde el centro de la franja) con la franja desplazada `scroll` metros.
+ * La franja avanza hacia +x: lo que se ve en `x` salió antes del inicio.
+ */
+export function stripAdIndex(x, length, scroll, count, tile = STRIP_TILE_W) {
+  if (!count) return -1;
+  const along = x + length / 2 - scroll;
+  return ((Math.floor(along / tile) % count) + count) % count;
+}

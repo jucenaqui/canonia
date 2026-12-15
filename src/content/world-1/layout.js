@@ -381,17 +381,18 @@ export function zoneRailSegments(zone, bridges = WORLD_1_LAYOUT.bridges, inset =
 export function railColliderBoxes(segments, height = WORLD_1_LAYOUT.rail.height, piece = 0.3) {
   const boxes = [];
   const pad = 0.12;
+  const tag = { nombre: 'una baranda', baranda: true }; // el panel de pantallas no las cuenta como objetos (no afecta al juego)
   for (const s of segments) {
     const dx = Math.abs(s.x2 - s.x1); const dz = Math.abs(s.z2 - s.z1);
     if (dx < 1e-6 || dz < 1e-6) {
-      boxes.push({ minX: Math.min(s.x1, s.x2) - pad, maxX: Math.max(s.x1, s.x2) + pad, minZ: Math.min(s.z1, s.z2) - pad, maxZ: Math.max(s.z1, s.z2) + pad, minY: s.y - 1, maxY: s.y + height });
+      boxes.push({ minX: Math.min(s.x1, s.x2) - pad, maxX: Math.max(s.x1, s.x2) + pad, minZ: Math.min(s.z1, s.z2) - pad, maxZ: Math.max(s.z1, s.z2) + pad, minY: s.y - 1, maxY: s.y + height, ...tag });
       continue;
     }
     const parts = Math.max(1, Math.ceil(Math.hypot(dx, dz) / piece));
     for (let i = 0; i < parts; i++) {
       const t = (i + 0.5) / parts;
       const cx = s.x1 + (s.x2 - s.x1) * t; const cz = s.z1 + (s.z2 - s.z1) * t;
-      boxes.push({ minX: cx - dx / parts / 2 - pad, maxX: cx + dx / parts / 2 + pad, minZ: cz - dz / parts / 2 - pad, maxZ: cz + dz / parts / 2 + pad, minY: s.y - 1, maxY: s.y + height });
+      boxes.push({ minX: cx - dx / parts / 2 - pad, maxX: cx + dx / parts / 2 + pad, minZ: cz - dz / parts / 2 - pad, maxZ: cz + dz / parts / 2 + pad, minY: s.y - 1, maxY: s.y + height, ...tag });
     }
   }
   return boxes;

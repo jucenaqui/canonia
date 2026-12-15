@@ -3,7 +3,7 @@ import { guarded } from './admin.js';
 import { json } from './ia-core.js';
 import {
   PLACES, LIMITS, checkAdFields, checkDuration, checkFile, checkScreens, currentAds, datesInOrder,
-  isCurrent, isId, newId, todayOf,
+  isCurrent, isId, newId, screenShape, todayOf,
 } from './anuncios.js';
 
 const MAX_FORM = LIMITS.videoBytes + LIMITS.imagenBytes + 64 * 1024;
@@ -155,7 +155,7 @@ export function handleAdminAds(request, env = {}, opts = {}) {
 
 const screenOut = (s) => {
   let anuncios; try { anuncios = JSON.parse(s.anuncios); } catch { anuncios = []; }
-  return { id: s.id, lugar: s.lugar, pared: s.pared, tramo: s.tramo, corrido: s.corrido, alto: s.alto, ancho: s.ancho, segundos: s.segundos, anuncios, encendida: s.encendida === 1 };
+  return { id: s.id, lugar: s.lugar, ...screenShape(s), anuncios, encendida: s.encendida === 1 };
 };
 
 /** GET y PUT /api/admin/pantallas?lugar= */
@@ -175,10 +175,10 @@ export function handleAdminScreens(request, env = {}, opts = {}) {
     const known = new Set(((await env.DB.prepare('SELECT id FROM anuncios').bind().all()).results ?? []).map((a) => a.id));
     const checked = checkScreens(lugar, body?.pantallas, known);
     if (!checked.ok) return bad(checked.errores);
-    const insert = env.DB.prepare('INSERT INTO pantallas (id, lugar, pared, tramo, corrido, alto, ancho, segundos, anuncios, encendida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const insert = env.DB.prepare('INSERT INTO pantallas (id, lugar, forma, pared, tramo, corrido, alto, ancho, grosor, distancia, giroY, giroX, segundos, anuncios, encendida) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     await env.DB.batch([
       env.DB.prepare('DELETE FROM pantallas WHERE lugar = ?').bind(lugar),
-      ...checked.pantallas.map((s) => insert.bind(s.id, s.lugar, s.pared, s.tramo, s.corrido, s.alto, s.ancho, s.segundos, JSON.stringify(s.anuncios), s.encendida)),
+      ...checked.pantallas.map((s) => insert.bind(s.id, s.lugar, s.forma, s.pared, s.tramo, s.corrido, s.alto, s.ancho, s.grosor, s.distancia, s.giroY, s.giroX, s.segundos, JSON.stringify(s.anuncios), s.encendida)),
     ]);
     return json({ ok: true, pantallas: checked.pantallas.map((s) => screenOut({ ...s, anuncios: JSON.stringify(s.anuncios) })) });
   });
