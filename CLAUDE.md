@@ -15,6 +15,8 @@ Al cerrar cada bloque de trabajo, en el mismo cambio:
 
 - **Decisión nueva del dueño:** añádela al registro de decisiones de la especificación (sección 14, siguiente número `Dnn`, con fecha) y cambia su marca a **[Decidido]** donde corresponda.
 - **`ESTADO.md`:** actualiza la fecha, "Dónde estamos", la siguiente acción, lo hecho, lo pendiente, las preguntas abiertas y añade una línea a la bitácora.
+- **Solo el presente arriba:** la parte de arriba de `ESTADO.md` describe solo el presente. Al cerrar un bloque, quita lo hecho de "Dónde estamos", "Siguiente acción" y "Pendiente" (no solo añadas); lo antiguo se mueve, íntegro, a `docs/historial/`. La bitácora no se borra.
+- **Antes de proponer el siguiente paso:** comprueba contra el código, la bitácora y git que no esté hecho ya, y respeta el orden de los mundos (no se especifica un mundo sin terminar o especificar el anterior).
 
 Un cambio que no deja `ESTADO.md` al día no está terminado.
 

@@ -1,8 +1,8 @@
 # Canonia — Especificación del juego didáctico sobre AI Influencer Factory
 
-**Versión:** borrador 0.2 · 2026-11-16
-**Estado:** en conversación. Nada de este documento está cerrado.
-**Nombre del juego:** Canonia **[Decidido]**. Subtítulo propuesto: "Crea tu influencer" **[Propuesto]**.
+**Versión:** borrador 0.2 · 2026-11-16 · revisada el 2026-12-16
+**Estado:** en construcción. Lo cerrado lleva la marca **[Decidido]** con su número de decisión; el resto sigue propuesto o abierto. El estado del trabajo está en `ESTADO.md`.
+**Nombre del juego:** Canonia **[Decidido]**. Subtítulo: "Crea tu influencer" **[Decidido]** (D131).
 
 Cada punto lleva una marca:
 
@@ -48,7 +48,7 @@ Cada punto lleva una marca:
 Reglas de diseño **[Propuesto]**:
 
 - ~~**Puertas de decisión.** Dentro de cada nivel hay puertas que detienen la acción y abren el reto de la fase (elegir, comparar, escribir, aprobar).~~ *Enmendado por D47.*
-- **[Decidido]** (D47) **Decidir jugando: cada pregunta es una zona.** Cada pregunta de la fase es una zona pequeña dentro del distrito, donde el jugador explora y hace acciones que construyen la respuesta (encender una máquina, recoger intereses, llevar personas a su cápsula, subir a un piso, elegir un camino). PIX explica y la IA propone las opciones dentro de la zona. Al terminar, la respuesta se confirma con una aprobación explícita. Las preguntas de cada mundo siguen siendo las de D26. Las acciones concretas de cada zona se validan con una maqueta jugable **[Propuesto]**.
+- **[Decidido]** (D47) **Decidir jugando: cada pregunta es una zona.** Cada pregunta de la fase es una zona pequeña dentro del distrito, donde el jugador explora y hace acciones que construyen la respuesta (encender una máquina, recoger intereses, llevar personas a su cápsula, subir a un piso, elegir un camino). PIX explica y la IA propone las opciones dentro de la zona. Al terminar, la respuesta se confirma con una aprobación explícita. Las preguntas de cada mundo siguen siendo las de D26. **[Decidido]** (D47) Las acciones concretas de cada zona se validan con una maqueta jugable antes de construirlas (Mundo 1: D51, D67, D77 a D79, D111 a D114).
 - **Las decisiones nunca se toman por reflejo.** Ningún dato del influencer queda fijado por un salto. Todo lo que se vuelve definitivo pasa por una aprobación explícita, como exige la factoría.
 - **Jefe de mundo = validador de la fase.** Para cerrar un mundo, el jugador presenta lo que creó y el validador de esa fase lo revisa.
 - **Una mecánica nueva por mundo.** Cada mundo añade un elemento de juego ligado a su fase, para dar variedad sin construir 13 juegos distintos.
@@ -58,7 +58,7 @@ Reglas de diseño **[Propuesto]**:
 
 ## 5. Mundos
 
-**[Propuesto]** Un mundo por fase, en el orden de la factoría.
+**[Decidido]** (D01, D43) Un mundo por fase, en el orden de la factoría.
 
 | Mundo | Fase | Lo que el jugador crea |
 |---|---|---|
@@ -124,11 +124,11 @@ Reglas de diseño **[Propuesto]**:
 
 **[Decidido, para más adelante]** (D48) **Creator Market.** Las chispas servirán como moneda para personalizar al influencer (ropa, escenarios, accesorios) en el Creator Market. Se diseña cuando el influencer tenga aspecto, a partir del Mundo 6 (identidad visual).
 
-**[Abierto]** Reglas concretas de puntos, niveles y catálogo de habilidades.
+**[Decidido]** Niveles: uno por zona terminada (D92). Habilidades: poderes de movimiento, una por jefe (D91). **[Abierto]** Puntos de aprendizaje (aplazados a la feature de mapa y progreso, D36).
 
-**[Propuesto]** (2026-12-01, pendiente del dueño) **Evolución del avatar.** Tres capas que no se mezclan: **rasgos** (cada pieza aprobada enciende un rasgo de luz en la silueta: en el Mundo 1, núcleo dorado por el ingreso, color del nicho, anillo de audiencia, brazaletes al ritmo del tiempo y estrella de la meta; al cerrar el mundo, luz completa y cápsula encendida), **habilidades** (una por mundo, como premio del jefe, nunca obligatorias) y **personalización** con chispas en el Creator Market desde el Mundo 6, donde la silueta se convierte en el cuerpo real. Quedan tres preguntas para el dueño: tipo de habilidades (movimiento o de creador), cómo se sube de nivel (por mundo o por experiencia) y cómo se hace el cuerpo del Mundo 6. Detalle en `docs/diseno/evolucion-avatar.md`; maqueta en https://claude.ai/artifact/QoMSj2AcLbotdjMWdzwmV1
+**[Decidido]** (D88, D91, D92, D126; Creator Market en D48) **Evolución del avatar.** Tres capas que no se mezclan: **rasgos** (cada pieza aprobada enciende un rasgo de luz en la silueta: en el Mundo 1, núcleo dorado por el ingreso, color del nicho, anillo de audiencia, brazaletes al ritmo del tiempo y estrella de la meta; al cerrar el mundo, luz completa y cápsula encendida), **habilidades** (una por mundo, como premio del jefe, nunca obligatorias) y **personalización** con chispas en el Creator Market desde el Mundo 6, donde la silueta se convierte en el cuerpo real. Habilidades de movimiento (D91) y un nivel por zona terminada (D92). **[Abierto]** Cómo se hace el cuerpo del Mundo 6 (el dueño lo dejó para cuando se especifique ese mundo, 2026-12-02). Detalle en `docs/diseno/evolucion-avatar.md`; maqueta en https://claude.ai/artifact/QoMSj2AcLbotdjMWdzwmV1
 
-**[Decidido]** (D88) La forma de evolucionar es la **silueta de luz** que se enciende con cada pieza aprobada (opción A). Se descartan, tras compararlas, el traje que se arma, la escultura y la ropa por etapa. El resto de la propuesta (habilidades, niveles y cuerpo del Mundo 6) sigue **[Propuesto]**.
+**[Decidido]** (D88) La forma de evolucionar es la **silueta de luz** que se enciende con cada pieza aprobada (opción A). Se descartan, tras compararlas, el traje que se arma, la escultura y la ropa por etapa. Habilidades y niveles quedaron decididos en D91 y D92; el cuerpo del Mundo 6 sigue **[Abierto]**.
 
 **[Decidido]** (D110) Se programan ya las dos mejoras de más impacto del informe de jugabilidad (https://claude.ai/artifact/68jFZHyD4rguM4AB6g9Ugp): **jugar en los primeros 30 segundos** y **ver crecer al influencer en cada decisión**.
 
@@ -140,7 +140,7 @@ Reglas de diseño **[Propuesto]**:
 
 **[Decidido]** El juego debe poder funcionar con la IA integrada o con la IA del propio jugador, y admitir tanto suscripción como API.
 
-**[Decidido]** Orden de construcción: primera versión dentro de Claude; después, la versión con API.
+**[Decidido]** Orden de construcción: primera versión dentro de Claude; después, la versión con API. *La versión con servidor ya está en marcha (D98): IA por OpenRouter (spec 008) y panel de anuncios (spec 009), publicada en canonia.pages.dev (D100).*
 
 **[Decidido]** (D93) La versión con servidor usa **OpenRouter** para poder usar cualquier IA (Claude, GPT, Gemini, Llama y otras), incluidas las gratuitas. El servidor del juego se conecta directo a OpenRouter con una clave que solo vive en el servidor. Cuidados: las IA gratuitas tienen un límite de usos diario para toda la cuenta, algunas guardan lo que se les escribe (hay que avisar al jugador o elegir las que no guardan) y pueden cambiar o desaparecer, por lo que el juego sigue validando cada respuesta. OpenClaw (agente personal) queda fuera por ahora: está pensado para una persona y no para muchos jugadores, y tiene acceso amplio a la máquina; podría usarse más adelante solo como ayudante de gestión del dueño, sin datos de los jugadores.
 
@@ -173,7 +173,7 @@ Restricciones confirmadas (2026-11-17):
 
 **[Decidido]** Móvil y web. Se diseña primero para móvil y luego se adapta a web.
 
-Consecuencia de empezar dentro de Claude: la primera versión es una página que se juega desde la app de Claude en el teléfono, no una app de tienda. La app de tienda llega con la versión de API.
+Desde D130 la primera versión es la página con servidor en canonia.pages.dev (no una app de tienda); la versión dentro de Claude queda como copia. *Desde D100 el juego también se juega en su propia dirección web (canonia.pages.dev).*
 
 **[Abierto]** (D93) Cómo llega la versión con servidor al celular: página web que se instala en la pantalla de inicio (sin revisión de tiendas, solo la comisión del cobrador), app en Play Store y App Store (más visible, pero las tiendas cobran de 15 a 30 % de cada mejora vendida y hay revisiones y cuenta de desarrollador), o empezar con la página y pasar a tiendas después.
 
@@ -185,19 +185,19 @@ Consecuencia de empezar dentro de Claude: la primera versión es una página que
 
 ## 10. Alcance de la primera versión
 
-**[Decidido]** La especificación cubre la visión completa, pero la primera versión construye solo los mundos 1 a 3 (nicho, concepto, nombre y biografía), dentro de Claude. Sirve para comprobar si el juego divierte y enseña antes de construir los otros diez mundos.
+**[Decidido]** La especificación cubre la visión completa, pero la primera versión construye solo los mundos 1 a 3 (nicho, concepto, nombre y biografía), con el servidor en Cloudflare (D97 a D100, D103) y publicada en canonia.pages.dev; la versión dentro de Claude se mantiene como copia (D130). Sirve para comprobar si el juego divierte y enseña antes de construir los otros diez mundos.
 
-Fuera de la primera versión **[Decidido]**: versión con API, app de tienda, modo marca personal, academia posterior al juego.
+Fuera de la primera versión **[Decidido]** (enmendado por D130): app de tienda, modo marca personal, academia posterior al juego.
 
 ## 11. Modelo y forma de trabajo
 
 **[Decidido]** Proyecto de código abierto, pensado para que otras personas lo extiendan y mejoren con el tiempo.
 
-**[Decidido]** (D93, enmienda D11) Modelo de negocio: el juego gana dinero con **publicidad paga** (pantallas dentro del mundo del juego) y con la **venta de mejoras**. Ambas llegan con la versión con servidor, que permite cambiar anuncios sin sacar una versión nueva, tener cuentas de jugador y cobrar. Implica gastos (alojamiento del servidor, IA paga, comisiones de cobro) y obligaciones (política de privacidad, términos de uso y cuidado de los datos y pagos). Como el código es abierto, cualquiera puede copiarlo sin los anuncios. **[Abierto]** Dónde y cómo se ven las pantallas de publicidad (se valida con una maqueta antes de construir), qué mejoras se venden y cuándo se construye el servidor. **[Decidido]** (D93) Los anuncios se venden **directamente** a marcas afines al público del juego (herramientas de IA, cursos, equipos, agencias): el dueño elige las marcas, cobra el precio completo, los anuncios se diseñan para verse parte del mundo y no se rastrea a los jugadores (respeta D65). Una red de anuncios queda solo como posible plan B para pantallas secundarias, si más adelante hay muchos jugadores y pantallas vacías.
+**[Decidido]** (D93, enmienda D11) Modelo de negocio: el juego gana dinero con **publicidad paga** (pantallas dentro del mundo del juego) y con la **venta de mejoras**. Ambas llegan con la versión con servidor, que permite cambiar anuncios sin sacar una versión nueva, tener cuentas de jugador y cobrar. Implica gastos (alojamiento del servidor, IA paga, comisiones de cobro) y obligaciones (política de privacidad, términos de uso y cuidado de los datos y pagos). Como el código es abierto, cualquiera puede copiarlo sin los anuncios. **[Abierto]** Qué mejoras se venden. *(Dónde y cómo se ven las pantallas quedó en D94, D115, D116 y D124; cuándo se construye el servidor, en D98.)* **[Decidido]** (D93) Los anuncios se venden **directamente** a marcas afines al público del juego (herramientas de IA, cursos, equipos, agencias): el dueño elige las marcas, cobra el precio completo, los anuncios se diseñan para verse parte del mundo y no se rastrea a los jugadores (respeta D65). Una red de anuncios queda solo como posible plan B para pantallas secundarias, si más adelante hay muchos jugadores y pantallas vacías.
 
-**[Decidido]** (D94) Pantallas de publicidad: hasta 3 por lugar (sala y cada zona), mismo tamaño, imagen o video corto sin sonido, ampliables al tocarlas, sin rastreo (D65). Detalle en el registro de decisiones.
+**[Decidido]** (D94) Pantallas de publicidad: hasta 3 por lugar (sala y cada zona), mismo tamaño, imagen o video corto sin sonido, ampliables al tocarlas, sin rastreo (D65). Detalle en el registro de decisiones. *Enmendada por D115 (sin tope de pantallas, ubicadas desde el panel), D117 (el video suena al ampliarlo) y D124 (formas pared, pórtico, cinta y tótem).*
 
-**[Decidido]** (D95) Panel de administración de anuncios según la maqueta aprobada; se construye con el servidor (D93).
+**[Decidido]** (D95) Panel de administración de anuncios según la maqueta aprobada; se construye con el servidor (D93). *Construido en la spec 009 (D118 a D122) y probado por el dueño (A024, 2026-12-11).*
 
 **[Decidido]** (D96) Cada pantalla de anuncio tiene un tamaño configurable (el actual, 6,4 m, por defecto) y cada anuncio puede llevar un enlace al sitio de la marca, que se abre solo desde el botón del anuncio ampliado, tras el aviso "Vas a salir de Canonia". Detalle en el registro de decisiones.
 
@@ -223,12 +223,15 @@ Fuera de la primera versión **[Decidido]**: versión con API, app de tienda, mo
 
 ## 13. Preguntas abiertas
 
-1. ~~Nombre del personaje~~ y subtítulo del juego. *El personaje guía es PIX (D41); sigue abierto el subtítulo.*
-2. Nombre y variación visual de cada mundo. *Distrito de cada mundo decidido en D43 (sección 5); siguen abiertos los nombres en español y la variación visual.*
-3. Guardado de progreso y cuentas de usuario en la versión dentro de Claude. *En parte resuelta por D39: guardado automático en el navegador del jugador; siguen abiertas las cuentas y el paso de la partida a otro dispositivo.*
-4. Medio para las contribuciones voluntarias.
-5. ~~Si el modo guía entra y en qué versión.~~ Resuelta en D37: entra en la primera versión.
-6. Las ideas pendientes para después del juego.
+Solo las que siguen abiertas; las resueltas están en el registro (sección 14).
+
+1. Nombres en español de los distritos y variación visual de cada mundo (el distrito de cada mundo está en D43).
+2. Cuentas de jugador y paso de la partida a otro dispositivo. El guardado en el navegador está en D39; las cuentas llegan con la venta de mejoras (D99).
+3. Medio para las contribuciones voluntarias.
+4. Las ideas pendientes para después del juego.
+5. Cómo llega la versión con servidor al celular: página instalable o tiendas (D93, sección 8).
+6. Qué mejoras se venden (D93, sección 11).
+7. Cómo se hace el cuerpo del avatar en el Mundo 6 (sección 6).
 
 ## 14. Registro de decisiones
 
@@ -363,3 +366,6 @@ Fuera de la primera versión **[Decidido]**: versión con API, app de tienda, mo
 | D127 | 2026-12-16 | El dueño aprueba la maqueta de la tarjeta "Tu influencer" ("si esta bien"): botón dorado en la pausa y tarjeta con el avatar, la luz N de 5, los cinco rasgos con lo elegido, la frase de PIX y los botones "Seguir jugando" y "Ver ficha". Detalle en la sección 6. |
 | D128 | 2026-12-16 | Enmienda 006/FR-021: se quita el botón "Ficha" del marcador (arriba a la derecha). Queda solo el botón de pausa, y dentro del menú de pausa están "Ficha" y "Tu influencer" (D127). El aviso de piezas por revisar que llevaba el botón Ficha pasa al botón de pausa. La Ficha sigue igual por dentro. Pedido del dueño tras confundir la Ficha con la tarjeta nueva. |
 | D129 | 2026-12-16 | En la pausa, el botón "Ficha" se destaca igual que "Tu influencer": botón alto con icono redondo, título y la línea gris "Lo que elegiste en cada zona" (o "N por revisar"), en celeste (borde #16B5DB y halo suave) para distinguirlo del dorado. Pedido del dueño. |
+| D130 | 2026-12-16 | Enmienda D10/sección 10 y sección 8: la primera versión usa el servidor en Cloudflare (D97 a D100, D103) y se publica en canonia.pages.dev; la "versión con API" ya no queda fuera. La versión dentro de Claude sigue como copia. Aprobado por el dueño ("si"). |
+| D131 | 2026-12-16 | Se aprueba el subtítulo del juego: "Crea tu influencer". |
+| D132 | 2026-12-16 | La tarea T052 de la spec 007 ("publicar dentro de Claude") queda superada: el juego se publica en canonia.pages.dev (D100, D130). |
