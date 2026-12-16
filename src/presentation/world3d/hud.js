@@ -1,5 +1,5 @@
 // Marcador del mundo 3D (T032, spec 006/FR-014, FR-016, FR-029; D48): progreso de zonas, chispas,
-// barra de confianza, botón Ficha con "por revisar" y el globo de PIX. Es HTML sobre el lienzo.
+// barra de confianza, botón de pausa (con el aviso de "por revisar") y el globo de PIX. Es HTML sobre el lienzo.
 // No conoce la aplicación: recibe datos con set*() y avisa con callbacks. Todo texto entra como texto plano.
 
 import { h } from '../screens/dom.js';
@@ -25,13 +25,12 @@ export function subtitleOf(text, max = SUBTITLE_MAX) {
  * @param {HTMLElement} options.container Capa de pantallas o del juego.
  * @param {object} options.texts Textos comunes (content/es.js).
  * @param {{ id: string, name?: string }[]} options.zones Zonas en orden (id de la pieza).
- * @param {() => void} [options.onSheet] Pulsó el botón Ficha.
  * @param {() => void} [options.onPause] Pulsó el botón de pausa (T041). Sin esto no se dibuja.
  * @param {number} [options.sayMs] Cuánto dura un globo de PIX, como mínimo.
  * @param {{ isMuted: () => boolean, setMuted: (v: boolean) => void, isSpeaking?: () => boolean, subscribe?: (fn: () => void) => (() => void) } | null} [options.voice]
  *   Voz de PIX: el marcador muestra el botón con su cara para silenciarla o activarla (D61).
  */
-export function createHud({ container, texts, zones, onSheet = () => {}, onPause = null, sayMs = 6000, voice = null }) {
+export function createHud({ container, texts, zones, onPause = null, sayMs = 6000, voice = null }) {
   const t = texts.hud;
   const pips = new Map();
   const pipRow = h('ol', { class: 'hud-zones', attrs: { 'aria-label': t.zones } }, zones.map((zone, i) => {
@@ -51,12 +50,6 @@ export function createHud({ container, texts, zones, onSheet = () => {}, onPause
     h('span', { class: 'hud-trust-bar' }, [trustFill]),
   ]);
 
-  const reviewBadge = h('span', { class: 'hud-review', hidden: true });
-  const sheetButton = h('button', { type: 'button', class: 'hud-sheet', attrs: { 'aria-label': t.sheetLabel }, on: { click: () => onSheet() } }, [
-    h('span', { text: t.sheet }),
-    reviewBadge,
-  ]);
-
   const v = texts.voice;
   const bubbleText = h('span', { class: 'hud-pix-text' });
   const readButton = h('button', { type: 'button', class: 'hud-pix-read', hidden: true, attrs: { 'aria-expanded': 'false' }, text: v.read });
@@ -66,18 +59,18 @@ export function createHud({ container, texts, zones, onSheet = () => {}, onPause
     readButton,
   ]);
 
-  // Voz de PIX (D61): botón con su cara, junto a Ficha. Tocar silencia o activa; brilla mientras habla.
+  // Voz de PIX (D61): botón con su cara, en la fila superior. Tocar silencia o activa; brilla mientras habla.
   const voiceButton = voice ? createVoiceButton({ voice, mute: v.mute, unmute: v.unmute, className: 'hud-voice' }) : null;
-  // Pausa (T041): botón redondo con dos barras, junto al de voz y Ficha.
+  // Pausa (T041): botón redondo con dos barras, junto al de voz. Lleva el aviso de piezas "por revisar" (D128).
+  const reviewBadge = h('span', { class: 'hud-review', hidden: true, attrs: { 'aria-hidden': 'true' } });
   const pauseButton = onPause
     ? h('button', { type: 'button', class: 'hud-pause-btn', attrs: { 'aria-label': t.pauseLabel, title: t.pauseLabel }, on: { click: () => onPause() } }, [
       h('span', { class: 'hud-pause-bars', attrs: { 'aria-hidden': 'true' } }, [h('span'), h('span')]),
+      reviewBadge,
     ])
     : null;
-  // Dos filas, para no amontonar a 375 px: voz y Ficha arriba; la pausa debajo, a la derecha.
   const topRight = h('div', { class: 'hud-top-right' }, [
-    h('div', { class: 'hud-top-row' }, [...(voiceButton ? [voiceButton.element] : []), sheetButton]),
-    ...(pauseButton ? [pauseButton] : []),
+    h('div', { class: 'hud-top-row' }, [...(voiceButton ? [voiceButton.element] : []), ...(pauseButton ? [pauseButton] : [])]),
   ]);
 
   const left = h('div', { class: 'hud-left' }, [pipRow, sparks, trust]);
@@ -167,11 +160,12 @@ export function createHud({ container, texts, zones, onSheet = () => {}, onPause
       trust.classList.toggle('low', pct < 35);
     },
 
-    /** Piezas "por revisar" que muestra el botón Ficha. */
+    /** Piezas "por revisar": un contador en el botón de pausa (D128). */
     setReviewCount(count) {
       reviewBadge.hidden = !(count > 0);
-      reviewBadge.textContent = count > 0 ? `${count} ${t.toReview}` : '';
-      sheetButton.classList.toggle('has-review', count > 0);
+      reviewBadge.textContent = count > 0 ? String(count) : '';
+      pauseButton?.classList.toggle('has-review', count > 0);
+      pauseButton?.setAttribute('aria-label', count > 0 ? `${t.pauseLabel}. ${count} ${t.toReview}` : t.pauseLabel);
     },
 
     /** Globo de PIX: texto plano, desaparece solo. Un texto vacío lo quita. */

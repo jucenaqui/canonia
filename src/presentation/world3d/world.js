@@ -50,7 +50,6 @@ const MATERIALS = () => ({
  * @param {object} options.zones.texts Textos comunes (content/es.js).
  * @param {object} [options.zones.callbacks] Callbacks de zone-runtime.js (onZoneEntered, onFocus, onAction).
  * @param {{ id: string, name?: string }[]} [options.zones.hudZones] Zonas del marcador, en orden.
- * @param {() => void} [options.zones.onSheet] Botón Ficha del marcador.
  * @param {() => void} [options.zones.onPause] Botón de pausa del marcador (T041).
  * @param {object} [options.zones.voice] Controles de voz de PIX del marcador (ver hud.js).
  */
@@ -201,7 +200,7 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
   }) : null;
   const hud = zones ? createHud({
     container: overlay, texts: zones.texts,
-    zones: zones.hudZones ?? layout.zones.map((z) => ({ id: z.id })), onSheet: zones.onSheet, onPause: zones.onPause, voice: zones.voice ?? null,
+    zones: zones.hudZones ?? layout.zones.map((z) => ({ id: z.id })), onPause: zones.onPause, voice: zones.voice ?? null,
   }) : null;
 
   /** Con una pantalla abierta, el personaje no se mueve y no hay botón de acción. */

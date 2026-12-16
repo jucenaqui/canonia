@@ -10,12 +10,15 @@ import { h, button, screen, replace } from './dom.js';
  * @param {object} options.texts Textos comunes (content/es.js).
  * @param {() => void} options.onResume
  * @param {() => void} [options.onSheet] Si existe, se ofrece "Ficha".
+ * @param {number} [options.reviewCount] Piezas "por revisar": se anota junto a "Ficha" (D128).
+ * @param {() => void} [options.onInfluencer] Si existe, se ofrece "Tu influencer" (D127).
+ * @param {boolean} [options.showNew] Muestra la etiqueta "NUEVO" en ese botón.
  * @param {{ enabled: boolean, onToggle: (enabled: boolean) => void }} [options.assist]
  * @param {{ enabled: boolean, onToggle: (enabled: boolean) => void }} [options.aiChoice] Solo si hay servidor de IA: IA del servidor o modo guía (008).
  * @param {() => void} [options.onRestart] Si existe, se ofrece "Empezar de nuevo".
  * @returns {{ close: () => void, element: HTMLElement }}
  */
-export function openWorldPauseScreen({ container, texts, onResume, onSheet = null, assist = null, aiChoice = null, onRestart = null }) {
+export function openWorldPauseScreen({ container, texts, onResume, onSheet = null, reviewCount = 0, onInfluencer = null, showNew = false, assist = null, aiChoice = null, onRestart = null }) {
   const t = texts.pauseMenu;
   const body = h('div', { class: 'pause-body' });
   let asking = false;
@@ -50,7 +53,16 @@ export function openWorldPauseScreen({ container, texts, onResume, onSheet = nul
       h('p', { class: 'lead', text: t.hint }),
       h('div', { class: 'actions' }, [
         button(t.resume, () => onResume(), 'primary'),
-        onSheet ? button(t.sheet, () => onSheet()) : null,
+      ]),
+      // Ficha (D129): tarjeta con borde celeste, a juego con la dorada de "Tu influencer".
+      !onSheet ? null : h('button', { type: 'button', class: 'pause-influencer pause-sheet', on: { click: () => onSheet() } }, [
+        h('span', { class: 'pause-sheet-icon', attrs: { 'aria-hidden': 'true' } }, [h('span'), h('span'), h('span')]),
+        h('span', { class: 'pause-influencer-text' }, [h('b', { text: t.sheet }), h('small', { class: reviewCount > 0 ? 'is-review' : null, text: reviewCount > 0 ? `${reviewCount} ${t.sheetReview}` : t.sheetHelp })]),
+      ]),
+      !onInfluencer ? null : h('button', { type: 'button', class: 'pause-influencer', on: { click: () => onInfluencer() } }, [
+        h('span', { class: 'pause-influencer-orb', attrs: { 'aria-hidden': 'true' } }),
+        h('span', { class: 'pause-influencer-text' }, [h('b', { text: t.influencer }), h('small', { text: t.influencerHelp })]),
+        showNew ? h('span', { class: 'pause-influencer-new', text: t.influencerNew }) : null,
       ]),
       switchRow,
       aiRow,

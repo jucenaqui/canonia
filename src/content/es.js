@@ -171,9 +171,7 @@ export const es = Object.freeze({
     sparks: 'Chispas',
     sparksLost: 'Chispas perdidas',
     trust: 'Confianza',
-    sheet: 'Ficha',
     toReview: 'por revisar',
-    sheetLabel: 'Abrir la ficha de tu influencer',
     pixLabel: 'PIX dice',
     pauseLabel: 'Pausar el juego',
   },
@@ -197,6 +195,11 @@ export const es = Object.freeze({
     hint: 'El mundo está detenido. Sigue cuando quieras: no hay prisa.',
     resume: 'Seguir',
     sheet: 'Ficha',
+    sheetReview: 'por revisar',
+    sheetHelp: 'Lo que elegiste en cada zona',
+    influencer: 'Tu influencer',
+    influencerHelp: 'Mira tu luz y lo que llevas decidido',
+    influencerNew: 'NUEVO',
     assistLabel: 'Ofrecerme ayuda',
     assistHelp: 'Si fallas tres veces seguidas en el mismo sitio, PIX te propone una mano.',
     assistOn: 'Sí',
@@ -209,6 +212,37 @@ export const es = Object.freeze({
     aiHelp: 'Si la apagas, PIX te guía y tú copias y pegas con tu propia IA.',
     aiOn: 'Sí',
     aiOff: 'No',
+  },
+
+  /** Tarjeta "Tu influencer", que se abre desde la pausa (D127). */
+  influencerCard: {
+    title: 'Tu influencer',
+    eyebrow: 'Tu influencer',
+    unnamed: 'Sin nombre aún',
+    unnamedHint: 'Su nombre lo eliges en el Mundo 3',
+    sparksLabel: 'chispas',
+    avatarAlt: 'Tu avatar de luz con los rasgos que ya tienes encendidos',
+    lightOf: 'Luz {n} de {total}',
+    off: 'por encender',
+    rows: {
+      core: { trait: 'Núcleo dorado', zone: 'Cómo gana dinero' },
+      flow: { trait: 'Color del nicho', zone: 'Nicho' },
+      audience: { trait: 'Anillo de audiencia', zone: 'Audiencia' },
+      bands: { trait: 'Brazaletes del ritmo', zone: 'Tiempo' },
+      star: { trait: 'Estrella de la meta', zone: 'Meta' },
+    },
+    pixChip: 'PIX',
+    pix: [
+      'Aún estás a oscuras. Entra a la zona 1 y enciende tu núcleo dorado.',
+      '¡Motor encendido! Sigue a la zona 2 para darle color.',
+      '¡Ya tienes color! Sigue a la zona 3 para encender tu anillo de audiencia.',
+      'Tu audiencia ya gira a tu alrededor. Te faltan dos luces.',
+      '¡Casi brillas entero! Solo te falta una luz.',
+      'Las cinco luces están encendidas. Cierra el Mundo 1 para brillar entero.',
+    ],
+    pixClosed: '¡Brillas entero! Mundo 1 completo: el portal al Mundo 2 ya está encendido.',
+    resume: 'Seguir jugando',
+    sheet: 'Ver ficha',
   },
 
   /** Aviso de IA antes del primer uso de la IA del servidor (008, D103). */
@@ -251,7 +285,7 @@ export const es = Object.freeze({
     enter: 'Entrar a PIX Central',
   },
 
-  /** Panel de la ficha del influencer (botón Ficha del marcador). */
+  /** Panel de la ficha del influencer (desde el menú de pausa). */
   sheetPanel: {
     title: 'Tu ficha del influencer',
     lead: 'Las cinco piezas del Mundo 1, en orden.',

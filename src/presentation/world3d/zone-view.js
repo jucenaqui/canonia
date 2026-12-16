@@ -28,6 +28,9 @@ import { createPixVoice, modeFromLocation } from './pix-voice.js';
 import { PIX_LINES, pixKey } from '../../content/world-1/pix-lines.js';
 import { TIPS } from '../../content/world-1/tips.js';
 import { tipText } from './spark-math.js';
+import { openInfluencerCard } from '../screens/influencer-card.js';
+import { newBadgeVisible } from '../screens/influencer-card-math.js';
+import { captureHeroPortrait } from './hero-portrait.js';
 import { lightStateOf, newTraits, TRAIT_PIX_KEY } from './hero-light-math.js';
 import { zoneOfTrait } from './light-moment-math.js';
 import { isProtectedLine, approvalAddsNothing, createSpeechHold, mergedMomentLine } from './games/speech-queue.js';
@@ -43,6 +46,16 @@ function browserAssistPref() {
   return {
     load() { try { return globalThis.localStorage?.getItem(ASSIST_PREF_KEY) !== 'off'; } catch { return true; } },
     save(enabled) { try { globalThis.localStorage?.setItem(ASSIST_PREF_KEY, enabled ? 'on' : 'off'); } catch { /* sin almacenamiento */ } },
+  };
+}
+
+const CARD_SEEN_KEY = 'canonia.influencerCardSeen';
+
+/** Recuerda si ya se abrió la tarjeta "Tu influencer" (quita la etiqueta NUEVO). Sin almacenamiento, la etiqueta se queda y no se rompe nada. */
+function browserCardSeenPref() {
+  return {
+    load() { try { return globalThis.localStorage?.getItem(CARD_SEEN_KEY) === 'yes'; } catch { return false; } },
+    save() { try { globalThis.localStorage?.setItem(CARD_SEEN_KEY, 'yes'); } catch { /* sin almacenamiento */ } },
   };
 }
 
@@ -270,7 +283,6 @@ export function startZoneView({
       content: zoneScreens,
       texts,
       hudZones: layout.zones.map((z) => ({ id: z.id, name: pieceNames[z.id] })),
-      onSheet: () => showInventory(),
       onPause: () => pauseGame(),
       voice,
       callbacks: {
@@ -926,11 +938,33 @@ export function startZoneView({
     return true;
   }
 
+  // --- Tarjeta "Tu influencer" (D127), desde la pausa ---
+  const cardSeenPref = browserCardSeenPref();
+  let cardSeen = cardSeenPref.load();
+  let influencerCard = null;
+  function showInfluencerCard() {
+    if (!pauseActive || influencerCard) return;
+    if (!cardSeen) { cardSeen = true; cardSeenPref.save(); }
+    const image = captureHeroPortrait(world); // sin imagen la tarjeta funciona igual
+    pauseUi?.close(); pauseUi = null;
+    const leave = () => { influencerCard?.close(); influencerCard = null; };
+    influencerCard = openInfluencerCard({
+      container: dom.screens, texts, light: computeLight(), pieceOf: (zoneId) => { try { return pieceOf(zoneId); } catch { return null; } },
+      closed: worldClosed(), sparks: session.world3d.sparks, image,
+      onResume: () => { leave(); resumeGame(); },
+      onSheet: () => { leave(); showInventory({ fromPause: true }); },
+      onClose: () => { leave(); renderPauseMenu(); },
+    });
+  }
+
   // --- Pausa (T041) ---
   function renderPauseMenu() {
     pauseUi = openWorldPauseScreen({
       container: dom.screens, texts, onResume: resumeGame,
       onSheet: () => { pauseUi?.close(); pauseUi = null; showInventory({ fromPause: true }); },
+      reviewCount: session.inventory.list().filter((p) => p.status === NEEDS_REVIEW).length,
+      onInfluencer: showInfluencerCard,
+      showNew: newBadgeVisible(cardSeen),
       assist: { enabled: assist.enabled, onToggle: setAssistOffers },
       aiChoice: aiChoice?.available ? { enabled: aiChoice.isServer(), onToggle: toggleServerAi } : null,
       onRestart,
@@ -1026,7 +1060,7 @@ export function startZoneView({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('blur', onAutoPause);
       window.removeEventListener('keydown', onKey);
-      assistScreen?.close(); pauseUi?.close(); noticeUi?.close(); zoneGames.destroy();
+      assistScreen?.close(); pauseUi?.close(); influencerCard?.close(); noticeUi?.close(); zoneGames.destroy();
       for (const off of offs.splice(0)) off(); presenting?.ui?.close(); presenting = null; dom.overlay.classList.remove('is-presenting'); closeScreen(); voice.destroy(); world.destroy(); },
   };
 }
