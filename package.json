@@ -12,5 +12,8 @@
     "test": "node --test",
     "serve": "node scripts/serve.js",
     "build:web": "node scripts/build-web.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }

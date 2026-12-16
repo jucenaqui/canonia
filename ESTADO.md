@@ -1,6 +1,6 @@
 # Canonia — Estado del proyecto
 
-**Última actualización:** 2026-12-10
+**Última actualización:** 2026-12-16
 **Regla:** este archivo se lee antes de cualquier cambio y se actualiza al cerrar cada bloque de trabajo. Ver `CLAUDE.md`.
 
 Sirve para retomar el proyecto desde cualquier sesión o IA sin depender del historial de un chat.
@@ -17,7 +17,9 @@ Sirve para retomar el proyecto desde cualquier sesión o IA sin depender del his
 
 **Especificación del motor 3D (2026-11-25):** `specs/006-motor-3d/spec.md`, rama `006-motor-3d`, **aprobada (D50)**. Reemplaza a la feature 1. Chispas en D48, enemigos en D49, y three.js, qué se conserva y el arte 3D en D50. Sigue el plan técnico del motor 3D, con el sí del dueño.
 
-**Siguiente acción:** Spec 009 (panel de anuncios, D115 a D123) terminada: A001 a A024 hechas, probada por el dueño y en `main`. Siguiente, a elegir por el dueño: correr en el panel las pantallas que tapan carteles en la zona 5, modelos 3D definitivos de la zona 5 (referencias de D114, con costo en Magnific) o las preguntas abiertas de la sección 6.
+**Carga en Colombia (D125, 2026-12-16):** el juego se quedaba en "Cargando el mundo… 0 %" porque Chrome cortaba la conexión HTTP/2 (ERR_HTTP2_PROTOCOL_ERROR) al pedir unos 100 módulos a la vez. Ahora `scripts/build-web.js` junta el código con esbuild en `dist/src/game.js` (2 pedidos de código en vez de ~100). Publicado y comprobado en canonia.pages.dev. Sin commit.
+
+**Siguiente acción:** Spec 009 (panel de anuncios, D115 a D124) terminada y aprobada por el dueño el 2026-12-16, en `main`: formas pared, pórtico (en la salida), cinta (tramos iguales, grosor) y tótem, con distancia y giros. Siguiente, a elegir por el dueño: probar en el teléfono las mejoras de D110 y aprobar su [Propuesto], la tarjeta "Tu influencer", modelos 3D definitivos de la zona 5 (referencias de D114, con costo en Magnific) o las preguntas abiertas de la sección 6.
 
 **En paralelo, evolución del avatar (2026-12-01):** propuesta escrita en `docs/diseno/evolucion-avatar.md` y maqueta con el avatar real en su cápsula (https://claude.ai/artifact/QoMSj2AcLbotdjMWdzwmV1, fuente `docs/arte/3d/maquetas/evolucion-avatar.html`). Marcada [Propuesto] en la sección 6 de la especificación. El dueño pidió más formas de evolucionar; le suenan traje (B), escultura (C) y ropa (F), comparadas en https://claude.ai/artifact/SB1NCLWALwWb6GrV2Z8pCu (fuente `docs/arte/3d/maquetas/evolucion-avatar-opciones.html`). Eligió la silueta de luz (D88). Se probó una silueta neutra (D89) y el dueño decidió quedarse con el protagonista actual (D90). Habilidades: poderes de movimiento (D91). Niveles: uno por zona terminada (D92). El cuerpo del Mundo 6 queda [Abierto] hasta especificar ese mundo (decisión del dueño, 2026-12-02); las opciones están en `docs/diseno/evolucion-avatar.md`. Sin código.
 
@@ -81,6 +83,7 @@ El registro completo, con número y fecha, está en la sección 14 de la especif
 - [x] Brief del producto aprobado (`docs-entrada/00-brief.md`).
 - [x] Constitución v1.0.0 aprobada (`.specify/memory/constitution.md`).
 - [x] Mapa de features y decisiones por mundo aprobados (`docs-entrada/02-features.md`).
+- [x] Código del juego en un solo archivo al publicar (D125, esbuild solo para armar): arregla la carga en Colombia. Publicado el 2026-12-16.
 
 ## 5. Pendiente
 
@@ -397,3 +400,7 @@ Cada fase termina con un resumen y la aprobación explícita del dueño. No se e
 | 2026-12-15 | Cinta: se reparte en partes iguales entre sus anuncios (cada uno una vez, imagen entera y marca al lado, separador) y corre despacio; reemplaza la versión de uno a la vez. Anotado en D124. Publicado. Sin commit. |
 | 2026-12-15 | Cinta: grosor ajustable 0,5–3 m (columna `grosor`, migración `0003-pantallas-grosor.sql` aplicada en D1 con el sí del dueño). 990 pruebas pasan. Publicado. Sin commit. |
 | 2026-12-15 | Cinta: se quita el nombre de la marca; cada imagen queda sola y centrada en su tramo (opción 2 del dueño). Publicado. Sin commit. |
+| 2026-12-16 | El dueño da por terminados los anuncios ("los anuncios ya quedaron"): D124 aprobada. |
+
+| 2026-12-16 | D125: el juego no cargaba (ERR_HTTP2_PROTOCOL_ERROR con ~100 módulos). `build-web.js` junta el código con esbuild en `dist/src/game.js`; prueba nueva en `tests/scripts/build-web.test.js`. 992 pruebas, 0 fallan. Publicado (main). Sin commit. |
+| 2026-12-16 | Causa real del fallo de carga: una opción experimental de Chrome (chrome://flags) en el computador del dueño; con "Reset all" carga. El juego y el servidor estaban bien (Edge y el celular cargaban). D125 se mantiene: carga más rápido. Sin commit. |

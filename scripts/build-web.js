@@ -17,6 +17,12 @@
 // Una forma de obtenerlo fuera del repo:  npm pack three@0.160.0  y descomprimir el .tgz
 // (la carpeta que sirve es la "package" que queda dentro).
 //
+// Un solo archivo de JavaScript (D125): en Colombia Chrome corta la conexión HTTP/2 (ERR_HTTP2_PROTOCOL_ERROR)
+// cuando el juego pide ~100 módulos a la vez. Por eso, al publicar, esbuild junta src/main.js en
+// dist/src/game.js (three y three/addons quedan fuera: los resuelve el import map) y dist/index.html
+// apunta a ese archivo. src/ y el index.html del repo no cambian: dentro de Claude el juego carga
+// los módulos sueltos, sin armado. dist/src/ sigue incluyendo los módulos sueltos (admin/ y pruebas).
+//
 // Uso:  npm run build:web   (o node scripts/build-web.js [--three=<ruta>] [--out=<ruta>])
 
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -95,9 +101,9 @@ async function copyThree(threeDir, outDir, addons) {
 
 /**
  * Arma la carpeta de publicación.
- * @param {{ root: string, outDir?: string, threeDir?: string, log?: (msg: string) => void }} options
+ * @param {{ root: string, outDir?: string, threeDir?: string, bundle?: boolean, log?: (msg: string) => void }} options
  */
-export async function buildWeb({ root, outDir = path.join(root, 'dist'), threeDir = path.join(root, 'node_modules', 'three'), log = () => {} }) {
+export async function buildWeb({ root, outDir = path.join(root, 'dist'), threeDir = path.join(root, 'node_modules', 'three'), bundle = true, log = () => {} }) {
   const rootAbs = path.resolve(root);
   const outAbs = path.resolve(outDir);
   if (outAbs === rootAbs || rootAbs.startsWith(outAbs + path.sep)) {
@@ -138,7 +144,30 @@ export async function buildWeb({ root, outDir = path.join(root, 'dist'), threeDi
   }
   const finalHtml = rewriteImportMap(html);
   if (/cdn\.jsdelivr\.net/.test(finalHtml)) throw new Error('index.html de dist/ todavía apunta a un CDN.');
-  await writeFile(path.join(outAbs, 'index.html'), finalHtml);
+  let outHtml = finalHtml;
+  if (bundle) {
+    let esbuild;
+    try {
+      esbuild = await import('esbuild');
+    } catch {
+      throw new Error('Falta esbuild: ejecuta npm install');
+    }
+    await esbuild.build({
+      entryPoints: [path.join(rootAbs, 'src', 'main.js')],
+      bundle: true,
+      format: 'esm',
+      external: ['three', 'three/addons/*'],
+      minify: true,
+      sourcemap: false,
+      target: 'es2022',
+      outfile: path.join(outAbs, 'src', 'game.js'),
+      logLevel: 'warning',
+    });
+    const entry = 'type="module" src="src/main.js"';
+    if (!outHtml.includes(entry)) throw new Error('index.html no carga src/main.js como módulo.');
+    outHtml = outHtml.replace(entry, 'type="module" src="src/game.js"');
+  }
+  await writeFile(path.join(outAbs, 'index.html'), outHtml);
 
   const addons = [...new Set([
     ...(await addonsUsed(path.join(rootAbs, 'src'))),

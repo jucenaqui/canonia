@@ -35,6 +35,7 @@ async function fixture({ threeVersion = '0.160.0' } = {}) {
     'tests/a.test.js', 'functions/api/ia.js', 'ESTADO.md', 'package.json', '.env']) {
     await put(path.join(root, hidden), 'no se publica');
   }
+  await put(path.join(root, 'package.json'), '{"type":"module"}'); // esbuild lo lee: debe ser JSON válido
   const three = path.join(base, 'three');
   await put(path.join(three, 'package.json'), JSON.stringify({ name: 'three', version: threeVersion }));
   await put(path.join(three, 'LICENSE'), 'MIT');
@@ -89,6 +90,26 @@ test('el index.html de dist/ carga three.js desde la propia dirección (D65)', a
     });
     // El index.html del proyecto (el que usa Claude) no cambia.
     assert.equal(await readFile(path.join(f.root, 'index.html'), 'utf8'), HTML);
+  } finally {
+    await rm(f.base, { recursive: true, force: true });
+  }
+});
+
+test('junta el JavaScript en un solo archivo src/game.js (D125)', async () => {
+  const f = await fixture();
+  try {
+    await buildWeb({ root: f.root, threeDir: f.three });
+    const html = await readFile(path.join(f.out, 'index.html'), 'utf8');
+    assert.ok(html.includes('type="module" src="src/game.js"'));
+    assert.doesNotMatch(html, /src\/main\.js/);
+    const game = await readFile(path.join(f.out, 'src', 'game.js'), 'utf8');
+    assert.doesNotMatch(game, /from\s*["']\.{1,2}\//);
+    assert.doesNotMatch(game, /import\s*\(?\s*["']\.{1,2}\//);
+    assert.match(game, /three\/addons\/loaders\/GLTFLoader\.js/);
+    // Con bundle:false se conserva el módulo suelto.
+    await buildWeb({ root: f.root, threeDir: f.three, bundle: false });
+    assert.equal(await exists(path.join(f.out, 'src', 'game.js')), false);
+    assert.match(await readFile(path.join(f.out, 'index.html'), 'utf8'), /src\/main\.js/);
   } finally {
     await rm(f.base, { recursive: true, force: true });
   }
