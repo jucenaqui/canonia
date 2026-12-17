@@ -1,6 +1,6 @@
 # Canonia — Estado del proyecto
 
-**Última actualización:** 2026-12-16
+**Última actualización:** 2026-12-17
 **Regla:** este archivo se lee antes de cualquier cambio y se actualiza al cerrar cada bloque de trabajo (ver `CLAUDE.md`). La parte de arriba describe solo el presente: al cerrar un bloque se **quita** lo hecho de "Dónde estamos", "Siguiente acción" y "Pendiente" (no solo se añade), y antes de proponer el siguiente paso se comprueba contra el código y la bitácora que no esté hecho. Lo antiguo va a `docs/historial/`.
 
 Historial completo hasta el 2026-12-16 (estado anterior y bitácora entera): `docs/historial/estado-hasta-2026-12-16.md`. Registro de decisiones: sección 14 de `ESPECIFICACION_JUEGO_AIIF.md`.
@@ -13,17 +13,17 @@ Historial completo hasta el 2026-12-16 (estado anterior y bitácora entera): `do
 - **Avatar:** silueta de luz con un rasgo por zona aprobada y el "momento de luz nueva"; el aviso de IA sale al llegar a la primera zona (D110, aprobado en D126). En la pausa están la tarjeta dorada "Tu influencer" (D127) y la tarjeta celeste "Ficha" (D129); el marcador ya no tiene botón Ficha (D128).
 - **Servidor en Cloudflare:** IA por OpenRouter con IA de pago baratas que no guardan ni entrenan (spec 008, D97 a D109) y panel de administración con ajustes de IA y anuncios (spec 009 terminada; formas de pantalla de D124 aprobadas).
 - **Publicación:** el juego está en canonia.pages.dev; al publicar, el código se junta en un solo archivo (D125). También hay una versión dentro de Claude (https://claude.ai/artifact/K2f5fJyWLFMfbkzJhTE4XY).
-- **Código:** todo en `main` de GitHub hasta el commit `be08204` (el `main` local está atrasado; se pone al día con `git pull`). `node --test`: 1000 pruebas, 999 pasan, 0 fallan, 1 pendiente (la del jefe).
+- **Código:** la maqueta del jefe está en la rama `010-jefe-mundo-1`, subida a `main`. `node --test`: 1021 pruebas, 1020 pasan, 0 fallan, 1 pendiente (la del jefe en el juego real).
 
 ## 2. Siguiente acción
 
-**Especificación del jefe del Mundo 1, "el Generalista"** (D44, D70), con una maqueta jugable para aprobar antes de programar. Base: spec 003 (jefe en 2D, D29), spec 004 (FR-034, FR-041, FR-042), primera habilidad de movimiento como premio (D91) y portal hacia el Mundo 2 (D64). **Espera el sí del dueño para empezar.**
+**Jefe del Mundo 1, "el Generalista":** maqueta jugable en canonia.pages.dev/?jefe=1 con el modelo 3D final «Mosaico de pantallas» (D141), golpes muy visibles (D138), premio de 10 chispas (D139), sin ayuda ni opción de saltar (D142), habilidad Impulso con isla de prueba y resumen del Mundo 1 en tarjetitas (D143). Voz elegida: Álvaro Bermúdez (D140); los mensajes del jefe se quedan como están (D144). Siguiente: que el dueño apruebe la spec 010 y pase a plan y tareas, para construir el jefe en el juego real (hoy solo existe en la maqueta). Falta probar en el juego el flujo ganar → revisión → resumen → cierre, y grabar las frases con voz (costo con el dueño antes).
 
 ## 3. Pendiente (en orden)
 
 ### Terminar el Mundo 1
 
-1. Jefe del Mundo 1: especificación nueva (reemplaza a la 003 en 3D), maqueta, plan, tareas y construcción. Cierra la prueba pendiente de `node --test`.
+1. Jefe del Mundo 1: aprobar la spec 010, plan, tareas y construcción en el juego real (la maqueta ya está). Cierra la prueba pendiente de `node --test`.
 2. Cierres de la spec 007 (`specs/007-mundo-1-zonas/tasks.md`): revisiones independientes de QA en teléfono (T025, T031, T037, T069), pruebas de cambiar piezas y de jugar sin IA (T043, T044), retirar `WORLD_1_INTERESTS` de `main.js` (T045), revisión del arquitecto (T046, T071), de seguridad (T048, T070), de textos (T049) y prueba del Mundo 1 completo con tiempos por zona (T050).
 3. Cierres menores: spec 006 (T019, T033, T049, T052 sin marcar; comprobar si siguen pendientes) y spec 008 (S022, prueba de aceptación en teléfono).
 4. Por verificar en el juego: la IA real de la zona 3 a veces falla o tarda (2026-12-09); en la zona 5 acertar la práctica no da chispa aunque D113 lo dice.
@@ -115,3 +115,14 @@ Solo los últimos días. La bitácora completa hasta el 2026-12-16 está en `doc
 | 2026-12-16 | Commits `b92d038` (D125) y `be08204` (D126 a D129) subidos a `main` en GitHub. |
 | 2026-12-16 | Pedido del dueño: ordenar estado y especificación para que muestren solo lo vigente. `ESTADO.md` reescrito (de 411 a unas 120 líneas); lo anterior, con la bitácora entera, pasa a `docs/historial/estado-hasta-2026-12-16.md`. En la especificación se corrigen textos de estado y se citan las decisiones que ya cerraban marcas; en `specs/007-mundo-1-zonas/tasks.md` se marcan las tareas probadas como hechas. Regla nueva en `CLAUDE.md`. `node --test`: 1000, 999 pasan, 0 fallan, 1 pendiente. Sin commit. |
 | 2026-12-16 | D130 a D132 (sí del dueño): la primera versión usa el servidor y canonia.pages.dev (sección 10 y 8 enmendadas), subtítulo "Crea tu influencer" aprobado y T052 de la spec 007 superada. Sin commit. |
+| 2026-12-16 | Spec 010 (jefe del Mundo 1) en borrador por el PM, rama `010-jefe-mundo-1`, con 5 preguntas para el dueño. Sin commit. |
+| 2026-12-16 | D133 a D137 (respuestas del dueño sobre el jefe) registradas y aplicadas en la spec 010, lista para aprobación. Maqueta jugable del jefe en curso (`?jefe=1`). Sin commit. |
+| 2026-12-16 | Maqueta del jefe detrás de `?jefe=1` (`boss-math.js`, `boss-figure.js`, `boss-mockup.js`, `screens/boss-screens.js`): pelea de tres pisotones con fragmentos y ondas, ayuda tras 3 fallos, revisión fija, resumen, luz completa, portal "en construcción" e Impulso. 1014 pruebas, 1013 pasan, 0 fallan, 1 pendiente. Publicada. Sin commit. |
+| 2026-12-17 | Maqueta del jefe: el Impulso no se notaba (la física lo frenaba en ~0,1 s). Ahora es un dash de 0,35 s con estela, sonido y vibración (`body.dash` opcional en `physics3d.js`), letrero "¡Nueva habilidad: Impulso!" tras cerrar el mundo e isla opcional con 3 chispas al oeste que solo se alcanza con Impulso. 1018 pruebas, 1017 pasan, 0 fallan, 1 pendiente. Publicado. Sin commit. |
+| 2026-12-17 | Dueño: sí a pisar al jefe en el suelo si cada golpe se nota (D138) y 10 chispas de premio (D139). Golpes con pausa de impacto, destello, ondas, holograma deformado, rebote, sonido, vibración y marcador 1/3-3/3 con barra de vida. Generadas en Magnific 4 imágenes del Generalista y 3 muestras de voz (~606 créditos); página para elegir. Lista de mensajes del jefe con propuesta de recorte, pendiente de decisión. 1019 pruebas, 0 fallan. Publicado. Sin commit. |
+| 2026-12-17 | Dueño elige la voz de Álvaro Bermúdez para el Generalista (D140). Las 4 imágenes salieron casi iguales (mismo texto para las 4); diseño visual pendiente. |
+| 2026-12-17 | Generadas 3 ideas distintas del Generalista (pantallas, remolino de iconos, presentador de luz; 405 créditos) y añadidas a la página de elección junto al holograma humano. Falta que el dueño elija. |
+| 2026-12-17 | Dueño elige el diseño 2 del Generalista, «Mosaico de pantallas» (D141). Siguiente: su sí para generar el modelo 3D. |
+| 2026-12-17 | Modelo 3D del Generalista «Mosaico de pantallas» generado (1.035 créditos): original en docs/arte/3d/modelos/generalista-pantallas.glb, reducido en assets/models/. Cargado en la maqueta ?jefe=1 (2 m, glitch y golpes por código, núcleo dorado en el pecho). 0 fallos. Publicado. Sin commit. |
+| 2026-12-17 | Jefe sin pantalla de ayuda ni opción de saltar (D142). Resumen del Mundo 1 rediseñado en tarjetitas por pieza (D143). 1021 pruebas, 0 fallan. Publicado. Sin commit. Falta probar en el juego el flujo revisión → resumen → cierre. |
+| 2026-12-17 | Dueño: los mensajes del jefe se quedan como están (D144). Subidos los cambios del jefe a main. |

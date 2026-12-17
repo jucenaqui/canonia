@@ -36,6 +36,7 @@ export function createBody({ x, y, z }) {
     onGround: false, coyote: 0, jumpBuffer: 0, accumulator: 0, forcedLift: false,
     safe: { x, y, z },
     fullJump: false, // torre de la zona 2 (D81): un toque da el salto completo (no se corta al soltar)
+    dash: null, // impulso (maqueta del jefe): { vx, vz, t } mientras t > 0 sustituye la mezcla horizontal; null = normal
     tune: null, // ayuda (T040): { coyote, jump } mientras dura "hacerlo más fácil"; null = valores normales
   };
 }
@@ -98,9 +99,16 @@ function moveAxis(body, boxes, axis, delta) {
 }
 
 function step(body, input, boxes, dt) {
-  const blend = 1 - Math.exp(-PHYSICS3D.ACCEL * dt);
-  body.vx += (input.moveX * PHYSICS3D.SPEED - body.vx) * blend;
-  body.vz += (input.moveZ * PHYSICS3D.SPEED - body.vz) * blend;
+  if (body.dash && body.dash.t > 0) {
+    // Impulso opcional (maqueta del jefe): mientras dura, la velocidad horizontal es la suya y no se mezcla con la palanca.
+    body.vx = body.dash.vx; body.vz = body.dash.vz;
+    body.dash.t -= dt;
+    if (body.dash.t <= 0) body.dash = null;
+  } else {
+    const blend = 1 - Math.exp(-PHYSICS3D.ACCEL * dt);
+    body.vx += (input.moveX * PHYSICS3D.SPEED - body.vx) * blend;
+    body.vz += (input.moveZ * PHYSICS3D.SPEED - body.vz) * blend;
+  }
   if (Math.hypot(input.moveX, input.moveZ) > 0.1) body.face = Math.atan2(input.moveX, input.moveZ);
 
   const coyoteTime = body.tune?.coyote ?? PHYSICS3D.COYOTE_TIME;
@@ -175,5 +183,5 @@ export function advance(body, input, boxes, elapsed) {
 
 /** Devuelve al personaje al último sitio donde estuvo de pie (spec 006/FR-024). */
 export function respawn(body) {
-  Object.assign(body, { ...body.safe, vx: 0, vy: 0, vz: 0, onGround: true, coyote: 0, jumpBuffer: 0, accumulator: 0, forcedLift: false });
+  Object.assign(body, { ...body.safe, vx: 0, vy: 0, vz: 0, onGround: true, coyote: 0, jumpBuffer: 0, accumulator: 0, forcedLift: false, dash: null });
 }

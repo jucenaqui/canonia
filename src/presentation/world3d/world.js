@@ -257,7 +257,7 @@ export function createWorld3d({ canvas, overlay, layout, modelsPath, onProgress,
     enemies.update(time, dt, body, screenOpen);
     sparks.update(time, dt, body);
     enemies.endFrame(body);
-    onFrame(dt, { time, body: bodySnapshot(body), actionPressed: input.actionPressed });
+    onFrame(dt, { time, body: bodySnapshot(body), actionPressed: input.actionPressed, jumpPressed: input.jumpPressed });
     // Tras un empujón el personaje parpadea mientras es invulnerable.
     hero.group.visible = !enemies.invulnerable || Math.floor(time * 10) % 2 === 0;
     hall.update(time, dt, body); baseKit.tick(time);

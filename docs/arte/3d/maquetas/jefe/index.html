@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canonia: elige al Generalista</title>
+<meta name="claude:search" content="Página para elegir el aspecto y la voz del Generalista, el jefe del Mundo 1 de Canonia. Muestra cuatro imágenes de diseño de un holograma inestable rodeado de iconos de varios temas y tres muestras de voz en español para escuchar y comparar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#EEF1FF,#12102A);--panel:light-dark(#FFFFFF,#1E1B3A);--ink:light-dark(#1E1B3A,#EEF1FF);--muted:light-dark(#55527A,#B9B6E0);--line:light-dark(#D3D8F2,#35315E);--cyan:#16B5DB;--violet:#6A4DF5;--gold:#E3B04B}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 16px 48px}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0 0 10px}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:26px;margin-top:40px}
+p.lead{color:var(--muted);max-width:66ch;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+figure{margin:0;background:var(--panel);border:2px solid var(--line);border-radius:18px;overflow:hidden}
+figure img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;background:#cfd2de}
+figcaption{padding:12px 14px;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:20px;display:grid;gap:2px}
+figcaption span{font:400 14px Inter,sans-serif;color:var(--muted)}
+.voices{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.voice{background:var(--panel);border:2px solid var(--line);border-left:0;border-radius:16px;padding:16px}
+.voice b{font-family:"Space Grotesk",sans-serif;font-size:20px;display:block}
+.voice p{margin:4px 0 12px;color:var(--muted);font-size:15px}
+audio{width:100%}
+.line{background:#1E1B3A;color:#EEF1FF;border-radius:14px;padding:14px 16px;margin:0 0 16px;max-width:70ch}
+.line b{background:var(--cyan);color:#06222b;border-radius:6px;padding:2px 7px;font-size:12px;margin-right:8px}
+.note{font-size:14px;color:var(--muted);margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+<h1>Elige al Generalista</h1>
+<p class="lead">El jefe del Mundo 1 es un holograma inestable: un influencer «sin forjar» que habla de todo a la vez. Cuatro ideas distintas: elige la que más te guste; a partir de ella se hace el modelo 3D. El parpadeo y las interferencias se añaden con código en el juego.</p>
+<div class="grid" id="imgs"></div>
+
+<h2>Su voz</h2>
+<p class="lead">Elegida: Álvaro Bermúdez. Las tres voces dicen la misma frase.</p>
+<p class="line"><b>GENERALISTA</b>«Soy el Generalista. Hablo de todo, para todos, a la vez. ¿Tu influencer tiene forma propia? Demuéstramelo.»</p>
+<div class="voices" id="voices"></div>
+
+<p class="note">Imágenes y voces generadas con Magnific para Canonia . Responde con el número de la opción, por ejemplo «opción 3».</p>
+</main>
+<script>
+{
+const imgs=[['generalista-2.jpg','Holograma humano','Figura de luz con interferencias e iconos girando'],['concepto-pantallas.jpg','Mosaico de pantallas','Cuerpo de celulares con una cara en cada uno'],['concepto-remolino.jpg','Remolino de iconos','Nube de temas con una máscara sonriente, sin cuerpo'],['concepto-presentador.jpg','Presentador de luz','Traje de luz, cabeza de proyector y micrófonos']].map(([f,n,d],i)=>`<figure><img src="${f}" alt="Opción ${i+1} del Generalista: ${d}" loading="lazy"><figcaption>${i+1}. ${n}<span>${d}</span></figcaption></figure>`).join('');
+document.getElementById('imgs').innerHTML=imgs;
+const v=[
+ ['voz-alvaro-bermudez.mp3','Álvaro Bermúdez','Grave, misteriosa y con autoridad. Para un jefe imponente.','#6A4DF5'],
+ ['voz-rodrigo-salcedo.mp3','Rodrigo Salcedo','Grave, cálida y misteriosa, pensada para videojuegos. Intriga más de lo que asusta.','#16B5DB'],
+ ['voz-arturo-benavides.mp3','Arturo Benavides','Grave y expresiva, con acento latinoamericano. Cercana al público.','#E3B04B']
+];
+document.getElementById('voices').innerHTML=v.map(([f,n,d,c])=>`<div class="voice" style="border-left:6px solid ${c}"><b>${n}</b><p>${d}</p><audio controls preload="none" src="${f}"></audio></div>`).join('');
+}
+</script>
+</body>
+</html>

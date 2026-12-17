@@ -369,3 +369,15 @@ Solo las que siguen abiertas; las resueltas están en el registro (sección 14).
 | D130 | 2026-12-16 | Enmienda D10/sección 10 y sección 8: la primera versión usa el servidor en Cloudflare (D97 a D100, D103) y se publica en canonia.pages.dev; la "versión con API" ya no queda fuera. La versión dentro de Claude sigue como copia. Aprobado por el dueño ("si"). |
 | D131 | 2026-12-16 | Se aprueba el subtítulo del juego: "Crea tu influencer". |
 | D132 | 2026-12-16 | La tarea T052 de la spec 007 ("publicar dentro de Claude") queda superada: el juego se publica en canonia.pages.dev (D100, D130). |
+| D133 | 2026-12-16 | Jefe del Mundo 1 (spec 010): el Generalista se hace como modelo 3D nuevo con Magnific (≈1.000 créditos; el costo exacto se confirma con el dueño antes de generar). |
+| D134 | 2026-12-16 | Jefe del Mundo 1: se le gana saltándole encima tres veces cuando su centro brilla, esquivando lo que suelta. |
+| D135 | 2026-12-16 | Habilidad Impulso (D91) en el teléfono: se activa tocando "Saltar" otra vez en el aire. Se repensará al llegar el doble salto. |
+| D136 | 2026-12-16 | Portal al Mundo 2 (D64) mientras el Mundo 2 no existe: se enciende al cerrar el Mundo 1 y, al tocarlo, PIX dice que el Mundo 2 está en construcción. |
+| D137 | 2026-12-16 | Voces del encuentro con el jefe: PIX con la voz de Norah y el Generalista con otra voz grabada propia (cuesta créditos; costo exacto con el dueño antes de grabar). |
+| D138 | 2026-12-16 | Tras probar la maqueta del jefe: se acepta que el Generalista baje al suelo para pisarlo, con la condición de que cada golpe se note mucho (pausa de impacto, destello y onda de luz, holograma que se distorsiona, rebote del avatar, sonido, vibración y contador 1/3, 2/3, 3/3 con barra de vida). |
+| D139 | 2026-12-16 | Premio por vencer al jefe del Mundo 1: 10 chispas (spec 010, FR-031). |
+| D140 | 2026-12-16 | Voz del Generalista (jefe del Mundo 1): Álvaro Bermúdez (Magnific). El diseño visual sigue abierto: las 4 imágenes generadas salieron casi iguales. |
+| D141 | 2026-12-16 | Diseño del Generalista: opción 2, «Mosaico de pantallas» (cuerpo de armadura hecho de celulares con una cara distinta en cada uno, cabeza en una pantalla grande, núcleo dorado en el pecho). Imagen en docs/arte/3d/maquetas/jefe/concepto-pantallas.jpg. |
+| D142 | 2026-12-16 | Pelea con el jefe del Mundo 1: sin pantalla de ayuda tras tres fallos, sin opción de hacerla más fácil ni de saltarla; la idea es que el jugador lo pase. Tras cada fallo reaparece y el daño hecho se queda. Enmienda 003/FR-007 y 010/FR-008 solo para el jefe (la ayuda de las zonas sigue igual, D27). |
+| D143 | 2026-12-16 | Pantalla «Resumen del Mundo 1» rediseñada al estilo de la tarjeta «Tu influencer»: una tarjetita por pieza con el color de su rasgo de luz, el nicho solo con su último nivel (ruta debajo), la audiencia como mini ficha de persona, mercados y plataformas como chips, sin la etiqueta de nicho repetida y el botón Aprobar fijo abajo. |
+| D144 | 2026-12-16 | Mensajes del encuentro con el jefe: se quedan como están en la maqueta; no se aplica la propuesta de recorte. |

@@ -60,6 +60,24 @@ function browserCardSeenPref() {
 }
 
 /**
+ * Partida de demostración del jefe (spec 010, maqueta ?jefe=1): las cinco piezas del Mundo 1 aprobadas con texto de ejemplo, el mundo
+ * abierto y sin pelea hecha, y chispas para ver cómo se pierden. Todo en memoria: el guardado de la sesión se anula para que la partida
+ * real del jugador no se sobrescriba.
+ */
+function seedBossDemo(session, texts, worldId) {
+  session.saveNow = async () => ({ ok: true });
+  const sample = texts.boss.summary.sample;
+  for (const [pieceId, content] of Object.entries(sample)) {
+    const piece = session.inventory.get(pieceId);
+    if (piece.status !== 'approved') session.inventory.approve(pieceId, { content, origin: 'catalog', extras: {}, now: session.now() });
+  }
+  const world = session.worlds.get(worldId);
+  if (world) { world.status = 'open'; world.bossFight = 'pending'; }
+  session.resume = null;
+  session.world3d.sparks = Math.max(session.world3d.sparks, 24);
+}
+
+/**
  * @param {object} deps
  * @param {{ canvas: HTMLCanvasElement, overlay: HTMLElement, screens: HTMLElement }} deps.dom
  * @param {object} deps.layout Distribución del mundo (content/world-1/layout.js).
@@ -93,6 +111,11 @@ export function startZoneView({
   pixLines = PIX_LINES, tips = TIPS, worldId = null, assistPref = browserAssistPref(), voice: voiceDep = null, onRestart = null, aiChoice = null, loadingGate = null, showVoiceDiag = false,
 }) {
   const t = texts.zone;
+  // Maqueta del jefe del Mundo 1 (spec 010): solo con ?jefe=1. Parte de una partida de demostración que vive en memoria: lo guardado
+  // por el jugador no se toca (el guardado se desactiva y "Empezar de nuevo" no se ofrece). Sin el parámetro, nada de esto existe.
+  const bossDemo = typeof location !== 'undefined' && /(^|[?&])jefe=1(&|$)/.test(location.search ?? '');
+  if (bossDemo) { seedBossDemo(session, texts, worldId); onRestart = null; document.body.classList.add('boss-demo'); }
+  let bossFrame = null;
   let screen = null;
   let currentZone = null;
   // Lo que PIX dice tras aprobar no lo tapa la frase del objeto cercano.
@@ -264,6 +287,7 @@ export function startZoneView({
   const world = createWorld3d({
     canvas: dom.canvas, overlay: dom.overlay, layout, modelsPath, onProgress, onModelSettled, ads,
     onFrame(dt, info) {
+      if (bossFrame && info) bossFrame(dt, info);
       if (tickEasier(assist, dt)) world.setTuning(null);
       // Mientras el cuerpo está en el anexo de una zona (la torre), el juego de esa zona recibe el cuadro (007, T073).
       const annex = info ? annexAt(layout.zoneAnnexes, info.body.x, info.body.z) : null;
@@ -1046,6 +1070,24 @@ export function startZoneView({
   }
   if (session.world3d.minigamesDone.length > 0) world.hud.setTrust(session.world3d.trust);
   refreshHud();
+
+  if (bossDemo) {
+    import('./boss-mockup.js').then(({ startBossMockup }) => {
+      const mockup = startBossMockup({
+        world, session, texts, container: dom.screens, overlay: dom.overlay, pieceNames,
+        whenReady: loadingGate ?? Promise.resolve(),
+        playFullLight(onEnd) {
+          const w = session.worlds.get(worldId);
+          if (w) w.status = 'closed'; // en memoria: la maqueta no guarda nada
+          lightTarget = computeLight();
+          const started = lightMoment.start('full', { spot: null, onMomentStart: () => applyLight({ moment: 'full' }), onEnd: () => onEnd() });
+          if (!started) { applyLight(); onEnd(); }
+        },
+      });
+      bossFrame = mockup.frame;
+      globalThis.__jefe = { mockup, world, session }; // para revisar la maqueta desde la consola
+    }).catch((error) => console.warn('Maqueta del jefe:', error));
+  }
 
   return {
     world,
