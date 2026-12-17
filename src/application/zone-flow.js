@@ -367,6 +367,14 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true, 
     return keysA.length === Object.keys(b).length && keysA.every((key) => a[key] === b[key]);
   };
 
+  /** Oferta "Volver con el Generalista" (010/J6): pelea ya ganada, mundo no cerrado y nada por revisar. Solo informa. */
+  function offerBossReturn(worldId) {
+    const world = session.worlds.get(worldId);
+    if (!world || world.bossFight === 'pending' || world.status === 'closed') return;
+    if (!world.canFaceBoss(session.inventory).ok) return;
+    events.emit(WORLD3D_COMMANDS.OFFER_BOSS_RETURN, { worldId });
+  }
+
   /** Aprueba la pieza de una zona `played`: vuelve a armarla con las reglas (A4). Único `approve` de este camino. */
   async function commitPlayed(found, input, { change }) {
     const { zone, gate } = found;
@@ -402,6 +410,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true, 
     // Al aprobar la zona 5 por primera vez (el puente lleva a la plaza), PIX anuncia al jefe (D70).
     if (!wasResolved && zone.nextZoneId === 'plaza') events.emit(WORLD3D_COMMANDS.ANNOUNCE_BOSS, { worldId: gate.worldId });
     const save = await session.saveNow();
+    offerBossReturn(gate.worldId);
     return { ok: true, contentChanged, markedForReview, save };
   }
 
@@ -460,6 +469,7 @@ export function createZoneFlow({ session, zoneContent, events, autoBind = true, 
     events.emit(WORLD3D_COMMANDS.SET_CHOSEN, { zoneId, optionId });
     if (zone.nextZoneId) events.emit(WORLD3D_COMMANDS.OPEN_BRIDGE, { zoneId: zone.nextZoneId });
     const save = await session.saveNow();
+    offerBossReturn(gate.worldId);
     return { ok: true, contentChanged, markedForReview, save };
   }
 

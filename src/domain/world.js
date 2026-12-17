@@ -23,9 +23,18 @@ export const REVIEW_STATUS = Object.freeze({
   SKIPPED: 'skipped',
 });
 
+/** Frases sólidas por pieza: solo `{ pieceId, explanation }` con textos; lo demás se descarta. */
+function readSolid(list, pieceIds = null) {
+  if (!Array.isArray(list)) return [];
+  const valid = (s) => s && typeof s.pieceId === 'string' && typeof s.explanation === 'string' && s.explanation.trim().length > 0
+    && (pieceIds === null || pieceIds.includes(s.pieceId));
+  if (pieceIds === null && !list.every((s) => s && typeof s.pieceId === 'string' && typeof s.explanation === 'string')) return [];
+  return list.filter(valid).map((s) => ({ pieceId: s.pieceId, explanation: s.explanation }));
+}
+
 export class World {
   constructor({ id, criteria = [], status = WORLD_STATUS.OPEN, bossFight = BOSS_FIGHT.PENDING,
-    reviewStatus = REVIEW_STATUS.NONE, observations = [], deducedData = {}, deducedConfirmed = false }) {
+    reviewStatus = REVIEW_STATUS.NONE, observations = [], solid = [], deducedData = {}, deducedConfirmed = false }) {
     if (!id) throw new DomainError('invalidWorld', 'Un mundo necesita id');
     this.id = id;
     this.criteria = [...criteria];
@@ -33,6 +42,7 @@ export class World {
     this.bossFight = bossFight;
     this.reviewStatus = reviewStatus;
     this.observations = observations.map(createObservation);
+    this.solid = readSolid(solid);
     this.deducedData = { ...deducedData };
     this.deducedConfirmed = deducedConfirmed;
   }
@@ -63,11 +73,12 @@ export class World {
    * Guarda el resultado de una revisión. Descarta las observaciones inválidas (003/FR-015).
    * No toca el inventario (003/FR-013).
    */
-  setReview({ observations = [], deducedData = {} }, inventory) {
+  setReview({ observations = [], solid = [], deducedData = {} }, inventory) {
     const pieceIds = inventory.piecesOfWorld(this.id).map((piece) => piece.id);
     this.observations = observations
       .filter((observation) => isValidObservation(observation, { criteria: this.criteria, pieceIds }))
       .map((observation) => createObservation({ ...observation, status: OBSERVATION_STATUS.OPEN }));
+    this.solid = readSolid(solid, pieceIds);
     this.deducedData = { ...deducedData };
     this.deducedConfirmed = false;
     this.reviewStatus = REVIEW_STATUS.DONE;
@@ -76,6 +87,7 @@ export class World {
   /** Sin IA: se sigue sin revisión, y el resumen lo indicará (003/FR-031). */
   skipReview() {
     this.observations = [];
+    this.solid = [];
     this.reviewStatus = REVIEW_STATUS.SKIPPED;
   }
 
@@ -108,6 +120,7 @@ export class World {
     if (!this.canFaceBoss(inventory).ok) return { ok: false, reason: 'piecesNotReady' };
     if (this.reviewStatus === REVIEW_STATUS.NONE) return { ok: false, reason: 'reviewPending' };
     if (!this.observations.every(isSettled)) return { ok: false, reason: 'openObservations' };
+    if (!this.deducedConfirmed) return { ok: false, reason: 'marketsPending' };
     return { ok: true };
   }
 
@@ -131,6 +144,8 @@ export class World {
     if (this.status === WORLD_STATUS.CLOSED) this.status = WORLD_STATUS.PENDING_REVIEW;
     this.reviewStatus = REVIEW_STATUS.NONE;
     this.observations = [];
+    this.solid = [];
+    this.deducedConfirmed = false;
   }
 
   toData() {
@@ -141,6 +156,7 @@ export class World {
       bossFight: this.bossFight,
       reviewStatus: this.reviewStatus,
       observations: this.observations.map(createObservation),
+      solid: this.solid.map((s) => ({ ...s })),
       deducedData: { ...this.deducedData },
       deducedConfirmed: this.deducedConfirmed,
     };

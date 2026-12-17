@@ -11,6 +11,7 @@ import {
 } from './boss-math.js';
 import { playDashSound, playHitSound, vibrateLight } from './light-moment-sound.js';
 import { openBossReview, openBossSummary } from '../screens/boss-screens.js';
+import { WORLD_1_LAYOUT } from '../../content/world-1/layout.js';
 
 const CYAN = 0x19c6e6;
 const VIOLET = 0x7b5cff;
@@ -193,7 +194,26 @@ export function startBossMockup({ world, session, texts, container, overlay, pie
     pixSays(t.pix.fail, 4000);
   }
 
+  // Drones de spam (D146): no se retiran al empezar la pelea; se suman dos y los de la plaza van a la velocidad de pelea.
+  // Al vencer al jefe vuelven a como estaban en la sala.
+  const fightDroneIds = WORLD_1_LAYOUT.bossFightDrones.map((d) => d.id);
+  const plazaDroneIds = WORLD_1_LAYOUT.enemies.filter((d) => d.id.startsWith('spam-plaza')).map((d) => d.id);
+  let dronesEngaged = false;
+  function engageDrones() {
+    if (dronesEngaged || !world.enemies) return;
+    dronesEngaged = true;
+    world.enemies.addEnemies(WORLD_1_LAYOUT.bossFightDrones);
+    for (const id of plazaDroneIds) world.enemies.setSpeed(id, WORLD_1_LAYOUT.bossFightSpeed);
+  }
+  function releaseDrones() {
+    if (!dronesEngaged || !world.enemies) return;
+    dronesEngaged = false;
+    world.enemies.removeEnemies(fightDroneIds);
+    for (const id of plazaDroneIds) world.enemies.setSpeed(id);
+  }
+
   function defeat() {
+    releaseDrones();
     stage = 'defeated'; stageT = 0;
     for (const p of projectiles.splice(0)) disposeVisual(p);
     world.setTuning(null);
@@ -426,7 +446,7 @@ export function startBossMockup({ world, session, texts, container, overlay, pie
       figure.group.position.set(0, BOSS.HIGH_Y, 0);
       if (!spoke.intro && stageT > 0.8) { spoke.intro = true; generalistSays(t.generalist.appear, 5); }
       if (!spoke.pix && stageT > 4.2) { spoke.pix = true; pixSays(t.pix.intro, 6500); }
-      if (stageT > 6.5) { stage = 'fight'; stageT = 0; fight = createFight(); lifeBar.hidden = false; paintLife(fight); }
+      if (stageT > 6.5) { stage = 'fight'; stageT = 0; fight = createFight(); lifeBar.hidden = false; paintLife(fight); engageDrones(); }
     } else if (stage === 'fight' && screenUi) {
       // Con la ayuda abierta la pelea espera: no suelta nada ni cuenta fallos.
       paintFigure(bossPosition(fight), body, 0);
@@ -505,7 +525,7 @@ export function startBossMockup({ world, session, texts, container, overlay, pie
     debugSkill: () => showSkillCard(),
     /** Atajo de depuración: provoca un golpe como si lo pisaran (n = golpes acumulados tras este, 1 a 3). */
     debugStomp: (n = 1) => {
-      if (stage === 'intro') { stage = 'fight'; stageT = 0; fight = createFight(); lifeBar.hidden = false; }
+      if (stage === 'intro') { stage = 'fight'; stageT = 0; fight = createFight(); lifeBar.hidden = false; engageDrones(); }
       if (stage !== 'fight') return;
       fight.hits = Math.max(0, n - 1);
       const result = registerStomp(fight);
@@ -516,6 +536,7 @@ export function startBossMockup({ world, session, texts, container, overlay, pie
     debug: () => ({ firstDash, ledge: Boolean(ledge), stage, fight: { ...fight }, projectiles: projectiles.length, impulseUnlocked, invulnerable, respawn: Boolean(respawn) }),
     destroy() {
       destroyed = true;
+      releaseDrones();
       for (const p of projectiles.splice(0)) disposeVisual(p);
       scene.remove(figure.group, extras);
       figure.dispose();

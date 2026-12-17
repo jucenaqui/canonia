@@ -62,7 +62,15 @@ export const INITIAL_TRUST = 60;
  * Nada de esto aprueba ni cambia piezas.
  */
 function newWorld3dState() {
-  return { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, trust: INITIAL_TRUST };
+  return { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, boss: { hits: {} }, skills: [], trust: INITIAL_TRUST };
+}
+
+/** Golpes guardados al jefe por mundo (010): solo valores 1 o 2; lo demás se descarta sin lanzar. */
+function readBossState(saved) {
+  const hits = {};
+  const source = saved && typeof saved === 'object' && saved.hits && typeof saved.hits === 'object' && !Array.isArray(saved.hits) ? saved.hits : {};
+  for (const [worldId, value] of Object.entries(source)) if (value === 1 || value === 2) hits[worldId] = value;
+  return { hits };
 }
 
 /** Valida y copia el estado del mundo 3D guardado. Lanza si la forma no es válida. */
@@ -77,7 +85,9 @@ function readWorld3dState(saved) {
   const sparksCollected = isIdList(saved.sparksCollected) ? [...new Set(saved.sparksCollected)] : [];
   // Las `signals` de partidas guardadas con el juego viejo se ignoran (D80).
   const zoneProposals = readProposalsState(saved.zoneProposals);
-  return { sparks, tipsUnlocked: [...tipsUnlocked], minigamesDone: [...minigamesDone], zonesPresented, sparksCollected, zoneProposals, trust };
+  const boss = readBossState(saved.boss);
+  const skills = isIdList(saved.skills) ? [...new Set(saved.skills)] : [];
+  return { sparks, tipsUnlocked: [...tipsUnlocked], minigamesDone: [...minigamesDone], zonesPresented, sparksCollected, zoneProposals, boss, skills, trust };
 }
 
 /**
@@ -178,6 +188,29 @@ export class GameSession {
     }
     await this.saveNow();
     return { ok: true, sparks: w.sparks, tipUnlocked, duplicate: false };
+  }
+
+  /**
+   * Recoge varias chispas con un solo guardado (premio del jefe, 010/J5). Cada id cuenta una vez.
+   * @returns {Promise<{ ok: true, sparks: number, tipsUnlocked: number[] } | { ok: false, reason: string }>}
+   */
+  async collectSparks(sparkIds) {
+    if (!Array.isArray(sparkIds) || !sparkIds.every((id) => typeof id === 'string' && id && id.length <= 80)) {
+      return { ok: false, reason: 'invalidSpark' };
+    }
+    const w = this.world3d;
+    const tipsUnlocked = [];
+    for (const id of sparkIds) {
+      if (w.sparksCollected.includes(id)) continue;
+      w.sparksCollected.push(id);
+      w.sparks += 1;
+      if (Math.floor(w.sparksCollected.length / SPARKS_PER_TIP) > w.tipsUnlocked.length) {
+        tipsUnlocked.push(w.tipsUnlocked.length);
+        w.tipsUnlocked.push(`tip-${w.tipsUnlocked.length}`);
+      }
+    }
+    await this.saveNow();
+    return { ok: true, sparks: w.sparks, tipsUnlocked };
   }
 
   /**

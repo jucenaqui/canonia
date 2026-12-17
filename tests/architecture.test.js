@@ -28,6 +28,9 @@ const ALLOWED = {
   main: ['domain', 'content', 'application', 'adapters', 'presentation'],
 };
 
+// Jefe del Mundo 1 (010, T011): matemáticas puras, sin aplicación, dominio ni three.js.
+const MATH_ONLY = ['presentation/world3d/boss-math.js', 'presentation/world3d/impulse-math.js'];
+
 /** Capa de un archivo, a partir de su ruta relativa a src/. */
 export function layerOf(relativePath) {
   const parts = relativePath.split(/[\\/]/);
@@ -59,7 +62,9 @@ export function findViolations(files) {
     for (const specifier of importsOf(source)) {
       if (!specifier.startsWith('.')) {
         const isThree = specifier === 'three' || specifier.startsWith('three/addons/');
-        if (!(isThree && posixFile.startsWith('presentation/world3d/'))) {
+        if (isThree && MATH_ONLY.includes(posixFile)) {
+          violations.push(`${file}: las matemáticas del jefe no pueden importar three.js (${specifier})`);
+        } else if (!(isThree && posixFile.startsWith('presentation/world3d/'))) {
           violations.push(`${file}: importa un paquete externo (${specifier})`);
         }
         continue;
@@ -78,6 +83,12 @@ export function findViolations(files) {
         violations.push(`${file}: un juego de zona no puede importar ${to} (${specifier})`);
       } else if (posixFile.startsWith('application/zones/') && to === 'presentation') {
         violations.push(`${file}: las reglas de zona no pueden importar la presentación (${specifier})`);
+      } else if (MATH_ONLY.includes(posixFile) && (to === 'application' || to === 'domain')) {
+        violations.push(`${file}: las matemáticas del jefe no pueden importar ${to} (${specifier})`);
+      } else if (posixFile === 'presentation/world3d/boss-encounter.js' && (to === 'application' || to === 'domain')) {
+        violations.push(`${file}: el encuentro del jefe habla por callbacks y no importa ${to} (${specifier})`);
+      } else if (posixFile === 'application/boss-flow.js' && (to === 'presentation' || to === 'adapters' || to === 'content')) {
+        violations.push(`${file}: el flujo del jefe no puede importar ${to} (${specifier})`);
       }
     }
   }
@@ -152,5 +163,27 @@ test('la escalada (games/climb-*) no importa application ni domain, y sí puede 
   assert.deepEqual(findViolations([
     { file: 'presentation/world3d/games/climb-logic.js', source: "import { a } from '../../../content/world-1/zone-niche.js';" },
     { file: 'presentation/world3d/games/climb-game.js', source: "import { b } from './climb-logic.js';\nimport { c } from '../zone-math.js';\nimport * as T from 'three';" },
+  ]), []);
+});
+
+// --- Jefe del Mundo 1 (010, T011) ---
+
+test('el jefe respeta sus capas: matemáticas puras, encuentro por callbacks y flujo sin presentación ni adaptadores', () => {
+  const violations = findViolations([
+    { file: 'presentation/world3d/boss-math.js', source: "import { a } from '../../domain/world.js';" },
+    { file: 'presentation/world3d/boss-math.js', source: "import { a } from '../../application/boss-flow.js';" },
+    { file: 'presentation/world3d/impulse-math.js', source: "import * as T from 'three';" },
+    { file: 'presentation/world3d/boss-encounter.js', source: "import { a } from '../../application/boss-flow.js';" },
+    { file: 'presentation/world3d/boss-encounter.js', source: "import { a } from '../../domain/world.js';" },
+    { file: 'application/boss-flow.js', source: "import { a } from '../presentation/world3d/boss-math.js';" },
+    { file: 'application/boss-flow.js', source: "import { a } from '../adapters/ai/validate.js';" },
+    { file: 'application/boss-flow.js', source: "import { a } from '../content/world-1/layout.js';" },
+  ]);
+  assert.equal(violations.length, 8);
+  assert.deepEqual(findViolations([
+    { file: 'presentation/world3d/boss-math.js', source: "import { a } from './spark-math.js';" },
+    { file: 'presentation/world3d/boss-encounter.js', source: "import * as T from 'three';\nimport { a } from './boss-math.js';\nimport { c } from '../../content/es.js';" },
+    { file: 'application/boss-flow.js', source: "import { a } from '../domain/world.js';\nimport { b } from './ports.js';\nimport { c } from './events.js';" },
+    { file: 'main.js', source: "import { f } from './application/boss-flow.js';\nimport { g } from './adapters/ai/validate.js';" },
   ]), []);
 });

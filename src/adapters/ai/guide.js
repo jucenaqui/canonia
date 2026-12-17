@@ -2,11 +2,11 @@
 // No llama a ninguna IA. Usa las mismas instrucciones y la misma validación que la IA directa,
 // así que la respuesta llega a la aplicación con la misma forma (005/FR-007, FR-008).
 // Cubre las opciones de una puerta y, para las zonas (006, T022), la ficha de "Otra" ('otherSheet')
-// y el porqué de una recomendación ('recommendReason'). La revisión del jefe llega con T088.
+// y el porqué de una recomendación ('recommendReason'). La revisión del jefe ('review') usa `validateReview` (010).
 
 import { AI_REASONS, GUIDE_KINDS } from '../../application/ports.js';
-import { buildOptionsPrompt, buildOtherSheetPrompt, buildRecommendReasonPrompt, buildZoneItemsPrompt, ZONE_TASKS } from './prompts.js';
-import { ANSWER_PROBLEMS, extractJson, listProblem, validateOptions, validateOtherSheet, validateRecommendReason, validateZoneItems } from './validate.js';
+import { buildOptionsPrompt, buildOtherSheetPrompt, buildRecommendReasonPrompt, buildZoneItemsPrompt, buildReviewPrompt, ZONE_TASKS } from './prompts.js';
+import { ANSWER_PROBLEMS, extractJson, listProblem, validateOptions, validateOtherSheet, validateRecommendReason, validateReview, validateZoneItems } from './validate.js';
 
 /** Tipos de propuesta de las zonas con juego propio (007): una sola fuente, `GUIDE_KINDS`. */
 const ZONE_ITEM_KINDS = [GUIDE_KINDS.NICHE_BATCH, GUIDE_KINDS.PERSONAS, GUIDE_KINDS.GOALS];
@@ -19,6 +19,7 @@ const ZONE_ITEM_KINDS = [GUIDE_KINDS.NICHE_BATCH, GUIDE_KINDS.PERSONAS, GUIDE_KI
 export function guidePrompt(kind, request) {
   try {
     if (kind === GUIDE_KINDS.OPTIONS) return { ok: true, text: buildOptionsPrompt(request, { forGuide: true }) };
+    if (kind === GUIDE_KINDS.REVIEW) return { ok: true, text: buildReviewPrompt(request, { forGuide: true }) };
     if (kind === ZONE_TASKS.OTHER_SHEET) return { ok: true, text: buildOtherSheetPrompt(request, { forGuide: true }) };
     if (kind === ZONE_TASKS.RECOMMEND_REASON) return { ok: true, text: buildRecommendReasonPrompt(request, { forGuide: true }) };
     if (ZONE_ITEM_KINDS.includes(kind)) return { ok: true, text: buildZoneItemsPrompt({ ...request, kind }, { forGuide: true }) };
@@ -48,6 +49,12 @@ export function readGuideAnswer(kind, request, rawTextIn) {
       const result = kind === ZONE_TASKS.OTHER_SHEET
         ? validateOtherSheet(value, (request.sheetFields ?? []).map((f) => f.id))
         : validateRecommendReason(value);
+      return result.ok ? result : bad(ANSWER_PROBLEMS.MISSING_FIELDS);
+    }
+    if (kind === GUIDE_KINDS.REVIEW) {
+      const value = extractJson(rawText, 'object');
+      if (value === null) return bad(ANSWER_PROBLEMS.NO_JSON);
+      const result = validateReview(value, request);
       return result.ok ? result : bad(ANSWER_PROBLEMS.MISSING_FIELDS);
     }
     const isZone = ZONE_ITEM_KINDS.includes(kind);

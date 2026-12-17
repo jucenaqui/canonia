@@ -406,3 +406,45 @@ export function buildZoneItemsPrompt(request, { forGuide = false } = {}) {
     zoneEnding(forGuide),
   ].filter((line, i, all) => !(line === '' && all[i - 1] === '')).join('\n');
 }
+
+// --- Revisión del mundo por la IA (010) ---
+
+/** Tarea por defecto del modo guía y de las pruebas; el servidor pone la suya por mundo (FR-034). */
+export const DEFAULT_REVIEW_TASK = 'Revisa las cinco decisiones de la persona como un conjunto: ¿encajan entre sí? Señala solo lo que de verdad no encaje y reconoce lo que está sólido.';
+
+/**
+ * Instrucción para revisar el mundo entero. Solo viajan las piezas (como dato) y los ids de los criterios.
+ * @param {import('../../application/ports.js').ReviewRequest & { instruction?: string }} request
+ * @param {{ forGuide?: boolean }} [options]
+ */
+export function buildReviewPrompt(request, { forGuide = false } = {}) {
+  const pieces = Object.entries(request.pieces ?? {});
+  const criteria = (request.criteria ?? []).map((c) => (c.description ? `- ${asData(c.id)}: ${asData(c.description)}` : `- ${asData(c.id)}`));
+  const task = typeof request.instruction === 'string' && request.instruction.trim() ? request.instruction : DEFAULT_REVIEW_TASK;
+  return [
+    ...zoneIntro(forGuide),
+    '',
+    `Tarea: ${task}`,
+    'Criterios (usa estos identificadores exactos en "criterionId"):',
+    ...criteria,
+    '',
+    ['<datos>', 'Decisiones de la persona (identificador: contenido):', ...pieces.map(([id, content]) => `- ${asData(id)}: ${asData(content)}`), '</datos>'].join('\n'),
+    '',
+    RULES,
+    NO_PROMISES,
+    SAFE_CONTENT,
+    '- No uses porcentajes ni cifras de mercado o de crecimiento; no copies los números de las decisiones (nombra el objetivo sin repetir su cifra).',
+    '- Cada explicación: una o dos frases, máximo 280 caracteres.',
+    '- Una pieza con aviso no va en "solid"; una pieza sin problema va en "solid" con una frase breve.',
+    '',
+    'Formato de la respuesta: un objeto JSON con esta forma exacta:',
+    JSON.stringify({
+      solid: [{ pieceId: 'identificador de una pieza', explanation: 'por qué está sólida' }],
+      observations: [{ criterionId: 'identificador de un criterio', pieceIds: ['piezas implicadas'], explanation: 'qué no encaja y cómo mejorarlo' }],
+      deduced: { markets: ['de 1 a 3 mercados probables'], platforms: ['de 1 a 3 plataformas probables'] },
+    }),
+    '- "markets" y "platforms": de 1 a 3 textos cortos (2 a 40 caracteres) deducidos de las decisiones; son una sugerencia, no un dato.',
+    '',
+    forGuide ? GUIDE_ENDING : 'Responde solo con el JSON, sin texto antes ni después.',
+  ].filter((line, i, all) => !(line === '' && all[i - 1] === '')).join('\n');
+}

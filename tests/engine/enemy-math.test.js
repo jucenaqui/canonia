@@ -153,3 +153,19 @@ test('una persona de una plataforma redonda pasea por todo el piso sin salirse',
   for (let t = 0; t < 600; t += 1 / 60) { const p = stepWander(w, 1 / 60, 1.3); assert.ok(dist() <= 1 + 1e-9); minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); }
   assert.ok(maxX - minX > 8);
 });
+
+test('D146: más drones y más rápidos, sin salirse de su plataforma ni pisar el punto de reaparición del jefe', async () => {
+  const { DRONE } = await import('../../src/content/world-1/layout.js');
+  // Antes: 2,1 m/s y 2 drones. Ahora: +25 % a +35 % de velocidad y un dron más en cada sitio.
+  assert.ok(DRONE.SPEED / 2.1 >= 1.25 && DRONE.SPEED / 2.1 <= 1.35, 'la subida de velocidad es moderada');
+  assert.ok(DRONE.FIGHT_SPEED > DRONE.SPEED && DRONE.FIGHT_SPEED < 6.2 * 0.6, 'en la pelea van más rápido, pero se pueden esquivar');
+  assert.equal(L.enemies.length, 12, 'plaza, piso base y las otras cuatro zonas: dos drones en cada una (D148)');
+  for (const spec of L.enemies) assert.equal(spec.speed, DRONE.SPEED);
+  assert.equal(L.bossFightDrones.length, 2);
+  for (const spec of L.bossFightDrones) {
+    assert.equal(spec.speed, DRONE.FIGHT_SPEED);
+    assert.ok(spec.area.round && Math.hypot(spec.path[0].x, spec.path[0].z) < L.plaza.radius - 1, 'nace dentro de la plaza');
+    assert.ok(Math.hypot(spec.path[0].x - 0, spec.path[0].z - 6) > 4, 'nace lejos del punto de reaparición');
+  }
+  assert.equal(new Set([...L.enemies, ...L.bossFightDrones].map((e) => e.id)).size, 14, 'ids únicos');
+});

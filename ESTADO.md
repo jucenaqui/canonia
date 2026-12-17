@@ -17,7 +17,7 @@ Historial completo hasta el 2026-12-16 (estado anterior y bitácora entera): `do
 
 ## 2. Siguiente acción
 
-**Jefe del Mundo 1, "el Generalista":** maqueta jugable en canonia.pages.dev/?jefe=1 con el modelo 3D final «Mosaico de pantallas» (D141), golpes muy visibles (D138), premio de 10 chispas (D139), sin ayuda ni opción de saltar (D142), habilidad Impulso con isla de prueba y resumen del Mundo 1 en tarjetitas (D143). Voz elegida: Álvaro Bermúdez (D140); los mensajes del jefe se quedan como están (D144). Siguiente: que el dueño apruebe la spec 010 y pase a plan y tareas, para construir el jefe en el juego real (hoy solo existe en la maqueta). Falta probar en el juego el flujo ganar → revisión → resumen → cierre, y grabar las frases con voz (costo con el dueño antes).
+**Jefe del Mundo 1, "el Generalista":** maqueta jugable en canonia.pages.dev/?jefe=1 con el modelo 3D final «Mosaico de pantallas» (D141), golpes muy visibles (D138), premio de 10 chispas (D139), sin ayuda ni opción de saltar (D142), habilidad Impulso con isla de prueba y resumen del Mundo 1 en tarjetitas (D143). Voz elegida: Álvaro Bermúdez (D140); los mensajes del jefe se quedan como están (D144). Spec 010 (D145) y plan (D147) aprobados. Tareas aprobadas (D149; 39 en 6 fases, specs/010-jefe-mundo-1/tasks.md). Siguiente: construcción por fases, fase 0 hecha (contenido aprobado, D150; contrato T003 escrito); fases 1 y 2 hechas y revisadas (T003 a T017: boss-flow.js, guardado, T060 cerrada, operación reviewWorld en el servidor con revisión de seguridad). Siguiente: fase 3, la vista real del encuentro (T018 en adelante), para construir el jefe en el juego real (hoy solo existe en la maqueta). Falta probar en el juego el flujo ganar → revisión → resumen → cierre, y grabar las frases con voz (costo con el dueño antes).
 
 ## 3. Pendiente (en orden)
 
@@ -126,3 +126,10 @@ Solo los últimos días. La bitácora completa hasta el 2026-12-16 está en `doc
 | 2026-12-17 | Modelo 3D del Generalista «Mosaico de pantallas» generado (1.035 créditos): original en docs/arte/3d/modelos/generalista-pantallas.glb, reducido en assets/models/. Cargado en la maqueta ?jefe=1 (2 m, glitch y golpes por código, núcleo dorado en el pecho). 0 fallos. Publicado. Sin commit. |
 | 2026-12-17 | Jefe sin pantalla de ayuda ni opción de saltar (D142). Resumen del Mundo 1 rediseñado en tarjetitas por pieza (D143). 1021 pruebas, 0 fallan. Publicado. Sin commit. Falta probar en el juego el flujo revisión → resumen → cierre. |
 | 2026-12-17 | Dueño: los mensajes del jefe se quedan como están (D144). Subidos los cambios del jefe a main. |
+| 2026-12-17 | Dueño aprueba la spec 010 del jefe (D145). Empieza el plan técnico. |
+| 2026-12-17 | Dueño aprueba el plan del jefe (D147); drones de spam en la pelea y más drones y más rápidos en las zonas (D146). |
+| 2026-12-17 | D146 aplicado: sala y piso base del nicho pasan de 1 a 2 drones a 2,7 m/s (antes 2,1); en la pelea de la maqueta, 4 drones a 3,0 m/s. Las otras 4 zonas no tienen drones. Tareas del jefe escritas (39). 1022 pruebas, 0 fallan. Publicado. Sin commit. |
+| 2026-12-17 | Dueño: drones en todas las zonas (D148) y tareas del jefe aprobadas (D149). |
+| 2026-12-17 | Dueño aprueba las 7 frases nuevas del Generalista y las listas de mercados y plataformas (D150). |
+| 2026-12-17 | D148 aplicado: 2 drones a 2,7 m/s en fuente de ingreso, audiencia, tiempo y meta. Fase 1 del jefe hecha (T004 a T011), T060 en verde. 1064 pruebas, 0 fallan, 0 pendientes. Publicado. Sin commit. |
+| 2026-12-17 | Jefe: T012 (arquitecto) y fase 2 (T013 a T017, reviewWorld en servidor, modo guía y demostración; revisión de seguridad aprobada). 1087 pruebas, 0 fallan. Publicado. Sin commit. |

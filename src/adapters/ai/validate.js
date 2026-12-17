@@ -569,3 +569,79 @@ export function validateZoneItems(kind, value, { request, mode = 'direct' } = {}
     default: return { ok: false };
   }
 }
+
+// --- Revisión del mundo por la IA (010) ---
+
+export const REVIEW_LIMITS = Object.freeze({ explanation: 280, listMin: 1, listMax: 3, itemMin: 2, itemMax: 40 });
+
+// Cifras de mercado o de crecimiento y promesas que el filtro general no cubre (FR-014, D66).
+// Un plazo o una frecuencia («90 días», «3 veces por semana», «5 horas») sí pasa: no es cifra de mercado (T017).
+const REVIEW_FIGURE_PATTERNS = [
+  /%|por\s+ciento/i,
+  /\d[\d.,]*\s*(k|mil|millones|x)(?![a-z])/i,
+  /\d[\d.,]*\s*veces\s+m[aá]s/i,
+  /\d[\d.,]*\s*(nuev[oa]s\s+)?(ventas|clientes|visitas|ingresos|suscriptores|vistas|likes|fans|personas|usuarios|compradores|seguidores)/i,
+  /\b\d{1,3}(?:[.,]\d{3})+\b|\b\d{4,}\b/,
+  /(crec\w*|aument\w*)\s+(un\s+|hasta\s+|el\s+)?\d/i,
+  /\b(duplic|tripl|multiplic)\w*/i,
+  /(asegurad[oa]s?|sin\s+riesgo|[eé]xito\s+(seguro|asegurado)|resultados?\s+(seguros?|asegurados?))/i,
+];
+
+/** true si el texto trae promesas o cifras de mercado, de crecimiento o de dinero. */
+function hasReviewClaim(text) {
+  return containsPromise(text) || REVIEW_FIGURE_PATTERNS.some((re) => re.test(text));
+}
+
+function reviewExplanation(value) {
+  const text = cleanText(value, REVIEW_LIMITS.explanation);
+  return text !== null && !hasReviewClaim(text) ? text : null;
+}
+
+function reviewList(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of value) {
+    const text = cleanText(raw, REVIEW_LIMITS.itemMax);
+    if (text === null || text.length < REVIEW_LIMITS.itemMin || hasReviewClaim(text)) continue;
+    const key = normalizeKey(text);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+    if (out.length === REVIEW_LIMITS.listMax) break;
+  }
+  return out;
+}
+
+/**
+ * Valida la revisión del mundo: `solid` por pieza, `observations` por criterio y `deduced` con listas.
+ * Descarta lo que no cumple; si no queda ningún mercado o ninguna plataforma, la respuesta no sirve.
+ * @param {unknown} value
+ * @param {{ pieces?: Record<string, string>, criteria?: { id: string }[] }} request Lo que se pidió: define las piezas y criterios válidos.
+ */
+export function validateReview(value, request) {
+  if (!isObject(value) || !Array.isArray(value.solid) || !Array.isArray(value.observations) || !isObject(value.deduced)) return { ok: false };
+  const pieceIds = new Set(Object.keys(request?.pieces ?? {}));
+  const criterionIds = new Set((request?.criteria ?? []).map((c) => c.id));
+  const solid = [];
+  const seenSolid = new Set();
+  for (const item of value.solid) {
+    if (!isObject(item) || typeof item.pieceId !== 'string' || !pieceIds.has(item.pieceId) || seenSolid.has(item.pieceId)) continue;
+    const explanation = reviewExplanation(item.explanation);
+    if (explanation === null) continue;
+    seenSolid.add(item.pieceId);
+    solid.push({ pieceId: item.pieceId, explanation });
+  }
+  const observations = [];
+  for (const item of value.observations) {
+    if (!isObject(item) || typeof item.criterionId !== 'string' || !criterionIds.has(item.criterionId) || !Array.isArray(item.pieceIds)) continue;
+    const ids = [...new Set(item.pieceIds.filter((id) => typeof id === 'string' && pieceIds.has(id)))];
+    const explanation = reviewExplanation(item.explanation);
+    if (ids.length === 0 || explanation === null) continue;
+    observations.push({ criterionId: item.criterionId, pieceIds: ids, explanation });
+  }
+  const markets = reviewList(value.deduced.markets);
+  const platforms = reviewList(value.deduced.platforms);
+  if (markets.length === 0 || platforms.length === 0) return { ok: false };
+  return { ok: true, solid, observations, deduced: { markets, platforms } };
+}

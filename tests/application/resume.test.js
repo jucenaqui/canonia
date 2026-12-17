@@ -8,6 +8,8 @@ import { GameSession } from '../../src/application/game-session.js';
 import { MemoryProgressStore } from '../../src/adapters/storage/memory-progress-store.js';
 import { createDemoAiAdapter } from '../../src/adapters/ai/demo-ai-adapter.js';
 import { PIECE_STATUS } from '../../src/domain/piece.js';
+import { createBossFlow } from '../../src/application/boss-flow.js';
+import { createEventBus, WORLD3D_EVENTS, WORLD3D_COMMANDS } from '../../src/application/events.js';
 import { CONTENT, SAMPLE_TEXT, NOW } from '../fixtures/world-fixture.js';
 
 function newSession(store = new MemoryProgressStore()) {
@@ -119,7 +121,102 @@ test('una partida que no encaja con el contenido se trata como ilegible', async 
 
 // Aprobar una pieza guarda la partida: tests/application/gate-flow.test.js (T037).
 // getGuidePrompt guarda antes de devolver la pregunta: tests/application/guide-flow.test.js (T086).
-test.todo('aceptar una observación y cerrar un mundo guardan la partida (T060)');
+// T060 y recarga en cada paso del jefe (010, T007). Contrato: contracts/jefe.md, "Momentos de guardado".
+const BOSS_W = 'world-1';
+const BOSS_REWARD = Array.from({ length: 10 }, (_, i) => `boss-w1-reward-${i + 1}`);
+const BOSS_WARNING = { criterionId: 'clarity', pieceIds: ['niche'], explanation: 'Poco claro.' };
+
+function bossAi(observations = []) {
+  const calls = [];
+  return {
+    ...createDemoAiAdapter(),
+    calls,
+    reviewWorld: async () => {
+      calls.push(1);
+      return { ok: true, solid: [{ pieceId: 'audience', explanation: 'Encaja.' }], observations, deduced: { markets: ['España'], platforms: ['Instagram'] } };
+    },
+  };
+}
+
+/** Sesión sobre `store` con todo aprobado (solo la primera vez) y un flujo del jefe nuevo: simula una carga de la página. */
+async function bossPage(store, ai = bossAi()) {
+  const session = new GameSession({ content: CONTENT, store, ai, clock: () => NOW });
+  const events = createEventBus();
+  const commands = [];
+  for (const name of Object.values(WORLD3D_COMMANDS)) events.on(name, (data) => commands.push({ name, data }));
+  if ((await session.loadSavedGame()).status === 'found') session.continueSavedGame();
+  else {
+    for (const id of Object.keys(SAMPLE_TEXT)) session.inventory.approve(id, { content: SAMPLE_TEXT[id], origin: 'player', now: NOW });
+    for (const gate of session.gates.values()) gate.resolve();
+  }
+  const flow = createBossFlow({
+    session, ai, events, isPromise: () => false,
+    content: { worldId: BOSS_W, rewardSparkIds: BOSS_REWARD, brokenGoalWarning: { criterionId: 'timeAndGoalCoherence', pieceId: 'goal90Days', explanation: 'x' } },
+  });
+  return { session, flow, events, commands, ai };
+}
+
+const settleBoss = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+test('aceptar una observación y cerrar un mundo guardan la partida (T060, FR-039)', async () => {
+  const store = new MemoryProgressStore();
+  const page = await bossPage(store, bossAi([BOSS_WARNING]));
+  page.events.emit(WORLD3D_EVENTS.BOSS_DEFEATED, { worldId: BOSS_W, skipped: false });
+  await settleBoss();
+  await page.flow.requestReview(BOSS_W);
+  assert.equal((await store.load()).worlds[0].observations[0].status, 'open');
+  await page.flow.keepWarning(BOSS_W, 'clarity');
+  assert.equal((await store.load()).worlds[0].observations[0].status, 'accepted');
+  await page.flow.confirmMarkets(BOSS_W, { markets: ['España'], platforms: ['Instagram'] });
+  assert.equal((await store.load()).worlds[0].deducedConfirmed, true);
+  await page.flow.approveSummary(BOSS_W);
+  const saved = await store.load();
+  assert.equal(saved.worlds[0].status, 'closed');
+  assert.deepEqual(saved.world3d.skills, ['impulse']);
+});
+
+test('recarga en cada paso del jefe: golpes, pelea ganada, revisión, mercados y cierre (SC-008, SC-009)', async () => {
+  const store = new MemoryProgressStore();
+  const ai = bossAi();
+
+  // Pelea a medias: presentación vista y 2 golpes.
+  let page = await bossPage(store, ai);
+  assert.equal(page.flow.stateOf(BOSS_W).step, 'intro');
+  page.events.emit(WORLD3D_EVENTS.BOSS_PRESENTED, { worldId: BOSS_W });
+  page.events.emit(WORLD3D_EVENTS.BOSS_HIT, { worldId: BOSS_W, hits: 1 });
+  page.events.emit(WORLD3D_EVENTS.BOSS_HIT, { worldId: BOSS_W, hits: 2 });
+  await settleBoss();
+  page = await bossPage(store, ai);
+  assert.deepEqual({ step: page.flow.stateOf(BOSS_W).step, hits: page.flow.stateOf(BOSS_W).hits }, { step: 'fight', hits: 2 });
+
+  // Pelea ganada sin revisión: se pide de nuevo.
+  page.events.emit(WORLD3D_EVENTS.BOSS_DEFEATED, { worldId: BOSS_W, skipped: false });
+  await settleBoss();
+  page = await bossPage(store, ai);
+  assert.deepEqual({ step: page.flow.stateOf(BOSS_W).step, phase: page.flow.stateOf(BOSS_W).phase }, { step: 'review', phase: 'request' });
+  assert.equal(page.session.world3d.sparks, 10);
+
+  // Revisión recibida: la misma, sin llamar otra vez a la IA.
+  await page.flow.requestReview(BOSS_W);
+  assert.equal(ai.calls.length, 1);
+  page = await bossPage(store, ai);
+  assert.equal(page.flow.stateOf(BOSS_W).step, 'markets');
+  assert.deepEqual(page.flow.stateOf(BOSS_W).suggested, { markets: ['España'], platforms: ['Instagram'] });
+  assert.equal(ai.calls.length, 1);
+
+  // Mercados confirmados: resumen.
+  await page.flow.confirmMarkets(BOSS_W, { markets: ['España'], platforms: ['Instagram'] });
+  page = await bossPage(store, ai);
+  assert.equal(page.flow.stateOf(BOSS_W).step, 'summary');
+
+  // Mundo cerrado: Impulso y chispas conservados, resumen solo de lectura.
+  await page.flow.approveSummary(BOSS_W);
+  page = await bossPage(store, ai);
+  assert.equal(page.flow.stateOf(BOSS_W).step, 'closed');
+  assert.deepEqual(page.session.world3d.skills, ['impulse']);
+  assert.equal(page.session.world3d.sparks, 10);
+  assert.equal(page.flow.summaryOf(BOSS_W).summary.closed, true);
+});
 
 // --- B3: el contexto del jugador guardado se lee con claves y tipos conocidos ---
 

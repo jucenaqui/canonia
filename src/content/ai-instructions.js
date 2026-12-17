@@ -37,3 +37,28 @@ export const instructionForKind = (kind) => (has(KIND_INSTRUCTIONS, kind) ? KIND
 
 /** Opciones fijas de una puerta, o null si no tiene. */
 export const fixedChoicesForGate = (id) => (has(FIXED_CHOICES, id) ? { values: [...FIXED_CHOICES[id].values] } : null);
+
+/** Piezas del Mundo 1 que se revisan, en el orden del mundo. */
+const WORLD_1_REVIEW_PIECES = ['incomeSource', 'niche', 'audience', 'timeAvailable', 'goal90Days'];
+
+/**
+ * Revisión del mundo por la IA (010), por mundo: la tarea, qué piezas se revisan y qué mide cada criterio.
+ * El servidor pone todo esto por `worldId`; el navegador solo manda las piezas y los ids de los criterios.
+ */
+export const REVIEW_INSTRUCTIONS = Object.freeze({
+  'world-1': Object.freeze({
+    instruction: 'Revisa las cinco decisiones del Mundo 1 de la persona como un conjunto: ¿encajan entre sí? Señala solo lo que de verdad no encaje y reconoce lo que está sólido. Deduce además de 1 a 3 mercados y de 1 a 3 plataformas probables.',
+    pieceIds: Object.freeze([...WORLD_1_REVIEW_PIECES]),
+    criteria: Object.freeze({
+      clarity: 'Las decisiones se entienden a la primera, sin ambigüedad.',
+      incomeFit: 'La fuente de ingreso encaja con el nicho y con la audiencia.',
+      audienceFit: 'La audiencia tiene un interés real en el nicho elegido.',
+      contentCapacity: 'El nicho da material suficiente para publicar con regularidad.',
+      differentiation: 'El nicho tiene un ángulo propio y no se confunde con muchos otros.',
+      timeAndGoalCoherence: 'El objetivo a 90 días es alcanzable con el tiempo disponible.',
+    }),
+  }),
+});
+
+/** Revisión de un mundo, o null si el id no existe. */
+export const reviewForWorld = (worldId) => (has(REVIEW_INSTRUCTIONS, worldId) ? REVIEW_INSTRUCTIONS[worldId] : null);

@@ -456,7 +456,7 @@ test('torre: queda fuera de todas las zonas, puentes y la sala, y no pisa chispa
   for (const spark of WORLD_1_LAYOUT.sparks) {
     for (const r of rects) assert.ok(!(Math.abs(spark.x - r.x) < r.w / 2 + 1 && Math.abs(spark.z - r.z) < r.d / 2 + 1), `la chispa ${spark.id} cae en la torre`);
   }
-  for (const enemy of WORLD_1_LAYOUT.enemies.filter((e) => e.id !== 'spam-niche')) {
+  for (const enemy of WORLD_1_LAYOUT.enemies.filter((e) => !e.id.startsWith('spam-niche'))) {
     for (const p of enemy.path) for (const r of rects) assert.ok(!(Math.abs(p.x - r.x) < r.w / 2 + 1 && Math.abs(p.z - r.z) < r.d / 2 + 1), `${enemy.id} pasa por la torre`);
   }
 });
@@ -559,5 +559,35 @@ test('caminando recto hacia la zona 1 con desvíos de -1,4, 0 y +1,4 m se cruza 
     for (let i = 0; i < 12; i++) advance(body, { moveX: 0, moveZ: -1, jumpHeld: false, jumpPressed: false }, [...floors, ...solids], 1);
     assert.ok(body.z < -16, `desvío ${offset}: se quedó en z=${body.z.toFixed(2)}`);
     assert.ok(body.y > -0.5, `desvío ${offset}: cayó`);
+  }
+});
+
+test('D148: dos drones en cada zona, dentro de su plataforma, lejos de la llegada y sin pisar objetos ni pedestales', () => {
+  const zoneOf = { 'spam-income': 'incomeSource', 'spam-audience': 'audience', 'spam-time': 'timeAvailable', 'spam-goal': 'goal90Days' };
+  const entries = { incomeSource: { x: 0, z: -14 }, audience: { x: 26, z: -8 }, timeAvailable: { x: 26, z: 15 }, goal90Days: { x: 10, z: 25 } };
+  for (const [prefix, zoneId] of Object.entries(zoneOf)) {
+    const drones = L.enemies.filter((e) => e.id === prefix || e.id === `${prefix}-2`);
+    assert.equal(drones.length, 2, `${zoneId} debe tener dos drones`);
+    const zone = L.zones.find((z) => z.id === zoneId);
+    const box = rectBox(zone);
+    const celebration = L.celebrationSpots[zoneId];
+    for (const d of drones) {
+      assert.equal(d.base, Number((zone.top + 0.4).toFixed(2)), `${d.id} vuela a 0,4 m del suelo de su zona`);
+      assert.equal(d.respawnSeconds, 60);
+      const a = d.area;
+      assert.ok(a.x0 >= box.minX + 1.2 && a.x1 <= box.maxX - 1.2 && a.z0 >= box.minZ + 1.2 && a.z1 <= box.maxZ - 1.2, `${d.id} se acerca al borde`);
+      for (const p of d.path) {
+        assert.ok(p.x >= a.x0 && p.x <= a.x1 && p.z >= a.z0 && p.z <= a.z1, `${d.id}: el recorrido sale de su área`);
+      }
+      const start = d.path[0];
+      assert.ok(Math.hypot(start.x - entries[zoneId].x, start.z - entries[zoneId].z) > 5, `${d.id} nace cerca de la llegada`);
+      assert.ok(Math.hypot(start.x - celebration.x, start.z - celebration.z) > 5, `${d.id} nace cerca del punto de celebración`);
+      // Su tramo deja fuera los objetos fijos de la zona (máquinas, terminales, balanza, torre, detector, pedestales).
+      for (const o of L.zoneObjects[zoneId].filter((x) => x.kind !== 'tower')) {
+        const r = Math.max(o.solid ?? 0, 0.5) + 0.3;
+        const inside = o.x > a.x0 - r && o.x < a.x1 + r && o.z > a.z0 - r && o.z < a.z1 + r;
+        assert.ok(!inside, `${d.id} pasea sobre ${o.id} (${o.x}, ${o.z})`);
+      }
+    }
   }
 });

@@ -17,7 +17,8 @@ function setup({ approved = PIECES.map((p) => p.id) } = {}) {
 function readyToClose() {
   const { inventory, world } = setup();
   world.recordBossFight('won');
-  world.setReview({ observations: [], deducedData: {} }, inventory);
+  world.setReview({ observations: [], solid: [], deducedData: { markets: ['España'], platforms: ['Instagram'] } }, inventory);
+  world.confirmDeducedData({ markets: ['España'], platforms: ['Instagram'] });
   return { inventory, world };
 }
 
@@ -83,6 +84,8 @@ test('con una observación abierta no se cierra; aceptarla permite cerrar (003/F
   assert.equal(world.canClose(inventory).reason, 'openObservations');
   assert.equal(world.acceptObservation('timeAndGoalCoherence'), true);
   assert.equal(world.observations[0].status, OBSERVATION_STATUS.ACCEPTED);
+  assert.equal(world.canClose(inventory).reason, 'marketsPending');
+  world.confirmDeducedData({ markets: ['España'], platforms: ['Instagram'] });
   assert.deepEqual(world.canClose(inventory), { ok: true });
 });
 
@@ -111,6 +114,7 @@ test('cambiar una pieza de un mundo cerrado lo deja pendiente de revisión, sin 
   assert.equal(world.bossFight, BOSS_FIGHT.WON);
   assert.equal(world.reviewStatus, REVIEW_STATUS.NONE);
   world.setReview({ observations: [], deducedData: {} }, inventory);
+  world.confirmDeducedData({ markets: ['España'], platforms: ['Instagram'] });
   assert.equal(world.approveSummary(inventory), true);
   assert.equal(world.status, WORLD_STATUS.CLOSED);
 });
@@ -130,6 +134,7 @@ test('sin IA se puede cerrar marcado como no revisado (003/FR-031)', () => {
   world.recordBossFight('won');
   world.skipReview();
   assert.equal(world.reviewed, false);
+  world.confirmDeducedData({ markets: ['España'], platforms: ['Instagram'] });
   assert.equal(world.approveSummary(inventory), true);
 });
 
@@ -155,4 +160,84 @@ test('se guarda y se recupera igual', () => {
   world.setReview({ observations: [OBSERVATION], deducedData: { markets: 'x' } }, inventory);
   const copy = World.fromData(JSON.parse(JSON.stringify(world.toData())));
   assert.deepEqual(copy.toData(), world.toData());
+});
+
+// --- Jefe del Mundo 1 (010, T005): contracts/jefe.md, "Datos que guarda la partida" ---
+
+const SOLID = [
+  { pieceId: 'niche', explanation: 'El nicho es concreto.' },
+  { pieceId: 'audience', explanation: 'La audiencia encaja con el nicho.' },
+];
+
+test('setReview guarda lo sólido por pieza y descarta piezas ajenas y explicaciones vacías', () => {
+  const { inventory, world } = setup();
+  world.recordBossFight('won');
+  world.setReview({
+    observations: [],
+    solid: [...SOLID, { pieceId: 'personaje', explanation: 'x' }, { pieceId: 'niche', explanation: '  ' }, { pieceId: 'goal90Days' }, null],
+    deducedData: { markets: ['España'], platforms: ['Instagram'] },
+  }, inventory);
+  assert.deepEqual(world.solid, SOLID);
+  assert.deepEqual(world.deducedData, { markets: ['España'], platforms: ['Instagram'] });
+});
+
+test('setReview sigue descartando avisos inválidos aunque traiga lo sólido (003/FR-015)', () => {
+  const { inventory, world } = setup();
+  world.setReview({
+    observations: [OBSERVATION, { criterionId: 'inventado', pieceIds: ['niche'], explanation: 'x' }],
+    solid: SOLID,
+    deducedData: {},
+  }, inventory);
+  assert.equal(world.observations.length, 1);
+  assert.deepEqual(world.solid, SOLID);
+});
+
+test('skipReview deja lo sólido vacío', () => {
+  const { inventory, world } = setup();
+  world.setReview({ observations: [], solid: SOLID, deducedData: {} }, inventory);
+  world.skipReview();
+  assert.deepEqual(world.solid, []);
+  assert.equal(world.reviewStatus, REVIEW_STATUS.SKIPPED);
+});
+
+test('toData y fromData llevan lo sólido; sin solid o con forma mala da lista vacía', () => {
+  const { inventory, world } = setup();
+  world.setReview({ observations: [], solid: SOLID, deducedData: {} }, inventory);
+  const data = JSON.parse(JSON.stringify(world.toData()));
+  assert.deepEqual(data.solid, SOLID);
+  assert.deepEqual(World.fromData(data).solid, SOLID);
+  const { solid, ...old } = data;
+  assert.deepEqual(World.fromData(old).solid, []);
+  for (const bad of ['no', 5, [{ pieceId: 1 }], [null]]) assert.deepEqual(World.fromData({ ...old, solid: bad }).solid, []);
+});
+
+test('cambiar una pieza vacía lo sólido, desconfirma los mercados y conserva lo deducido (J9)', () => {
+  const { inventory, world } = readyToClose();
+  world.setReview({ observations: [], solid: SOLID, deducedData: { markets: ['España'], platforms: ['Instagram'] } }, inventory);
+  world.confirmDeducedData({ markets: ['España'], platforms: ['Instagram'] });
+  world.onPieceChanged();
+  assert.deepEqual(world.solid, []);
+  assert.equal(world.deducedConfirmed, false);
+  assert.deepEqual(world.deducedData, { markets: ['España'], platforms: ['Instagram'] });
+  assert.equal(world.bossFight, BOSS_FIGHT.WON);
+});
+
+test('tras cerrar, cambiar una pieza deja el mundo pendiente de revisión sin tocar la pelea (P-4)', () => {
+  const { inventory, world } = readyToClose();
+  world.approveSummary(inventory);
+  world.onPieceChanged();
+  assert.equal(world.status, WORLD_STATUS.PENDING_REVIEW);
+  assert.equal(world.bossFight, BOSS_FIGHT.WON);
+  assert.equal(world.reviewStatus, REVIEW_STATUS.NONE);
+  assert.equal(world.canClose(inventory).reason, 'reviewPending');
+});
+
+test('canClose exige los mercados confirmados (J10)', () => {
+  const { inventory, world } = setup();
+  world.recordBossFight('won');
+  world.setReview({ observations: [], solid: [], deducedData: { markets: ['España'], platforms: ['Instagram'] } }, inventory);
+  assert.deepEqual(world.canClose(inventory), { ok: false, reason: 'marketsPending' });
+  assert.throws(() => world.approveSummary(inventory), { code: 'marketsPending' });
+  world.confirmDeducedData({ markets: ['España'], platforms: ['Instagram'] });
+  assert.deepEqual(world.canClose(inventory), { ok: true });
 });

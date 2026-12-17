@@ -21,7 +21,8 @@ export function createEnemies({ scene, loader, enemies, onHit = () => {}, onDefe
   const invulnerability = createInvulnerability();
   let prevY = null; // altura de los pies en el cuadro anterior
   let speedScale = 1; // ayuda (T040): el dron va más lento mientras dura "hacerlo más fácil"
-  const items = enemies.map((spec) => {
+  let gltfCache = null; // modelo ya cargado, para los drones que se añaden después (pelea del jefe)
+  const makeItem = (spec) => {
     const group = new THREE.Group();
     // Forma de reserva mientras llega el modelo: una esfera con un ojo rojo.
     const fallback = new THREE.Group();
@@ -39,20 +40,42 @@ export function createEnemies({ scene, loader, enemies, onHit = () => {}, onDefe
       dir: { dirX: 0, dirZ: 1 },
       // Con `area` el dron pasea al azar por toda su plataforma (D83); sin ella, va y viene por `path`.
       wander: spec.area ? createWander({ area: spec.area, start: spec.path[0], seed: seedFrom(spec.id), pause: spec.pause }) : null,
+      speed: spec.speed, // se puede cambiar (setSpeed) sin tocar los datos del layout
     };
-  });
+  };
+  const items = enemies.map(makeItem);
+
+  function dress(item) {
+    if (!gltfCache) return;
+    item.group.add(placeModel(gltfCache, item.spec.height, { ground: true }));
+    item.fallback.visible = false;
+  }
 
   async function loadModels() {
     const gltf = await loader.load('spam');
     if (!gltf) return;
-    for (const item of items) {
-      item.group.add(placeModel(gltf, item.spec.height, { ground: true }));
-      item.fallback.visible = false;
-    }
+    gltfCache = gltf;
+    for (const item of items) dress(item);
   }
 
   return {
     loadModels,
+    /** Suma drones (pelea del jefe, D146). Los ya presentes con el mismo id se ignoran. */
+    addEnemies(specs) {
+      for (const spec of specs) {
+        if (items.some((i) => i.spec.id === spec.id)) continue;
+        const item = makeItem(spec); items.push(item); dress(item);
+      }
+    },
+    /** Quita los drones con esos ids. */
+    removeEnemies(ids) {
+      for (let i = items.length - 1; i >= 0; i--) {
+        if (!ids.includes(items[i].spec.id)) continue;
+        scene.remove(items[i].group); items.splice(i, 1);
+      }
+    },
+    /** Cambia la velocidad (m/s) de un dron; sin `speed`, vuelve a la de su layout. */
+    setSpeed(id, speed) { const item = items.find((i) => i.spec.id === id); if (item) item.speed = speed ?? item.spec.speed; },
     /** ¿El personaje está en sus segundos de invulnerabilidad? (para que parpadee) */
     get invulnerable() { return isInvulnerable(invulnerability); },
     /**
@@ -69,7 +92,7 @@ export function createEnemies({ scene, loader, enemies, onHit = () => {}, onDefe
         item.clock += dt * speedScale;
         // Tras empujar, el dron se aleja del avatar mientras este es invulnerable: no lo persigue ni lo acorrala.
         if (item.wander && body && isInvulnerable(invulnerability)) steerAway(item.wander, body, 3);
-        const p = item.wander ? stepWander(item.wander, dt * speedScale, item.spec.speed) : patrolPosition(item.spec.path, item.spec.speed, item.clock, item.spec.pause);
+        const p = item.wander ? stepWander(item.wander, dt * speedScale, item.speed) : patrolPosition(item.spec.path, item.speed, item.clock, item.spec.pause);
         item.dir = p;
         item.pos.x = p.x; item.pos.z = p.z;
         item.pos.y = item.spec.base + Math.sin(time * 3 + item.spec.path[0].x) * 0.06;

@@ -2,8 +2,8 @@
 // Lo comparten el adaptador del navegador (prompt-adapter.js) y la función del servidor (functions/),
 // para que no haya dos copias de las mismas reglas. Solo importa prompts.js y validate.js.
 
-import { buildOptionsPrompt, buildCommentPrompt, buildRecommendPrompt, buildRecommendReasonPrompt, buildOtherSheetPrompt, buildZoneItemsPrompt } from './prompts.js';
-import { extractJson, validateOptions, validateRecommendation, validateComment, validateRecommendReason, validateOtherSheet, validateZoneItems } from './validate.js';
+import { buildOptionsPrompt, buildCommentPrompt, buildRecommendPrompt, buildRecommendReasonPrompt, buildOtherSheetPrompt, buildZoneItemsPrompt, buildReviewPrompt } from './prompts.js';
+import { extractJson, validateOptions, validateRecommendation, validateComment, validateRecommendReason, validateOtherSheet, validateZoneItems, validateReview } from './validate.js';
 
 /**
  * @typedef {object} OperationSpec
@@ -56,6 +56,13 @@ export const OPERATIONS = Object.freeze({
     build: (request) => buildZoneItemsPrompt(request),
     read: (text, request) => validateZoneItems(request.kind, extractJson(text, 'array'), { request, mode: 'direct' }),
     fresh: (request, fresh) => fresh,
+  },
+  reviewWorld: {
+    tier: 'quick',
+    badAnswer: true,
+    build: (request) => buildReviewPrompt(request),
+    read: (text, request) => validateReview(extractJson(text, 'object'), request),
+    fresh: () => true,
   },
 });
 

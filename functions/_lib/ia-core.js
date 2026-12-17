@@ -37,6 +37,7 @@ export const PACK = Object.freeze({
   explainRecommendation: (r) => ({ reason: r.reason }),
   explainOther: (r) => ({ fields: r.sheet.fields, examples: r.sheet.examples }),
   proposeZoneItems: (r) => r.items,
+  reviewWorld: (r) => ({ solid: r.solid, observations: r.observations, deduced: r.deduced }),
 });
 
 /** Lee la respuesta de la IA y devuelve su versión limpia en texto, o null si no sirve. */

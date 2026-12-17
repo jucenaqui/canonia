@@ -19,7 +19,7 @@ function newSession(store = new MemoryProgressStore()) {
 
 test('una partida nueva empieza sin chispas, sin consejos, sin minijuegos y con confianza 60', () => {
   const session = newSession();
-  assert.deepEqual(noSignals(session.world3d), { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, trust: 60 });
+  assert.deepEqual(noSignals(session.world3d), { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, boss: { hits: {} }, skills: [], trust: 60 });
 });
 
 test('chispas, consejos, minijuegos y confianza sobreviven a una recarga', async () => {
@@ -34,7 +34,7 @@ test('chispas, consejos, minijuegos y confianza sobreviven a una recarga', async
   const second = newSession(store);
   assert.deepEqual(await second.loadSavedGame(), { status: 'found' });
   second.continueSavedGame();
-  assert.deepEqual(noSignals(second.world3d), { sparks: 7, tipsUnlocked: ['tip-hooks'], minigamesDone: ['incomeSource:ugc'], zonesPresented: [], sparksCollected: [], zoneProposals: {}, trust: 45 });
+  assert.deepEqual(noSignals(second.world3d), { sparks: 7, tipsUnlocked: ['tip-hooks'], minigamesDone: ['incomeSource:ugc'], zonesPresented: [], sparksCollected: [], zoneProposals: {}, boss: { hits: {} }, skills: [], trust: 45 });
 });
 
 test('markZonePresented guarda sin duplicados y sobrevive a una recarga', async () => {
@@ -89,7 +89,7 @@ test('una partida guardada antes del mundo 3D se abre con los valores de partida
   const session = newSession(store);
   assert.deepEqual(await session.loadSavedGame(), { status: 'found' });
   session.continueSavedGame();
-  assert.deepEqual(noSignals(session.world3d), { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, trust: 60 });
+  assert.deepEqual(noSignals(session.world3d), { sparks: 0, tipsUnlocked: [], minigamesDone: [], zonesPresented: [], sparksCollected: [], zoneProposals: {}, boss: { hits: {} }, skills: [], trust: 60 });
 });
 
 test('datos del mundo 3D con forma inválida hacen la partida ilegible, sin romper nada', async () => {
@@ -270,4 +270,84 @@ test('los signals guardados en partidas anteriores se ignoran sin error (D80)', 
   assert.deepEqual(await session.loadSavedGame(), { status: 'found' });
   session.continueSavedGame();
   assert.deepEqual(session.toSavedGame().world3d.signals ?? [], []);
+});
+
+// --- Jefe del Mundo 1 (010, T004): contracts/jefe.md, "Datos que guarda la partida" ---
+
+test('una partida nueva empieza sin golpes ni habilidades', () => {
+  const session = newSession();
+  assert.deepEqual(session.world3d.boss, { hits: {} });
+  assert.deepEqual(session.world3d.skills, []);
+});
+
+test('boss.hits, skills y la presentación del jefe sobreviven a toSavedGame y a una recarga', async () => {
+  const store = new MemoryProgressStore();
+  const first = newSession(store);
+  first.world3d.boss.hits['world-1'] = 2;
+  first.world3d.skills.push('impulse');
+  await first.markZonePresented('boss:world-1');
+  const saved = first.toSavedGame();
+  assert.deepEqual(saved.world3d.boss, { hits: { 'world-1': 2 } });
+  assert.deepEqual(saved.world3d.skills, ['impulse']);
+  assert.equal('presented' in saved.world3d.boss, false);
+
+  const second = newSession(store);
+  assert.deepEqual(await second.loadSavedGame(), { status: 'found' });
+  second.continueSavedGame();
+  assert.deepEqual(second.world3d.boss, { hits: { 'world-1': 2 } });
+  assert.deepEqual(second.world3d.skills, ['impulse']);
+  assert.deepEqual(second.world3d.zonesPresented, ['boss:world-1']);
+});
+
+test('una partida vieja sin boss ni skills se abre con valores vacíos y la pelea pendiente', async () => {
+  const store = new MemoryProgressStore();
+  const saved = newSession(store).toSavedGame();
+  delete saved.world3d.boss;
+  delete saved.world3d.skills;
+  await store.save(saved);
+  const session = newSession(store);
+  assert.deepEqual(await session.loadSavedGame(), { status: 'found' });
+  session.continueSavedGame();
+  assert.deepEqual(session.world3d.boss, { hits: {} });
+  assert.deepEqual(session.world3d.skills, []);
+  assert.equal(session.worlds.get('world-1').bossFight, 'pending');
+});
+
+test('boss y skills con forma mala se leen como vacíos; los golpes fuera de 1 o 2 se descartan', async () => {
+  for (const [boss, skills, expectedBoss, expectedSkills] of [
+    ['no', 'no', { hits: {} }, []],
+    [{ hits: 'no' }, [1, 2], { hits: {} }, []],
+    [{ hits: { 'world-1': 3, 'world-2': 0, 'world-3': 'x', 'world-4': 1 } }, ['impulse', 'impulse'], { hits: { 'world-4': 1 } }, ['impulse']],
+  ]) {
+    const store = new MemoryProgressStore();
+    const saved = newSession(store).toSavedGame();
+    saved.world3d.boss = boss;
+    saved.world3d.skills = skills;
+    await store.save(saved);
+    const session = newSession(store);
+    assert.deepEqual(await session.loadSavedGame(), { status: 'found' });
+    session.continueSavedGame();
+    assert.deepEqual(session.world3d.boss, expectedBoss);
+    assert.deepEqual(session.world3d.skills, expectedSkills);
+  }
+});
+
+test('SAVED_GAME_VERSION no cambia con el jefe', () => {
+  assert.equal(newSession().toSavedGame().version, 1);
+});
+
+test('collectSparks recoge varias chispas con un solo guardado, sin repetir ids', async () => {
+  let saves = 0;
+  class CountingStore extends MemoryProgressStore { async save(g) { saves += 1; return super.save(g); } }
+  const session = newSession(new CountingStore());
+  const ids = Array.from({ length: 10 }, (_, i) => `boss-w1-reward-${i + 1}`);
+  const result = await session.collectSparks(ids);
+  assert.equal(result.ok, true);
+  assert.equal(result.sparks, 10);
+  assert.equal(saves, 1);
+  assert.equal(session.world3d.tipsUnlocked.length, 1);
+  const again = await session.collectSparks(ids);
+  assert.equal(again.sparks, 10);
+  assert.equal(session.world3d.sparksCollected.length, 10);
+  assert.deepEqual(await session.collectSparks(['']), { ok: false, reason: 'invalidSpark' });
 });

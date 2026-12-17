@@ -26,6 +26,16 @@ export function withinLimits(value, depth = 0) {
   return false;
 }
 
+const MAX_REVIEW_PIECE = 600;
+const MAX_REVIEW_CRITERIA = 12;
+const PIECE_KEY = /^[A-Za-z0-9_]{1,40}$/;
+/** Revisión del mundo (010): solo piezas e ids de criterios; instrucción y descripciones las pone el servidor. */
+const reviewLike = (d) => noInstruction(d) && isText(d.worldId) && d.worldId.length <= 40
+  && isObject(d.pieces) && Object.keys(d.pieces).length >= 1 && Object.keys(d.pieces).length <= 5
+  && Object.entries(d.pieces).every(([k, v]) => PIECE_KEY.test(k) && isText(v) && v.length <= MAX_REVIEW_PIECE)
+  && Array.isArray(d.criteria) && d.criteria.length <= MAX_REVIEW_CRITERIA && d.criteria.every((c) => isObject(c) && isText(c.id) && c.id.length <= 40)
+  && (d.deduce === undefined || isTextList(d.deduce));
+
 const optionLike = (o) => isObject(o) && isText(o.text) && isText(o.pros) && isText(o.risks);
 // `instruction` y `fixedChoices` que mande el navegador se ignoran: el servidor los busca por id (trusted.js).
 const noInstruction = (d) => d.instruction === undefined || isText(d.instruction);
@@ -46,6 +56,7 @@ const SHAPES = {
     && isText(d.draftReason ?? ''),
   explainOther: (d) => noInstruction(d) && isText(d.zoneId) && isText(d.text)
     && Array.isArray(d.sheetFields) && d.sheetFields.every((f) => isObject(f) && isText(f.id) && isText(f.label)),
+  reviewWorld: (d) => reviewLike(d),
   proposeZoneItems: (d) => OPERATIONS_WITH_ZONE_KINDS.includes(d.kind) && noInstruction(d)
     && (d.pieces === undefined || isTextMap(d.pieces)) && (d.input === undefined || isObject(d.input)),
 };

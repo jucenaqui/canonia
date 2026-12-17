@@ -53,8 +53,8 @@ test('comenta, recomienda y revisa', async () => {
   assert.deepEqual([recommendation.ok, recommendation.index], [true, 1]);
   const review = await ai.reviewWorld({ worldId: 'world-1', criteria: [{ id: 'clarity', description: 'x' }], pieces: { niche: 'a' }, deduce: ['markets'] });
   assert.equal(review.ok, true);
-  assert.equal(review.solid[0].criterionId, 'clarity');
-  assert.ok(review.deduced.markets);
+  assert.deepEqual(review.solid.map((s) => s.pieceId), []);
+  assert.ok(Array.isArray(review.deduced.markets));
 });
 
 test('simula IA no disponible, ocupada y fallida, sin lanzar', async () => {

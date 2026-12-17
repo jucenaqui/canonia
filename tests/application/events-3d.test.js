@@ -2,15 +2,18 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createEventBus, WORLD3D_EVENTS, WORLD3D_COMMANDS, ENGINE_EVENTS, chosenForApprovalData } from '../../src/application/events.js';
+import { createEventBus, WORLD3D_EVENTS, WORLD3D_COMMANDS, ENGINE_EVENTS, APP_COMMANDS, chosenForApprovalData } from '../../src/application/events.js';
 
 test('el contrato del mundo 3D tiene exactamente sus eventos y comandos', () => {
   // `signalCollected` era del juego viejo de la zona 2 y se retira (T065): aquí no se exige ni se prohíbe.
   assert.deepEqual(Object.values(WORLD3D_EVENTS).filter((name) => name !== 'signalCollected').sort(), [
-    'chosenForApproval', 'levelPaused', 'levelResumed', 'minigameFinished', 'optionInspected',
-    'playerFailed', 'recommendationAsked', 'sparkCollected', 'zoneEntered',
+    'bossDefeated', 'bossHit', 'bossPresented', 'chosenForApproval', 'levelPaused', 'levelResumed',
+    'minigameFinished', 'optionInspected', 'playerFailed', 'recommendationAsked', 'sparkCollected', 'zoneEntered',
   ]);
-  assert.deepEqual(Object.values(WORLD3D_COMMANDS).sort(), ['announceBoss', 'lightZone', 'markRecommended', 'openBridge', 'proposalsFailed', 'say', 'setChosen', 'showBoss', 'showProposals']);
+  assert.deepEqual(Object.values(WORLD3D_COMMANDS).sort(), [
+    'announceBoss', 'bossRewarded', 'denyBoss', 'lightZone', 'markRecommended', 'offerBossReturn', 'openBridge',
+    'proposalsFailed', 'say', 'setChosen', 'showBoss', 'showProposals', 'worldClosed',
+  ]);
 });
 
 test('ningún evento del mundo 3D es una orden de aprobar, reabrir o descartar', () => {
@@ -61,4 +64,32 @@ test('chosenForApprovalData acepta exactamente una de optionId, ownText o choice
     { choice: {} }, { choice: { type: 5 } }, { choice: 'path' }, { choice: null }, {}, null,
   ]) assert.equal(chosenForApprovalData('z', bad), null, JSON.stringify(bad));
   assert.equal(chosenForApprovalData('', { choice: { type: 'current' } }), null);
+});
+
+// --- Jefe del Mundo 1 (010, T004): contracts/jefe.md ---
+
+test('bossHit y bossPresented existen; bossDefeated, denyBoss y worldClosed se reutilizan por valor', () => {
+  assert.equal(WORLD3D_EVENTS.BOSS_HIT, 'bossHit');
+  assert.equal(WORLD3D_EVENTS.BOSS_PRESENTED, 'bossPresented');
+  assert.equal(WORLD3D_EVENTS.BOSS_DEFEATED, ENGINE_EVENTS.BOSS_DEFEATED);
+  assert.equal(WORLD3D_COMMANDS.DENY_BOSS, APP_COMMANDS.DENY_BOSS);
+  assert.equal(WORLD3D_COMMANDS.WORLD_CLOSED, APP_COMMANDS.WORLD_CLOSED);
+  assert.equal(WORLD3D_COMMANDS.BOSS_REWARDED, 'bossRewarded');
+  assert.equal(WORLD3D_COMMANDS.OFFER_BOSS_RETURN, 'offerBossReturn');
+});
+
+test('el bus entrega los eventos y las órdenes del jefe', () => {
+  const bus = createEventBus();
+  const seen = [];
+  for (const name of ['bossHit', 'bossPresented', 'bossDefeated', 'denyBoss', 'worldClosed', 'bossRewarded', 'offerBossReturn']) {
+    bus.on(name, (d) => seen.push([name, d]));
+    bus.emit(name, { worldId: 'world-1' });
+  }
+  assert.equal(seen.length, 7);
+});
+
+test('ninguna orden ni evento del jefe es de aprobar, reabrir o descartar', () => {
+  for (const name of [...Object.values(WORLD3D_EVENTS), ...Object.values(WORLD3D_COMMANDS)]) {
+    assert.doesNotMatch(name, /^(approve|reopen|discard|setPiece)/i);
+  }
 });

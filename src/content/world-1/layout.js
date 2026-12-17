@@ -62,6 +62,13 @@ export function circleStrips(radius, width, top = 0) {
   return strips;
 }
 
+/**
+ * Dron de spam (D49, subida moderada en D146). Antes: 2,1 m/s y un dron en la sala y otro en el piso base de la torre.
+ * Ahora: 2,7 m/s (+29 %) y dos en cada sitio. El avatar corre a más de 5 m/s: sigue siendo fácil esquivarlos.
+ * En la pelea del jefe van a 3,0 m/s (+43 % sobre el original) y se suman dos más a los de la plaza.
+ */
+export const DRONE = Object.freeze({ SPEED: 2.7, FIGHT_SPEED: 3.0 });
+
 export const WORLD_1_LAYOUT = Object.freeze({
   spawn: { x: 0, y: 0, z: 6 },
   /** Hacia dónde mira la cámara al reaparecer dentro de una zona (0 = norte, π/2 = oeste): la zona 5 se ve hacia su interior, no hacia la zona 4. */
@@ -256,14 +263,54 @@ export const WORLD_1_LAYOUT = Object.freeze({
    * se cruza de la entrada a la salida norte, y no cierra ningún puente. `base` es la altura del dron sobre el suelo.
    */
   enemies: [
-    { id: 'spam-plaza', model: 'spam', height: 1.1, base: 0.4, speed: 2.1, pause: 0.8, path: [{ x: -4.2, z: 5.5 }, { x: -4.2, z: -5.5 }], respawnSeconds: 60,
+    { id: 'spam-plaza', model: 'spam', height: 1.1, base: 0.4, speed: DRONE.SPEED, pause: 0.8, path: [{ x: -4.2, z: 5.5 }, { x: -4.2, z: -5.5 }], respawnSeconds: 60,
       // D83 (ampliada): pasea al azar por TODA la plaza (disco de 8 m de radio, a 1,3 m del borde), cruce o no el eje de los puentes.
       area: { x0: -8, x1: 8, z0: -8, z1: 8, round: true } },
     // Dron del piso base de la torre (007, D49 sin cambios): recorre solo el piso base, a 0,4 m sobre su suelo (`base` es absoluta).
-    { id: 'spam-niche', model: 'spam', height: 1.1, base: 1.4, speed: 2.1, pause: 0.8, path: [{ x: 21.5, z: -49 }, { x: 30.5, z: -49 }], respawnSeconds: 60,
+    { id: 'spam-niche', model: 'spam', height: 1.1, base: 1.4, speed: DRONE.SPEED, pause: 0.8, path: [{ x: 21.5, z: -49 }, { x: 30.5, z: -49 }], respawnSeconds: 60,
       // D83: pasea al azar por todo el piso base (x de 18 a 34, z de -54.5 a -39.5), a 1,2 m del borde.
       area: { x0: 19.2, x1: 32.8, z0: -53.3, z1: -40.7 } },
+    // D146: un dron más en cada sitio que ya tenía uno. Empiezan lejos del avatar (la sala) y del portal y la llegada (el piso base).
+    { id: 'spam-plaza-2', model: 'spam', height: 1.1, base: 0.4, speed: DRONE.SPEED, pause: 0.8, path: [{ x: 4.2, z: -5.5 }, { x: 4.2, z: 5.5 }], respawnSeconds: 60,
+      area: { x0: -8, x1: 8, z0: -8, z1: 8, round: true } },
+    { id: 'spam-niche-2', model: 'spam', height: 1.1, base: 1.4, speed: DRONE.SPEED, pause: 0.8, path: [{ x: 30.5, z: -43 }, { x: 21.5, z: -43 }], respawnSeconds: 60,
+      area: { x0: 19.2, x1: 32.8, z0: -53.3, z1: -40.7 } },
+    // D148: dos drones en cada una de las otras cuatro zonas, mismo patrón que el piso base (pasean al azar por un tramo libre de la
+    // plataforma; `base` absoluta = suelo de la zona + 0,4). Nacen a más de 5 m de la llegada y del punto de celebración, y su tramo
+    // deja fuera las máquinas, terminales, balanza, torre, detector y pedestales de práctica.
+    // Zona 1 (suelo 0,5): franja entre las terminales (x ±7,4) y las máquinas del fondo (z -26 o menos).
+    { id: 'spam-income', model: 'spam', height: 1.1, base: 0.9, speed: DRONE.SPEED, pause: 0.8, path: [{ x: -5, z: -22.5 }, { x: -5, z: -17.5 }], respawnSeconds: 60,
+      area: { x0: -6, x1: 6, z0: -23.5, z1: -16.5 } },
+    { id: 'spam-income-2', model: 'spam', height: 1.1, base: 0.9, speed: DRONE.SPEED, pause: 0.8, path: [{ x: 5, z: -17.5 }, { x: 5, z: -22.5 }], respawnSeconds: 60,
+      area: { x0: -6, x1: 6, z0: -23.5, z1: -16.5 } },
+    // Zona 3 (suelo 1,5): mitad sur de la plaza de personas, lejos de la llegada (26, -8), la cápsula (33, 1) y los sitios de las personas del norte.
+    { id: 'spam-audience', model: 'spam', height: 1.1, base: 1.9, speed: DRONE.SPEED, pause: 0.8, path: [{ x: 30, z: 6.5 }, { x: 22.5, z: 6.5 }], respawnSeconds: 60,
+      area: { x0: 20.5, x1: 31.5, z0: -1.5, z1: 7.5 } },
+    { id: 'spam-audience-2', model: 'spam', height: 1.1, base: 1.9, speed: DRONE.SPEED, pause: 0.8, path: [{ x: 21, z: -0.5 }, { x: 30, z: -0.5 }], respawnSeconds: 60,
+      area: { x0: 20.5, x1: 31.5, z0: -1.5, z1: 7.5 } },
+    // Zona 4 (suelo 1,5): lado oeste, entre la balanza (z 20,2) y el fondo sur; deja fuera la torre y sus balcones (x 25 en adelante).
+    { id: 'spam-time', model: 'spam', height: 1.1, base: 1.9, speed: DRONE.SPEED, pause: 0.8, path: [{ x: 19.5, z: 32 }, { x: 19.5, z: 28 }], respawnSeconds: 60,
+      area: { x0: 17.8, x1: 24.4, z0: 21.8, z1: 32.8 } },
+    { id: 'spam-time-2', model: 'spam', height: 1.1, base: 1.9, speed: DRONE.SPEED, pause: 0.8, path: [{ x: 23.5, z: 31 }, { x: 19, z: 31 }], respawnSeconds: 60,
+      area: { x0: 17.8, x1: 24.4, z0: 21.8, z1: 32.8 } },
+    // Zona 5 (suelo 1): carril central entre el detector (x -6,5), las metas propuestas (x 3 o más, norte) y los pedestales (z 29 o más).
+    { id: 'spam-goal', model: 'spam', height: 1.1, base: 1.4, speed: DRONE.SPEED, pause: 0.8, path: [{ x: -2.8, z: 19.8 }, { x: -2.8, z: 23 }], respawnSeconds: 60,
+      area: { x0: -3.2, x1: 1.8, z0: 19.5, z1: 27 } },
+    { id: 'spam-goal-2', model: 'spam', height: 1.1, base: 1.4, speed: DRONE.SPEED, pause: 0.8, path: [{ x: -2.8, z: 26.5 }, { x: 1, z: 26.5 }], respawnSeconds: 60,
+      area: { x0: -3.2, x1: 1.8, z0: 19.5, z1: 27 } },
   ],
+  /**
+   * Drones de spam extra de la pelea del jefe (?jefe=1, D146): se suman a los de la plaza mientras dura la pelea y se retiran al
+   * vencer al jefe. Un poco más rápidos que en la sala; nacen lejos del punto de reaparición (0, 6) y pasean por toda la plaza.
+   */
+  bossFightDrones: [
+    { id: 'spam-boss-1', model: 'spam', height: 1.1, base: 0.4, speed: DRONE.FIGHT_SPEED, pause: 0.6, path: [{ x: 5.5, z: -5.5 }, { x: -5.5, z: -5.5 }], respawnSeconds: 60,
+      area: { x0: -8, x1: 8, z0: -8, z1: 8, round: true } },
+    { id: 'spam-boss-2', model: 'spam', height: 1.1, base: 0.4, speed: DRONE.FIGHT_SPEED, pause: 0.6, path: [{ x: -5.5, z: 0 }, { x: 5.5, z: 0 }], respawnSeconds: 60,
+      area: { x0: -8, x1: 8, z0: -8, z1: 8, round: true } },
+  ],
+  /** Velocidad de los drones de la plaza mientras dura la pelea del jefe (D146): los de la sala pasan de `DRONE.SPEED` a esta. */
+  bossFightSpeed: DRONE.FIGHT_SPEED,
   /**
    * Puentes en orden: el primero va de la plaza a la primera zona y está abierto desde el inicio;
    * `opensAfter` es la zona que hay que aprobar para que aparezca. Miden 3,2 m de ancho y de 5 a 7 m de

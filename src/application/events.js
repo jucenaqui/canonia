@@ -34,6 +34,9 @@ export const WORLD3D_EVENTS = Object.freeze({
   CHOSEN_FOR_APPROVAL: 'chosenForApproval',    // { zoneId, optionId } | { zoneId, ownText } | { zoneId, choice } (007)
   SPARK_COLLECTED: 'sparkCollected',           // {}
   PLAYER_FAILED: 'playerFailed',               // { reason: 'fall' | 'enemy' }
+  BOSS_PRESENTED: 'bossPresented',             // { worldId } (010)
+  BOSS_HIT: 'bossHit',                         // { worldId, hits } (010, golpes 1 y 2)
+  BOSS_DEFEATED: ENGINE_EVENTS.BOSS_DEFEATED,  // { worldId, skipped: false } (010)
   LEVEL_PAUSED: ENGINE_EVENTS.LEVEL_PAUSED,
   LEVEL_RESUMED: ENGINE_EVENTS.LEVEL_RESUMED,
 });
@@ -49,6 +52,10 @@ export const WORLD3D_COMMANDS = Object.freeze({
   SHOW_PROPOSALS: 'showProposals',       // { zoneId, items, fromCache } (007)
   PROPOSALS_FAILED: 'proposalsFailed',   // { zoneId, reason, canGuide, canOwn, canRetry } (007)
   ANNOUNCE_BOSS: 'announceBoss',         // { worldId } (007, D70)
+  DENY_BOSS: APP_COMMANDS.DENY_BOSS,           // { worldId, reason, pieceIds, zoneIds } (010)
+  WORLD_CLOSED: APP_COMMANDS.WORLD_CLOSED,     // { worldId } (010)
+  BOSS_REWARDED: 'bossRewarded',               // { worldId, amount, sparks } (010)
+  OFFER_BOSS_RETURN: 'offerBossReturn',        // { worldId } (010)
 });
 
 /**

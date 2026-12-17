@@ -30,6 +30,17 @@ export function reasonFromServer(motivo) {
  * @returns {import('../../application/ports.js').AiPort}
  */
 export function createServerAiAdapter({ fetchFn = globalThis.fetch?.bind(globalThis), endpoint = SERVER_AI_ENDPOINT, playerId = newPlayerId(), timeoutMs = SERVER_AI_TIMEOUT_MS } = {}) {
+  /** Qué viaja al servidor: de la revisión, solo piezas e ids de criterios; la instrucción y las descripciones las pone él (FR-034, FR-038). */
+  function bodyDataOf(operation, request) {
+    if (operation !== 'reviewWorld') return request;
+    return {
+      worldId: request?.worldId,
+      criteria: (request?.criteria ?? []).map((c) => ({ id: c?.id })),
+      pieces: request?.pieces ?? {},
+      deduce: request?.deduce ?? [],
+    };
+  }
+
   async function complete({ operation, request, fresh, signal }) {
     if (typeof fetchFn !== 'function') return { ok: false, reason: AI_REASONS.UNAVAILABLE };
     const controller = new AbortController();
@@ -41,7 +52,7 @@ export function createServerAiAdapter({ fetchFn = globalThis.fetch?.bind(globalT
       const response = await fetchFn(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ operacion: operation, datos: request, nueva: Boolean(fresh), jugador: playerId }),
+        body: JSON.stringify({ operacion: operation, datos: bodyDataOf(operation, request), nueva: Boolean(fresh), jugador: playerId }),
         signal: controller.signal,
       });
       let body = null;

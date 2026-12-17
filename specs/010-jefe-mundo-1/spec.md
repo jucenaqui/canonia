@@ -4,16 +4,16 @@
 
 **Created**: 2026-12-16
 
-**Status**: Lista para aprobación del dueño (fase "specify"). Las cinco preguntas están respondidas (D133 a D137, ver el final). Quedan marcas sin decidir, que no se programan hasta que el dueño las fije (en la aclaración, el plan técnico o la maqueta):
-- ~~número de chispas del premio~~ decidido: 10 (D139).
-- **[Propuesto]** viaje como luz al tocar "Corregir" y botón "Volver con el Generalista" (historia 4, FR-020).
-- **[Propuesto]** recarga a mitad de pelea: pelea reiniciada con el daño conservado, y daño guardado (historia 7, FR-040; entidad Pelea).
-- **[Propuesto]** botón "Resumen del Mundo 1" en la tarjeta "Tu influencer" (historia 5, escenario 5).
-- **[Propuesto]** luz completa que vuelve a la silueta normal si se cambia una pieza tras cerrar (historia 5, escenario 6).
-- **[Propuesto]** cápsula concreta: una de las cuatro existentes con la silueta de luz dentro (FR-029).
-- **[Propuesto]** lista fija de mercados y plataformas sin IA (FR-016, casos borde).
-- **[Propuesto]** visitantes y dron se apartan durante la pelea (casos borde).
-- **[Propuesto]** detalles de la pelea (plataformas de luz, fragmentos, cámara): se fijan con la maqueta (historia 2).
+**Status**: Aprobada por el dueño el 2026-12-16 (D145). Plan técnico aprobado (D147). Las cinco preguntas están respondidas (D133 a D137, ver el final). Las marcas que quedaban se fijaron con el plan (recomendaciones P-1 a P-9 del [plan](plan.md), D147; P-7 cambiado por D146):
+- ~~número de chispas del premio~~ decidido: 10 (D139); aparecen al vencerlo y vuelan al marcador durante la disolución (P-9, D147).
+- **[Decidido, D147]** viaje como luz al tocar "Corregir" y botón "Volver con el Generalista" (historia 4, FR-020; P-1).
+- **[Decidido, D147]** recarga a mitad de pelea: pelea reiniciada con el daño conservado, y daño guardado (historia 7, FR-040; entidad Pelea; P-2).
+- **[Decidido, D147]** botón "Resumen del Mundo 1" en la tarjeta "Tu influencer" (historia 5, escenario 5; P-3).
+- **[Decidido, D147]** luz completa que vuelve a la silueta normal si se cambia una pieza tras cerrar (historia 5, escenario 6; P-4).
+- **[Decidido, D147]** cápsula concreta: la más cercana al portal (lado este), con la silueta de luz dentro (FR-029; P-5).
+- **[Decidido, D147]** lista fija de mercados y plataformas sin IA (FR-016, casos borde; P-6).
+- **[Decidido, D146 y D147]** los visitantes se apartan durante la pelea; los drones de spam se quedan, más numerosos y más rápidos (casos borde; P-7 cambiado).
+- **[Decidido, D147]** detalles de la pelea los de la maqueta probada (D138): sin plataformas de luz, fragmentos con marca en el suelo, anillos y cámara normal (historia 2; P-8).
 
 Según `ESTADO.md`, antes de programar se aprueba una maqueta jugable de la pelea.
 
@@ -39,7 +39,7 @@ Según `ESTADO.md`, antes de programar se aprueba una maqueta jugable de la pele
 |---|---|
 | La sala de PIX Central, sus barandas, el reactor, las cápsulas y los portales (006, D56, D58) | El Generalista en 3D y su pelea corta en la sala |
 | Las reglas de dominio del jefe y del cierre (`World`, `Observation`) y sus pruebas | La revisión en pantalla: lo sólido, los avisos con "Corregir" y "Seguir así", y la confirmación de mercados y plataformas |
-| Reglas de fallo, reaparición, chispas (D48), dron (D49) y ayuda tras tres fallos (006/FR-023 a FR-036) | El resumen del Mundo 1 y su aprobación explícita |
+| Reglas de fallo, reaparición, chispas (D48), dron (D49) (006/FR-023 a FR-031; sin ayuda en la pelea, D142) | El resumen del Mundo 1 y su aprobación explícita |
 | Flujo de zona para cambiar una pieza y "por revisar" (006/FR-014 a FR-018, 007) | La operación de revisión en el servidor, en el modo guía y en el respaldo sin IA |
 | PIX con la voz de Norah, voz del dispositivo para el texto de la IA (D60, D61, D66) | Las frases fijas del Generalista y de PIX del encuentro, grabadas: PIX con Norah y el Generalista con una voz propia nueva (D137) |
 | Flujo de modelos 3D con Magnific y validación contra el diseño (D46, D82) | El modelo 3D nuevo del Generalista (D133) |
@@ -68,18 +68,18 @@ Con las cinco piezas aprobadas y ninguna por revisar, el jugador baja por el pue
 
 ### User Story 2 - La pelea corta (Priority: P2)
 
-**[Decidido, D134]** Se le gana saltándole encima tres veces cuando su centro brilla, esquivando lo que suelta. La pelea dura de 1 a 2 minutos. **[Propuesto, a validar en la maqueta]** los detalles: el Generalista flota sobre el reactor y suelta "fragmentos de temas" (pequeñas formas de luz de distintos colores) que caen y se mueven por la sala con recorridos visibles; aparecen unas plataformas de luz alrededor del reactor; cuando se queda quieto un momento, se ilumina su "núcleo inestable" y el jugador puede subir por las plataformas y caerle encima; cada golpe le arranca un trozo y lo vuelve más estable. Tocar un fragmento de lado o desde abajo es un fallo como con el dron (D49).
+**[Decidido, D134]** Se le gana saltándole encima tres veces cuando su centro brilla, esquivando lo que suelta. La pelea dura de 1 a 2 minutos. **[Decidido, D147, P-8: se quedan los de la maqueta probada (D138); el jefe baja al suelo y no hay plataformas de luz]** los detalles, tal como se propusieron: el Generalista flota sobre el reactor y suelta "fragmentos de temas" (pequeñas formas de luz de distintos colores) que caen y se mueven por la sala con recorridos visibles; aparecen unas plataformas de luz alrededor del reactor; cuando se queda quieto un momento, se ilumina su "núcleo inestable" y el jugador puede subir por las plataformas y caerle encima; cada golpe le arranca un trozo y lo vuelve más estable. Tocar un fragmento de lado o desde abajo es un fallo como con el dron (D49).
 
-**Why this priority**: es el clímax del mundo, pero la revisión y el cierre deben funcionar aunque el jugador la salte con la ayuda.
+**Why this priority**: es el clímax del mundo; no se salta (D142): el jugador siempre la termina, porque el daño hecho se conserva.
 
-**Independent Test**: en la sala con el jefe activo, vencerlo con los mismos controles del juego en menos de 2 minutos; fallar tres veces y comprobar que se ofrece la ayuda, incluida saltar la pelea.
+**Independent Test**: en la sala con el jefe activo, vencerlo con los mismos controles del juego en menos de 2 minutos; fallar varias veces y comprobar que reaparece con el daño conservado y sin ninguna opción de saltar (D142).
 
 **Acceptance Scenarios**:
 
 1. **Given** la pelea, **When** el jugador le cae encima tres veces con el centro brillando (D134), **Then** el jefe queda vencido y empieza la revisión.
 2. **Given** la pelea, **When** el jugador falla, **Then** reaparece en la sala en menos de 2 segundos, pierde el porcentaje de chispas de D48 y el jefe conserva el daño ya hecho (003/FR-006).
-3. **Given** tres fallos seguidos, **When** reaparece, **Then** se ofrece hacerlo más fácil, saltar la pelea o seguir intentando (006/FR-032; 003/FR-007).
-4. **Given** el jugador saltó la pelea, **When** continúa, **Then** pasa a la revisión igual; la revisión y el resumen nunca se saltan con la ayuda.
+3. **Given** tres fallos seguidos, **When** reaparece, **Then** sigue la pelea con el daño conservado; no se ofrece ayuda, modo fácil ni saltar (D142).
+4. ~~Saltar la pelea~~ retirado por D142.
 5. **Given** la pelea, **When** termina por cualquier camino, **Then** ninguna pieza cambió (003/FR-008).
 6. **Given** el jefe ya vencido o saltado, **When** el jugador vuelve a la sala, **Then** no se repite la pelea (003/FR-009).
 
@@ -115,7 +115,7 @@ Ante cada aviso, el jugador elige **"Corregir"** o **"Seguir así"**. "Seguir as
 **Acceptance Scenarios**:
 
 1. **Given** un aviso, **When** el jugador toca "Seguir así", **Then** queda aceptado y deja de impedir el cierre (003/FR-019, FR-020).
-2. **Given** un aviso, **When** el jugador toca "Corregir", **Then** **[Propuesto]** viaja como luz (como en el momento de luz nueva) a la entrada de la zona de esa pieza, con el flujo normal de cambiar una pieza.
+2. **Given** un aviso, **When** el jugador toca "Corregir", **Then** **[Decidido, D147]** viaja como luz (como en el momento de luz nueva) a la entrada de la zona de esa pieza, con el flujo normal de cambiar una pieza.
 3. **Given** el jugador cambió una pieza y las que dependen de ella quedaron por revisar, **When** intenta volver al jefe, **Then** PIX le pide revisarlas primero (003, casos borde).
 4. **Given** el jugador volvió a la sala tras corregir, **When** se reanuda, **Then** la revisión se repite sin pelea (003/FR-021).
 5. **Given** todos los avisos aceptados o resueltos y mercados y plataformas confirmados, **When** continúa, **Then** pasa al resumen.
@@ -136,8 +136,8 @@ El jugador ve el **resumen del Mundo 1**: las cinco piezas con su contenido exac
 2. **Given** el resumen, **When** el jugador sale sin aprobar, **Then** el mundo sigue abierto y puede volver al resumen sin repetir pelea ni revisión (003/FR-025).
 3. **Given** el mundo cerrado, **When** termina la celebración, **Then** el avatar tiene la luz completa, la cápsula del influencer está encendida y se ven igual al recargar la partida (D88, D126; 004/FR-041).
 4. **Given** el mundo cerrado, **When** el jugador abre "Tu influencer", **Then** ve "Luz 5 de 5" y la frase de PIX de mundo cerrado (D127), que sigue siendo cierta porque el portal se enciende (D136).
-5. **Given** el mundo cerrado, **When** el jugador quiere ver el resumen otra vez, **Then** **[Propuesto]** lo abre desde la tarjeta "Tu influencer" con un botón "Resumen del Mundo 1" (003/FR-026).
-6. **Given** el mundo cerrado, **When** el jugador cambia después una pieza del Mundo 1, **Then** el mundo vuelve a "pendiente de revisión" sin repetir la pelea, la habilidad se conserva (D91) y **[Propuesto]** la luz completa vuelve a la silueta normal hasta repetir la revisión y aprobar el resumen (003/FR-028).
+5. **Given** el mundo cerrado, **When** el jugador quiere ver el resumen otra vez, **Then** **[Decidido, D147]** lo abre desde la tarjeta "Tu influencer" con un botón "Resumen del Mundo 1" (003/FR-026).
+6. **Given** el mundo cerrado, **When** el jugador cambia después una pieza del Mundo 1, **Then** el mundo vuelve a "pendiente de revisión" sin repetir la pelea, la habilidad se conserva (D91) y **[Decidido, D147]** la luz completa vuelve a la silueta normal hasta repetir la revisión y aprobar el resumen (003/FR-028).
 7. **Given** el mundo cerrado y el Mundo 2 sin construir, **When** el jugador toca el portal encendido, **Then** PIX dice que el Mundo 2 está en construcción y el jugador sigue en la sala (D136).
 
 ---
@@ -170,7 +170,7 @@ El jugador cierra la app o cambia de app en mitad de la pelea, de la revisión o
 
 **Acceptance Scenarios**:
 
-1. **Given** la pelea a medias, **When** el jugador recarga, **Then** **[Propuesto]** vuelve a la sala con la pelea reiniciada pero con el daño ya hecho conservado.
+1. **Given** la pelea a medias, **When** el jugador recarga, **Then** **[Decidido, D147]** vuelve a la sala con la pelea reiniciada pero con el daño ya hecho conservado.
 2. **Given** la pelea vencida o saltada, **When** recarga, **Then** no se repite la pelea.
 3. **Given** la revisión ya recibida, **When** recarga, **Then** ve la misma revisión con los avisos que ya aceptó, sin pedirla otra vez a la IA.
 4. **Given** el resumen abierto sin aprobar, **When** recarga, **Then** el mundo sigue abierto y puede volver al resumen.
@@ -197,11 +197,11 @@ Tras cerrar el mundo, el jugador tiene "Impulso": una carrera corta en el aire (
 ### Edge Cases
 
 - El jugador baja a la sala justo cuando PIX está diciendo el anuncio del jefe: el anuncio termina antes de que empiece la presentación del Generalista.
-- El dron de spam y los visitantes de la sala durante la pelea: **[Propuesto]** los visitantes se apartan a las cápsulas y el dron se retira; vuelven al cerrar el mundo.
+- El dron de spam y los visitantes de la sala durante la pelea: **[Decidido, D146 y D147]** los visitantes se apartan a las cápsulas y vuelven al cerrar el mundo; los drones de spam se quedan en la pelea, más numerosos y más rápidos que en la sala normal.
 - Las pantallas de anuncios de la sala (D94, D124) no deben tapar al jefe ni las plataformas de la pelea, ni mostrarse dentro de la tarjeta de revisión o del resumen.
 - Caer de una plataforma de luz al suelo de la sala no es un fallo (es suelo); salir de la sala por la baranda no es posible.
 - El jugador sale por un puente en mitad de la pelea: la pelea queda en pausa con el daño conservado y el jefe espera.
-- La IA devuelve mercados o plataformas raros, vacíos o con promesas: se descartan (filtro de D66) y el jugador los escribe o elige de una lista fija **[Propuesto]**.
+- La IA devuelve mercados o plataformas raros, vacíos o con promesas: se descartan (filtro de D66) y el jugador los escribe o elige de una lista fija **[Decidido, D147]**.
 - La IA afirma datos externos ("este nicho crece un 40 %"): no se muestran (003/FR-016; 004/FR-021).
 - La revisión se repite muchas veces tras correcciones: el juego responde igual y no castiga; el servidor aplica sus topes (008/FR-008) y, si se agotan, se ofrece el modo guía.
 - El jugador acepta un aviso y luego cambia de opinión: puede corregir la pieza desde la Ficha cuando quiera; el mundo vuelve a "pendiente de revisión".
@@ -225,7 +225,7 @@ Tras cerrar el mundo, el jugador tiene "Impulso": una carrera corta en el aire (
 **Pelea**
 
 - **FR-005**: La pelea DEBE usar los mismos controles del juego y poder ganarse en 1 a 2 minutos por alguien que ya jugó las cinco zonas (003/FR-004, FR-005).
-- **FR-006**: **[Decidido, D134]** El jefe DEBE vencerse saltándole encima tres veces cuando su centro brilla; entre golpes suelta fragmentos con recorridos visibles que el jugador esquiva (006/FR-028). **[Propuesto]** Los detalles (plataformas, ritmo, fragmentos, cámara) se fijan con la maqueta.
+- **FR-006**: **[Decidido, D134]** El jefe DEBE vencerse saltándole encima tres veces cuando su centro brilla; entre golpes suelta fragmentos con recorridos visibles que el jugador esquiva (006/FR-028). **[Decidido, D147]** Los detalles son los de la maqueta probada (D138): sin plataformas de luz, fragmentos con marca en el suelo, anillos y cámara normal del juego.
 - **FR-007**: Tocar un fragmento de lado o desde abajo DEBE contar como fallo con las reglas de 006 (reaparecer en menos de 2 s, sin vidas, porcentaje de chispas de D48) y sin perder el daño hecho al jefe (003/FR-006).
 - **FR-008**: ~~La ayuda tras tres fallos DEBE funcionar en la pelea, con la opción de saltarla.~~ Enmendado por D142: la pelea NO tiene ayuda, ni modo más fácil, ni opción de saltarla; tras cada fallo el jugador reaparece y el daño hecho se queda.
 - **FR-009**: Vencido o saltado, el jefe NO DEBE volver a pelear (003/FR-009). La pelea NO DEBE aprobar, cambiar ni descartar piezas (003/FR-008).
@@ -234,18 +234,18 @@ Tras cerrar el mundo, el jugador tiene "Impulso": una carrera corta en el aire (
 **Revisión**
 
 - **FR-011**: Tras la pelea, el sistema DEBE revisar las cinco piezas con los criterios de 004/FR-035, sacados del validador de nicho de F01 de la factoría (004/FR-038).
-- **FR-012**: El resultado DEBE mostrar, por criterio, "sólido" o "aviso", cada uno con una explicación de una o dos frases en lenguaje simple (003/FR-011).
+- **FR-012**: El resultado DEBE mostrar lo "sólido" por pieza y los "avisos" por criterio, cada uno con una explicación de una o dos frases en lenguaje simple (003/FR-011; ajuste del plan aprobado en D147).
 - **FR-013**: Cada aviso DEBE nombrar la pieza o piezas a las que se refiere y decir por qué conviene revisarlas (003/FR-012). Los avisos sobre piezas inexistentes o de otro mundo NO DEBEN mostrarse (003/FR-015).
 - **FR-014**: La revisión NO DEBE afirmar datos de mercado, cifras, tendencias ni resultados garantizados (003/FR-016, 004/FR-021, D66).
 - **FR-015**: El jefe NO DEBE cambiar, aprobar ni descartar ninguna pieza (003/FR-013).
-- **FR-016**: El sistema DEBE presentar los mercados y las plataformas que dedujo la IA para que el jugador los confirme o los cambie con aprobación explícita (003/FR-014, 004/FR-036). Sin IA, el jugador DEBE poder escribirlos o elegirlos **[Propuesto]** de una lista fija del contenido.
+- **FR-016**: El sistema DEBE presentar los mercados y las plataformas que dedujo la IA para que el jugador los confirme o los cambie con aprobación explícita (003/FR-014, 004/FR-036). Sin IA, el jugador DEBE poder escribirlos o elegirlos **[Decidido, D147]** de una lista fija del contenido.
 - **FR-017**: El texto de la IA y del jugador DEBE mostrarse como texto plano y pasar el filtro de promesas (D66).
 
 **Corregir o seguir**
 
 - **FR-018**: Ante cada aviso, el jugador DEBE poder elegir "Corregir" o "Seguir así" (003/FR-017).
 - **FR-019**: "Seguir así" DEBE dejar el aviso aceptado y sin impedir el cierre (003/FR-019, FR-020).
-- **FR-020**: "Corregir" DEBE llevar al jugador a la zona de esa pieza con el flujo normal de cambiar una pieza (003/FR-018; 006/FR-018). **[Propuesto]** El viaje es como luz hasta la entrada de la zona, y al aprobar de nuevo PIX ofrece "Volver con el Generalista", que lleva de vuelta a la sala.
+- **FR-020**: "Corregir" DEBE llevar al jugador a la zona de esa pieza con el flujo normal de cambiar una pieza (003/FR-018; 006/FR-018). **[Decidido, D147]** El viaje es como luz hasta la entrada de la zona, y al aprobar de nuevo PIX ofrece "Volver con el Generalista", que lleva de vuelta a la sala.
 - **FR-021**: Si cambió una pieza, la revisión DEBE repetirse sobre las piezas actuales sin repetir la pelea (003/FR-021), y solo después de revisar las piezas que quedaron por revisar.
 - **FR-022**: Ningún aviso DEBE bloquear el cierre: solo lo bloquean una pieza faltante o por revisar (D29).
 
@@ -260,7 +260,7 @@ Tras cerrar el mundo, el jugador tiene "Impulso": una carrera corta en el aire (
 **Premios del cierre**
 
 - **FR-028**: El avatar DEBE pasar a la luz completa con contorno cian y violeta (D88, D126), con una celebración como el momento de luz nueva (letrero, campanita, vibración, frase de PIX, se salta tocando la pantalla), y verse igual al recargar.
-- **FR-029**: Al cerrar el mundo DEBE encenderse la primera cápsula del influencer en la sala (D44, 004/FR-041). **[Propuesto]** Una de las cuatro cápsulas existentes, con la silueta de luz del jugador dentro.
+- **FR-029**: Al cerrar el mundo DEBE encenderse la primera cápsula del influencer en la sala (D44, 004/FR-041). **[Decidido, D147]** La cápsula de la sala más cercana al portal (lado este), con la silueta de luz del jugador dentro.
 - **FR-030**: El jugador DEBE recibir la habilidad "Impulso" para siempre (D91): sirve en todos los mundos, abre atajos y rincones con chispas y nunca es obligatoria. El jefe NO DEBE sumar nivel (D92).
 - **FR-030a**: **[Decidido, D135]** Impulso DEBE activarse tocando "Saltar" otra vez en el aire, una vez por salto, sin añadir botones a la pantalla del teléfono. Si llega el doble salto, este control se repensa (D135).
 - **FR-006b**: Cada pisotón que acierta DEBE notarse mucho (D138): pausa de impacto breve, destello y onda de luz, holograma que se distorsiona y parpadea, rebote alto del avatar, sonido, vibración y contador grande 1/3, 2/3, 3/3 con la barra de vida bajando; el golpe final, más fuerte.
@@ -278,8 +278,8 @@ Tras cerrar el mundo, el jugador tiene "Impulso": una carrera corta en el aire (
 
 **Guardado**
 
-- **FR-039**: La partida DEBE guardarse sola al vencer o saltar al jefe, al recibir la revisión, al aceptar o resolver un aviso, al confirmar mercados y plataformas y al cerrar el mundo (D39). Esto cierra la prueba pendiente T060 de `tests/application/resume.test.js`.
-- **FR-040**: **[Propuesto]** El daño hecho al jefe DEBE guardarse para que una recarga a mitad de la pelea no lo pierda.
+- **FR-039**: La partida DEBE guardarse sola al vencer al jefe, al recibir la revisión, al aceptar o resolver un aviso, al confirmar mercados y plataformas y al cerrar el mundo (D39). Esto cierra la prueba pendiente T060 de `tests/application/resume.test.js`.
+- **FR-040**: **[Decidido, D147]** El daño hecho al jefe DEBE guardarse para que una recarga a mitad de la pelea no lo pierda.
 
 **Teléfono y accesibilidad**
 
@@ -292,7 +292,7 @@ Tras cerrar el mundo, el jugador tiene "Impulso": una carrera corta en el aire (
 ### Key Entities
 
 - **El Generalista**: jefe del Mundo 1; representa al validador de nicho de F01. Estados: oculto, apagado (piezas por revisar), presentándose, peleando, vencido, forjado (mundo cerrado).
-- **Pelea**: pendiente, vencida o saltada (dominio actual) y, **[Propuesto]**, golpes dados.
+- **Pelea**: pendiente, vencida o saltada (dominio actual) y, **[Decidido, D147]**, golpes dados.
 - **Revisión**: puntos sólidos y avisos por criterio; hecha, saltada (sin IA) o pendiente.
 - **Aviso** (observación en el código): criterio, piezas, explicación y estado (abierto, resuelto o aceptado).
 - **Mercados y plataformas** (datos deducidos): lo que propone la IA y lo que confirma el jugador.
@@ -309,7 +309,7 @@ Tras cerrar el mundo, el jugador tiene "Impulso": una carrera corta en el aire (
 - **SC-003**: En el 100 % de los casos probados, el jugador puede cerrar el mundo aceptando todos los avisos sin cambiar ninguna pieza.
 - **SC-004**: En el 100 % de los casos probados, con una pieza faltante o por revisar no empieza la pelea ni se cierra el mundo.
 - **SC-005**: Una persona que ya jugó las cinco zonas termina el encuentro, de la presentación al cierre y sin corregir piezas, en menos de 6 minutos en el teléfono.
-- **SC-006**: Ningún jugador queda bloqueado: con la ayuda siempre llega a la revisión, y sin IA siempre llega al resumen.
+- **SC-006**: Ningún jugador queda bloqueado: como el daño se conserva tras cada fallo, siempre vence al jefe y llega a la revisión; sin IA siempre llega al resumen.
 - **SC-007**: Con el servidor apagado, el mismo jugador cierra el mundo con el modo guía o sin revisión, sin perder nada.
 - **SC-008**: Tras recargar en cada paso (pelea, revisión, resumen, cerrado), se conserva lo descrito en la historia 7 en el 100 % de los casos probados.
 - **SC-009**: Al recargar con el mundo cerrado, la luz completa, la cápsula encendida, el portal encendido y la habilidad están presentes en el 100 % de los casos.

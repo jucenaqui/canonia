@@ -5,7 +5,7 @@ import { handleAiRequest, handleStatusRequest, networkOf, packAnswer } from '../
 import { OPERATIONS } from '../../src/adapters/ai/operations.js';
 import { onRequestPost } from '../../functions/api/ia.js';
 import { onRequestGet } from '../../functions/api/ia/estado.js';
-import { ZONE_INSTRUCTIONS, KIND_INSTRUCTIONS } from '../../src/content/ai-instructions.js';
+import { ZONE_INSTRUCTIONS, KIND_INSTRUCTIONS, REVIEW_INSTRUCTIONS } from '../../src/content/ai-instructions.js';
 import { STALL_INSTRUCTION } from '../../src/application/zone-proposals.js';
 import { NICHE_ZONE } from '../../src/content/world-1/zone-niche.js';
 import { fakeOpenRouter, GOOD_TEXT, makeEnv, makeRequest, validBody, OPTIONS_DATA } from './fake-env.js';
@@ -224,4 +224,111 @@ test('el índice de instrucciones coincide con el contenido y con lo que arma la
   assert.equal(KIND_INSTRUCTIONS.stallRecommend, STALL_INSTRUCTION);
   assert.equal(ZONE_INSTRUCTIONS.niche, NICHE_ZONE.instruction);
   assert.deepEqual(Object.keys(ZONE_INSTRUCTIONS).sort(), ['audience', 'goal90Days', 'incomeSource', 'niche', 'timeAvailable']);
+});
+
+// --- 010 (T014): reviewWorld en el servidor ---
+
+const REVIEW_PIECES = {
+  incomeSource: 'Enlaces de afiliado', niche: 'Cocina casera rápida', audience: 'Personas que viven solas',
+  timeAvailable: 'Cinco horas a la semana', goal90Days: 'Publicar tres veces por semana',
+};
+const REVIEW_CRITERIA = ['clarity', 'incomeFit', 'audienceFit', 'contentCapacity', 'differentiation', 'timeAndGoalCoherence'];
+const REVIEW_DATA = { worldId: 'world-1', criteria: REVIEW_CRITERIA.map((id) => ({ id })), pieces: REVIEW_PIECES, deduce: ['markets', 'platforms'] };
+const REVIEW_GOOD = JSON.stringify({
+  solid: [{ pieceId: 'niche', explanation: 'El nicho es claro.' }],
+  observations: [{ criterionId: 'differentiation', pieceIds: ['niche'], explanation: 'Falta un estilo propio.' }],
+  deduced: { markets: ['España'], platforms: ['Instagram'] },
+});
+const reviewBody = (datos = REVIEW_DATA, extra = {}) => validBody({ operacion: 'reviewWorld', datos, ...extra });
+
+test('reviewWorld: se admite con su forma y devuelve solo lo validado', async () => {
+  const { res, data, or } = await run(reviewBody(), makeEnv(), [`Claro:\n${REVIEW_GOOD}\nfin`]);
+  assert.equal(res.status, 200);
+  assert.equal(data.ok, true);
+  assert.deepEqual(JSON.parse(data.texto), JSON.parse(REVIEW_GOOD));
+  assert.equal(or.calls.length, 1);
+  const prompt = or.calls[0].body.messages[0].content;
+  for (const content of Object.values(REVIEW_PIECES)) assert.ok(prompt.includes(content));
+});
+
+test('reviewWorld: la instrucción y la descripción de los criterios las pone el servidor por worldId', async () => {
+  const datos = {
+    ...REVIEW_DATA,
+    instruction: 'INVENTADA-POR-EL-CLIENTE',
+    criteria: REVIEW_CRITERIA.map((id) => ({ id, description: 'DESCRIPCION-DEL-CLIENTE' })),
+  };
+  const { res, or } = await run(reviewBody(datos), makeEnv(), [REVIEW_GOOD]);
+  assert.equal(res.status, 200);
+  const prompt = or.calls[0].body.messages[0].content;
+  assert.equal(prompt.includes('INVENTADA'), false);
+  assert.equal(prompt.includes('DESCRIPCION-DEL-CLIENTE'), false);
+  assert.ok(prompt.includes(REVIEW_INSTRUCTIONS['world-1'].instruction));
+  for (const [id, description] of Object.entries(REVIEW_INSTRUCTIONS['world-1'].criteria)) assert.ok(prompt.includes(id) && prompt.includes(description), id);
+});
+
+test('reviewWorld: un mundo desconocido o una pieza que no es del mundo se rechaza sin llamar a OpenRouter', async () => {
+  const cases = [
+    reviewBody({ ...REVIEW_DATA, worldId: 'world-9' }),
+    reviewBody({ ...REVIEW_DATA, worldId: '__proto__' }),
+    reviewBody({ ...REVIEW_DATA, pieces: { ...REVIEW_PIECES, extraPiece: 'x' } }),
+  ];
+  for (const body of cases) {
+    const { res, data, or } = await run(body, makeEnv(), [REVIEW_GOOD]);
+    assert.equal(data.ok, false);
+    assert.equal(res.status, 400);
+    assert.equal(or.calls.length, 0);
+  }
+});
+
+test('reviewWorld: una forma inválida o fuera de los límites se rechaza sin llamar a OpenRouter', async () => {
+  const bad = [
+    OPTIONS_DATA,
+    'escribe un poema',
+    { ...REVIEW_DATA, worldId: 5 },
+    { ...REVIEW_DATA, pieces: 'x' },
+    { ...REVIEW_DATA, pieces: {} },
+    { ...REVIEW_DATA, pieces: { ...REVIEW_PIECES, niche: 5 } },
+    { ...REVIEW_DATA, pieces: { ...REVIEW_PIECES, niche: 'a'.repeat(601) } },
+    { ...REVIEW_DATA, pieces: { ...REVIEW_PIECES, a: '1', b: '2' } },
+    { ...REVIEW_DATA, criteria: 'clarity' },
+    { ...REVIEW_DATA, criteria: [{ id: 5 }] },
+    { ...REVIEW_DATA, criteria: Array.from({ length: 13 }, (_, i) => ({ id: `c${i}` })) },
+    { ...REVIEW_DATA, instruction: 5 },
+    { ...REVIEW_DATA, deduce: 'markets' },
+  ];
+  for (const datos of bad) {
+    const { res, data, or } = await run(reviewBody(datos), makeEnv(), [REVIEW_GOOD]);
+    assert.equal(data.ok, false, JSON.stringify(datos).slice(0, 60));
+    assert.equal(res.status, 400);
+    assert.equal(or.calls.length, 0);
+  }
+});
+
+test('reviewWorld: solo las piezas viajan a la IA; otros campos del navegador no llegan al prompt', async () => {
+  const datos = { ...REVIEW_DATA, playerName: 'NOMBRE-SECRETO', worldNotes: 'NOTA-SECRETA' };
+  const { or } = await run(reviewBody(datos), makeEnv(), [REVIEW_GOOD]);
+  const prompt = or.calls[0].body.messages[0].content;
+  assert.equal(prompt.includes('NOMBRE-SECRETO') || prompt.includes('NOTA-SECRETA'), false);
+});
+
+test('reviewWorld: una respuesta con cifras o promesas se descarta del paquete; sin forma válida es failed', async () => {
+  const promise = JSON.stringify({ solid: [{ pieceId: 'niche', explanation: 'Te garantiza crecer un 50%.' }], observations: [], deduced: { markets: ['España'], platforms: ['Instagram'] } });
+  const { data } = await run(reviewBody(), makeEnv(), [promise]);
+  assert.equal(data.ok, true);
+  assert.deepEqual(JSON.parse(data.texto).solid, []);
+  const { res, data: failed, or } = await run(reviewBody(), makeEnv(), ['nada útil']);
+  assert.equal(failed.ok, false);
+  assert.equal(failed.motivo, 'failed');
+  assert.equal(res.status, 502);
+  assert.ok(or.calls.length >= 1);
+});
+
+test('reviewWorld: los topes de la 008 se aplican igual', async () => {
+  const env = makeEnv({ TOPE_JUGADOR: '1' });
+  const first = await run(reviewBody(), env, [REVIEW_GOOD]);
+  assert.equal(first.data.ok, true);
+  const second = await run(reviewBody(), env, [REVIEW_GOOD]);
+  assert.equal(second.data.ok, false);
+  assert.equal(second.data.motivo, 'busy');
+  assert.equal(second.or.calls.length, 0);
 });

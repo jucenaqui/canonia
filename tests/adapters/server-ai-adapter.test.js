@@ -81,9 +81,8 @@ test('cancelación: antes de empezar y a mitad de la espera', async () => {
   assert.deepEqual(await pending, { ok: false, reason: 'cancelled' });
 });
 
-test('reviewWorld sigue sin estar disponible y las zonas piden badAnswer si la respuesta no sirve', async () => {
+test('las zonas piden badAnswer si la respuesta no sirve', async () => {
   const ai = adapterWith(reply({ ok: true, texto: '[]' }));
-  assert.deepEqual(await ai.reviewWorld(), { ok: false, reason: 'failed' });
   const zone = await ai.proposeZoneItems({ kind: 'personas', worldId: 'w', instruction: 'x', pieces: {}, input: {} });
   assert.equal(zone.ok, false);
 });

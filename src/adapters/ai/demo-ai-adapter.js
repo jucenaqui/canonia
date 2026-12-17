@@ -211,13 +211,21 @@ export function createDemoAiAdapter({ behavior = 'ok', mode = AI_MODES.DEMO, del
       });
     },
 
+    /** Demostración de 010: forma nueva (lo sólido por pieza, un aviso de ejemplo y listas deducidas). */
     reviewWorld(request, { signal } = {}) {
-      return run(signal, () => ({
-        ok: true,
-        solid: (request?.criteria ?? []).map(({ id }) => ({ criterionId: id, explanation: 'En la demostración, este punto se da por sólido.' })),
-        observations: [],
-        deduced: Object.fromEntries((request?.deduce ?? []).map((key) => [key, `Ejemplo de ${key}`])),
-      }));
+      return run(signal, () => {
+        const pieceIds = Object.keys(request?.pieces ?? {});
+        const criterionIds = (request?.criteria ?? []).map((c) => c.id);
+        const warnedPiece = pieceIds.includes('niche') ? 'niche' : pieceIds[0];
+        const warnedCriterion = criterionIds.includes('differentiation') ? 'differentiation' : criterionIds[0];
+        const warned = warnedPiece !== undefined && warnedCriterion !== undefined;
+        return {
+          ok: true,
+          solid: pieceIds.filter((id) => !warned || id !== warnedPiece).map((pieceId) => ({ pieceId, explanation: 'En la demostración, esta decisión se da por sólida.' })),
+          observations: warned ? [{ criterionId: warnedCriterion, pieceIds: [warnedPiece], explanation: 'Aviso de demostración: así se vería una observación de la revisión.' }] : [],
+          deduced: { markets: ['Mercado de ejemplo'], platforms: ['Plataforma de ejemplo'] },
+        };
+      });
     },
 
     // El modo guía es el mismo en todos los adaptadores: arma la pregunta y lee lo pegado (T085).

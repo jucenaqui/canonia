@@ -89,9 +89,9 @@ export const SAVED_GAME_VERSION = 1;
 /**
  * @typedef {{
  *   ok: true,
- *   solid: { criterionId: string, explanation: string }[],
+ *   solid: { pieceId: string, explanation: string }[],
  *   observations: { criterionId: string, pieceIds: string[], explanation: string }[],
- *   deduced: Record<string, string>
+ *   deduced: { markets: string[], platforms: string[] }
  * } | AiError} ReviewResult
  */
 

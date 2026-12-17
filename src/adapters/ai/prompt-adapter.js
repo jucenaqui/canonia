@@ -64,9 +64,8 @@ export function createPromptAdapter({ mode, complete, reasonOf = defaultReasonOf
     explainOther: (request, { signal } = {}) => run('explainOther', request, { signal }),
     /** Caminos de nicho, personas o metas de las zonas con juego propio (007). */
     proposeZoneItems: (request, opts) => run('proposeZoneItems', request, opts),
-    async reviewWorld() {
-      return { ok: false, reason: AI_REASONS.FAILED }; // Revisión del jefe: T061.
-    },
+    /** Revisión del mundo por el jefe (010): solo viajan las piezas y los ids de los criterios. */
+    reviewWorld: (request, { signal } = {}) => run('reviewWorld', request, { signal }),
     guidePrompt,
     readGuideAnswer,
   };
